@@ -1,0 +1,36 @@
+# IntelliJ IDEA
+.idea/
+*.iml
+out/
+
+# Java
+*.class
+*.log
+
+# Maven e Gradle
+target/
+build/
+.gradle/
+
+# Variáveis de ambiente e credenciais
+.env
+.env.*
+!.env.example
+secrets/
+
+# Dados pessoais e armazenamento local
+/data/
+/private/
+*.db
+*.sqlite
+*.sqlite3
+
+# Outros editores
+.vscode/
+.settings/
+.classpath
+.project
+
+# Sistema operacional
+.DS_Store
+Thumbs.db

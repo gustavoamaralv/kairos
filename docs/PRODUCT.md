@@ -1,0 +1,177 @@
+# TIKADO — Visão do Produto
+
+## 1. Identificação
+
+- Produto: TIKADO
+- Desenvolvedor: Gustavo Amaral
+- Segmento: gestão de hábitos, rotina e produtividade pessoal.
+- Status: desenvolvimento inicial.
+- Licenciamento inicial: repositório público com direitos autorais reservados, sem licença de código aberto.
+- Slogan provisório: Pequenas ações. Grandes evoluções.
+
+## 2. Visão do produto
+
+O TIKADO é um sistema de gestão pessoal que busca auxiliar usuários na organização de suas rotinas, no desenvolvimento de hábitos e no acompanhamento de metas.
+
+O produto pretende ir além de uma lista de tarefas, permitindo que o usuário compreenda suas dificuldades, identifique padrões de comportamento e encontre oportunidades de melhoria.
+
+## 3. Problemas que o produto pretende resolver
+
+- Dificuldade de organizar a rotina diária.
+- Falta de consistência na realização de hábitos.
+- Dificuldade de acompanhar metas pessoais.
+- Falta de visibilidade sobre o próprio progresso.
+- Dificuldade de identificar os motivos pelos quais determinadas tarefas não são realizadas.
+- Informações de produtividade distribuídas em diferentes ferramentas.
+
+## 4. Objetivos do projeto
+
+### Educacionais
+
+- Aprender desenvolvimento de software de ponta a ponta.
+- Desenvolver conhecimentos em backend Java.
+- Aplicar conceitos de arquitetura, segurança, testes e boas práticas.
+- Construir um portfólio público com evolução documentada.
+
+### Funcionais
+
+- Centralizar tarefas, hábitos e metas.
+- Facilitar a organização da rotina.
+- Permitir o acompanhamento do progresso individual.
+- Auxiliar na identificação de dificuldades e oportunidades de melhoria.
+
+### Comerciais
+
+- Desenvolver um produto sustentável e preparado para evolução.
+- Avaliar sua utilização por diferentes perfis de usuários.
+- Possibilitar futura comercialização.
+
+## 5. Público-alvo preliminar
+
+- Pessoas que desejam organizar sua rotina.
+- Estudantes.
+- Profissionais.
+- Pessoas interessadas em desenvolver hábitos e acompanhar metas.
+- Usuários que buscam melhorar sua organização pessoal.
+
+O público-alvo comercial deverá ser validado futuramente.
+
+## 6. Funcionalidades planejadas
+
+### Gestão de tarefas e rotina
+
+- Cadastrar, editar e excluir tarefas.
+- Definir horários personalizados.
+- Visualizar tarefas diárias.
+- Marcar tarefas como concluídas.
+- Acompanhar o progresso diário.
+
+### Gestão de hábitos e metas
+
+- Cadastrar hábitos personalizados.
+- Definir metas individuais.
+- Registrar o progresso das metas.
+- Acompanhar a frequência de realização dos hábitos.
+
+### Consumo de água
+
+- Definir uma meta diária personalizada.
+- Registrar a quantidade de água consumida.
+- Visualizar o progresso por meio de uma barra ajustável.
+
+### Exercícios físicos
+
+- Registrar a realização de exercícios físicos.
+- Acompanhar a frequência das atividades.
+- Associar exercícios a metas pessoais.
+
+### Sequências e indicadores
+
+- Acompanhar dias consecutivos atingindo metas.
+- Consultar o histórico de atividades.
+- Visualizar indicadores de progresso.
+
+### Anotações e dificuldades
+
+- Registrar tarefas e hábitos não realizados.
+- Descrever os motivos das dificuldades.
+- Consultar registros anteriores.
+
+### Assistente inteligente
+
+- Analisar registros autorizados pelo usuário.
+- Identificar possíveis padrões de comportamento.
+- Sugerir melhorias na organização da rotina.
+- Auxiliar na definição de estratégias para alcançar metas.
+
+O assistente terá caráter orientativo e não substituirá profissionais de saúde ou outros especialistas.
+
+### Notificações
+
+- Lembretes de tarefas e hábitos.
+- Avisos relacionados a metas.
+- Notificações de progresso.
+
+### Contas e privacidade
+
+- Cadastro e autenticação de usuários.
+- Isolamento dos dados de cada conta.
+- Proteção de informações pessoais.
+- Controle de acesso aos registros.
+
+## 7. Diferencial pretendido
+
+Integrar organização, acompanhamento de progresso e análise de dificuldades em uma única aplicação.
+
+O TIKADO deverá ajudar o usuário a compreender não apenas o que realizou, mas também quais fatores podem estar dificultando sua evolução.
+
+## 8. Princípios do produto
+
+- Simplicidade.
+- Facilidade de utilização.
+- Personalização.
+- Segurança e privacidade.
+- Acessibilidade.
+- Confiabilidade.
+- Evolução contínua.
+- Respeito à autonomia do usuário.
+
+## 9. Evolução do produto
+
+O desenvolvimento será incremental:
+
+1. Aplicação Java executada pelo terminal.
+2. Organização do sistema com programação orientada a objetos.
+3. Implementação de regras de negócio.
+4. Persistência de dados.
+5. Desenvolvimento de APIs REST.
+6. Segurança e autenticação.
+7. Interface web responsiva.
+8. Integração de funcionalidades avançadas.
+9. Assistente inteligente.
+10. Publicação e avaliação comercial.
+
+A evolução técnica detalhada estará disponível no ROADMAP.md.
+
+## 10. Limitações atuais
+
+O projeto encontra-se na fase de configuração inicial.
+
+Nenhuma funcionalidade de negócio foi implementada até o momento.
+
+As funcionalidades descritas neste documento representam o planejamento do produto, não funcionalidades disponíveis.
+
+## 11. Decisões pendentes
+
+- Identidade visual definitiva.
+- Regras de negócio detalhadas.
+- Definição do produto mínimo viável.
+- Tecnologia definitiva do frontend.
+- Modelo de inteligência artificial.
+- Infraestrutura e hospedagem.
+- Licenciamento definitivo para distribuição ou comercialização.
+- Modelo de comercialização.
+
+Inicialmente, o projeto mantém repositório público com todos os direitos autorais reservados e sem licença de código aberto (DT-011), podendo essa definição ser reavaliada conforme a evolução comercial do produto.
+
+Essas decisões serão tomadas progressivamente, conforme a maturidade do projeto.

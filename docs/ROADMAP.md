@@ -1,0 +1,312 @@
+# TIKADO — Roadmap de Desenvolvimento
+
+## 1. Objetivo
+
+Orientar o desenvolvimento progressivo do TIKADO, conciliando a construção de um produto funcional com o aprendizado de programação e engenharia de software.
+
+Cada fase deverá acrescentar conhecimentos técnicos e funcionalidades ao sistema, respeitando o nível de aprendizado do desenvolvedor.
+
+## 2. Progresso geral
+
+- Fases concluídas: 0 de 12.
+- Fase atual: 01 — Fundamentos de Java.
+- Situação: configuração inicial do projeto.
+
+## 3. Fases de desenvolvimento
+
+### Fase 01 — Fundamentos de Java
+
+Status: Em andamento.
+
+Conhecimentos:
+
+- [ ] Estrutura de um programa Java.
+- [ ] Variáveis e tipos de dados.
+- [ ] Operadores.
+- [ ] Entrada e saída de dados.
+- [ ] Scanner.
+- [ ] Estruturas condicionais.
+- [ ] Estruturas de repetição.
+- [ ] Métodos.
+- [ ] Escopo de variáveis.
+- [ ] Depuração básica.
+
+Entrega esperada: primeira versão de um gerenciador de tarefas executado pelo terminal.
+
+### Fase 02 — Programação Orientada a Objetos
+
+Status: Pendente.
+
+Conhecimentos:
+
+- [ ] Classes e objetos.
+- [ ] Atributos e comportamentos.
+- [ ] Construtores.
+- [ ] Encapsulamento.
+- [ ] Modificadores de acesso.
+- [ ] Enums.
+- [ ] Arrays e coleções.
+- [ ] ArrayList.
+- [ ] Composição.
+- [ ] Herança e polimorfismo.
+- [ ] Interfaces.
+
+Entrega esperada: gerenciamento de tarefas e hábitos utilizando objetos e coleções.
+
+### Fase 03 — Regras de negócio
+
+Status: Pendente.
+
+Conhecimentos:
+
+- [ ] Modelagem de regras de negócio.
+- [ ] Datas e horários com Java Time.
+- [ ] Validação de dados.
+- [ ] Tratamento de exceções.
+- [ ] Cálculos de progresso.
+- [ ] Metas quantitativas.
+- [ ] Sequências de dias.
+- [ ] Estados de tarefas e hábitos.
+
+Entrega esperada: acompanhamento de tarefas, hábitos, consumo de água, exercícios e metas.
+
+### Fase 04 — Arquitetura de software
+
+Status: Pendente.
+
+Conhecimentos:
+
+- [ ] Organização de pacotes.
+- [ ] Separação de responsabilidades.
+- [ ] Modularização.
+- [ ] Refatoração.
+- [ ] Clean Code.
+- [ ] Princípios SOLID.
+- [ ] Acoplamento e coesão.
+- [ ] Introdução a padrões de projeto.
+
+Entrega esperada: aplicação organizada, legível e preparada para receber novas funcionalidades.
+
+### Fase 05 — Testes de software
+
+Status: Pendente.
+
+Conhecimentos:
+
+- [ ] Fundamentos de testes.
+- [ ] Testes manuais.
+- [ ] Maven e gerenciamento de dependências.
+- [ ] JUnit.
+- [ ] Testes unitários.
+- [ ] Cenários positivos e negativos.
+- [ ] Testes de regressão.
+- [ ] Cobertura de testes.
+- [ ] Depuração.
+- [ ] Uso seletivo de agentes para testes automatizados.
+
+Entrega esperada: regras de negócio verificadas por testes automatizados.
+
+### Fase 06 — Banco de dados
+
+Status: Pendente.
+
+Conhecimentos:
+
+- [ ] Fundamentos de bancos de dados.
+- [ ] Bancos relacionais.
+- [ ] PostgreSQL.
+- [ ] SQL.
+- [ ] Tabelas e relacionamentos.
+- [ ] Chaves primárias e estrangeiras.
+- [ ] Operações CRUD.
+- [ ] Normalização.
+- [ ] JDBC.
+- [ ] Transações.
+- [ ] Persistência de dados.
+
+Entrega esperada: armazenamento permanente de tarefas, hábitos, metas e registros.
+
+### Fase 07 — APIs REST e Spring Boot
+
+Status: Pendente.
+
+Conhecimentos:
+
+- [ ] Arquitetura cliente-servidor.
+- [ ] Protocolo HTTP.
+- [ ] JSON.
+- [ ] APIs REST.
+- [ ] Spring Boot.
+- [ ] Controllers.
+- [ ] Services.
+- [ ] Repositories.
+- [ ] DTOs.
+- [ ] JPA e Hibernate.
+- [ ] Validação de requisições.
+- [ ] Tratamento de erros.
+- [ ] Testes de integração.
+- [ ] Documentação de APIs.
+
+Entrega esperada: backend funcional disponibilizando operações por meio de uma API REST.
+
+Restrições de segurança desta fase:
+
+- Manter a API em ambiente controlado de desenvolvimento, sem acesso público.
+- Utilizar exclusivamente dados fictícios.
+- Condicionar a disponibilização pública da aplicação à implementação e validação dos controles de segurança aplicáveis, conforme SECURITY.md (incluindo autenticação e autorização quando necessárias).
+- A publicação do código-fonte no GitHub não autoriza a disponibilização da aplicação em produção.
+
+### Fase 08 — Segurança
+
+Status: Pendente.
+
+Conhecimentos:
+
+- [ ] Fundamentos de segurança de aplicações.
+- [ ] Autenticação e autorização.
+- [ ] Armazenamento seguro de senhas.
+- [ ] Spring Security.
+- [ ] Controle de acesso.
+- [ ] Isolamento de dados entre usuários.
+- [ ] Proteção de credenciais.
+- [ ] Vulnerabilidades comuns.
+- [ ] Privacidade e fundamentos da LGPD.
+- [ ] Testes e revisões de segurança.
+
+Entrega esperada: sistema com contas individuais e acesso protegido aos dados.
+
+### Fase 09 — Frontend e UX/UI
+
+Status: Pendente.
+
+Conhecimentos:
+
+- [ ] Fundamentos de UX e UI.
+- [ ] Identidade visual.
+- [ ] Prototipação.
+- [ ] Design System.
+- [ ] HTML.
+- [ ] CSS.
+- [ ] JavaScript.
+- [ ] Componentes de interface.
+- [ ] Responsividade.
+- [ ] Acessibilidade.
+- [ ] Formulários.
+- [ ] Consumo de APIs.
+
+Entrega esperada: interface web responsiva e intuitiva.
+
+A utilização de frameworks frontend será avaliada nesta fase.
+
+### Fase 10 — Integrações e funcionalidades avançadas
+
+Status: Pendente.
+
+Conhecimentos e funcionalidades:
+
+- [ ] Integração entre frontend e backend.
+- [ ] Painel de acompanhamento.
+- [ ] Indicadores de progresso.
+- [ ] Gráficos e histórico.
+- [ ] Barra ajustável de consumo de água.
+- [ ] Sequências de dias atingindo metas.
+- [ ] Anotações sobre dificuldades.
+- [ ] Notificações e lembretes.
+- [ ] Testes de ponta a ponta.
+- [ ] Avaliação de usabilidade.
+
+Entrega esperada: aplicação integrada e funcional para uso cotidiano, condicionada à validação de segurança e qualidade.
+
+### Fase 11 — Inteligência artificial
+
+Status: Pendente.
+
+Conhecimentos:
+
+- [ ] Fundamentos de integração com modelos de IA.
+- [ ] Consumo de APIs de inteligência artificial.
+- [ ] Engenharia de prompts.
+- [ ] Gerenciamento de contexto.
+- [ ] Análise de hábitos e registros.
+- [ ] Privacidade no processamento de informações.
+- [ ] Controle de custos.
+- [ ] Avaliação da qualidade das respostas.
+- [ ] Limitações e riscos da inteligência artificial.
+
+Entrega esperada: assistente inteligente capaz de sugerir melhorias na rotina com base nos registros autorizados pelo usuário.
+
+### Fase 12 — DevOps, publicação e produto
+
+Status: Pendente.
+
+Conhecimentos:
+
+- [ ] Docker.
+- [ ] Configuração de ambientes.
+- [ ] CI/CD.
+- [ ] GitHub Actions.
+- [ ] Hospedagem.
+- [ ] HTTPS.
+- [ ] Logs e monitoramento.
+- [ ] Backups e recuperação de dados.
+- [ ] Desempenho e escalabilidade.
+- [ ] Gestão de versões.
+- [ ] Licenciamento.
+- [ ] Validação comercial.
+- [ ] Avaliação de aplicativo mobile.
+
+Entrega esperada: aplicação publicada em ambiente seguro e preparada para avaliação comercial.
+
+## 4. Práticas contínuas
+
+Durante todas as fases:
+
+- Utilizar Git e GitHub.
+- Manter documentação atualizada.
+- Revisar código.
+- Aplicar boas práticas.
+- Realizar testes proporcionais à complexidade.
+- Considerar segurança e privacidade.
+- Registrar decisões técnicas.
+- Avaliar o aprendizado.
+- Utilizar agentes de IA seletivamente.
+- Preservar a autoria e autonomia do desenvolvedor.
+
+## 5. Atividades iniciais
+
+| ID | Atividade | Status |
+|---|---|---|
+| TK-000 | Definição do projeto | Concluída |
+| TK-001 | Criação do projeto Java | Concluída |
+| TK-002 | Configuração do Git, GitHub e documentação inicial | Em andamento |
+| TK-003 | Primeiro programa Java | Pendente |
+| TK-004 | Variáveis e dados de tarefas | Pendente |
+| TK-005 | Interação com o usuário | Pendente |
+| TK-006 | Condicionais e validações | Pendente |
+| TK-007 | Menu interativo | Pendente |
+| TK-008 | Métodos e responsabilidades | Pendente |
+| TK-009 | Primeira versão funcional | Pendente |
+
+As atividades futuras serão detalhadas conforme o avanço do projeto.
+
+## 6. Critérios de conclusão
+
+Uma atividade será considerada concluída após atender aos critérios aplicáveis:
+
+- Compreensão dos conceitos.
+- Implementação pelo desenvolvedor.
+- Revisão técnica.
+- Execução e testes.
+- Correção de problemas identificados.
+- Anotações relevantes.
+- Avaliação de aprendizado.
+- Atualização da documentação.
+- Commit e push no GitHub.
+
+## 7. Manutenção do roadmap
+
+Este documento deverá acompanhar a evolução real do projeto.
+
+Novas atividades, tecnologias e funcionalidades poderão ser incorporadas mediante justificativa técnica.
+
+Não serão estabelecidos prazos rígidos que comprometam o aprendizado, a segurança ou a qualidade do software.

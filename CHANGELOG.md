@@ -1,0 +1,58 @@
+# TIKADO — Changelog
+
+Este documento registra as alterações relevantes do projeto TIKADO.
+
+## [Unreleased]
+
+### Adicionado
+
+- Definição da visão e dos objetivos do produto.
+- Planejamento inicial das funcionalidades.
+- Roadmap de desenvolvimento dividido em 12 fases.
+- Criação do projeto Java 21 no IntelliJ IDEA.
+- Inicialização do repositório Git local.
+- Padronização da branch principal como main.
+- Estrutura inicial de diretórios.
+- README.md para apresentação do projeto.
+- PRODUCT.md para documentação da visão do produto.
+- ROADMAP.md para planejamento técnico.
+- PROJECT_STATUS.md para acompanhamento das atividades.
+- AGENTS.md para orientação dos agentes de inteligência artificial.
+- SECURITY.md para diretrizes de segurança e privacidade.
+- CHANGELOG.md para registro das alterações relevantes.
+- LEARNING_LOG.md para acompanhamento da evolução técnica do desenvolvedor.
+
+- Seção de documentação no README.md com links relativos para os documentos existentes.
+- Definição da estratégia inicial de licenciamento (DT-011): repositório público com direitos autorais reservados, sem licença de código aberto inicialmente.
+
+### Alterado
+
+- Personalização do .gitignore para excluir configurações locais da IDE, arquivos de compilação, possíveis credenciais e dados pessoais.
+- Atualização do PROJECT_STATUS.md com o progresso da documentação inicial, verificações realizadas e pendências.
+- Atualização do LEARNING_LOG.md com os conceitos e comandos de Git e UTF-8 apresentados.
+- Registro da decisão inicial de licenciamento (DT-011) no README.md e no PRODUCT.md.
+- Consolidação do PROJECT_STATUS.md com a verificação local do patch REV-001 a REV-006, registro da DT-011, evidências da revisão pré-publicação e atualização das pendências da TK-002.
+
+### Segurança
+
+- Definição da estratégia de separação entre código público e armazenamento privado.
+- Estabelecimento de diretrizes preventivas contra exposição de informações sensíveis.
+- Definição de limites e responsabilidades para utilização de agentes de inteligência artificial.
+- Separação entre registros públicos de aprendizado e avaliações pessoais detalhadas.
+- Restrição das regras de exclusão de data e private à raiz do projeto, preservando futuros pacotes Java com esses nomes.
+- Restrição da API da fase 07 a ambiente controlado com dados fictícios até a implementação e validação dos controles de segurança aplicáveis.
+
+## Convenções
+
+As alterações serão organizadas nas seguintes categorias, quando aplicáveis:
+
+- Adicionado: novas funcionalidades ou recursos.
+- Alterado: modificações em funcionalidades existentes.
+- Corrigido: correções de erros.
+- Removido: funcionalidades ou recursos removidos.
+- Descontinuado: recursos previstos para remoção futura.
+- Segurança: alterações relacionadas à proteção do sistema e dos dados.
+
+A seção Unreleased reúne alterações que ainda não fazem parte de uma versão oficialmente lançada.
+
+As versões serão identificadas progressivamente conforme a maturidade do projeto.
