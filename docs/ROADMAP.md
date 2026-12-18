@@ -278,7 +278,7 @@ Durante todas as fases:
 |---|---|---|
 | TK-000 | Definição do projeto | Concluída |
 | TK-001 | Criação do projeto Java | Concluída |
-| TK-002 | Configuração do Git, GitHub e documentação inicial | Em andamento |
+| TK-002 | Configuração do Git, GitHub e documentação inicial | Concluída técnica e educacionalmente (encerramento formal condicionado à publicação desta atualização) |
 | TK-003 | Primeiro programa Java | Pendente |
 | TK-004 | Variáveis e dados de tarefas | Pendente |
 | TK-005 | Interação com o usuário | Pendente |
@@ -286,6 +286,8 @@ Durante todas as fases:
 | TK-007 | Menu interativo | Pendente |
 | TK-008 | Métodos e responsabilidades | Pendente |
 | TK-009 | Primeira versão funcional | Pendente |
+
+A TK-002 cumpriu as entregas técnicas (commit inicial `99fee7a` e publicação em `origin/main`) e a avaliação de aprendizado, dependendo apenas do commit e push desta consolidação documental final para seu encerramento formal.
 
 As atividades futuras serão detalhadas conforme o avanço do projeto.
 

@@ -9,8 +9,8 @@
 | Última atualização | 18/12/2026 |
 | Fase atual | 01 — Fundamentos de Java |
 | Atividade atual | TK-002 |
-| Etapa atual | 2.8 — Revisão e atualização da documentação |
-| Situação | Configuração inicial |
+| Etapa atual | Consolidação documental final |
+| Situação | Repositório público inicial publicado; encerramento formal da TK-002 pendente de publicação desta atualização |
 | Fases concluídas | 0 de 12 |
 
 ## 2. Ambiente de desenvolvimento
@@ -20,14 +20,14 @@
 | Sistema operacional | Windows |
 | IDE | IntelliJ IDEA |
 | Linguagem | Java |
-| JDK | Eclipse Temurin 21.0.13 |
+| JDK | Eclipse Temurin 21.0.13.1 |
 | Build system | IntelliJ |
 | Git | 2.56.1.windows.2 |
 | Branch principal | main |
 | Frameworks | Nenhum |
 | Banco de dados | Não configurado |
 | Repositório local | Inicializado |
-| Repositório remoto | Pendente |
+| Repositório remoto | https://github.com/gustavoamaralv/tikado (origin/main) |
 | Codificação do PROJECT_STATUS.md | UTF-8 verificada |
 
 ## 3. Histórico de atividades
@@ -63,7 +63,7 @@ Entregas:
 
 ### TK-002 — Git, GitHub e documentação inicial
 
-Status: Em andamento.
+Status: Concluída técnica e educacionalmente (encerramento formal condicionado à publicação desta consolidação documental final).
 
 Checklist:
 
@@ -91,13 +91,15 @@ Checklist:
 - [x] Adicionar documentos selecionados às fontes do projeto ChatGPT.
 - [x] Revisar arquivos antes da publicação.
 - [x] Definir estratégia inicial de licenciamento.
-- [ ] Atualizar Staging Area.
-- [ ] Conferir conteúdo preparado para o commit.
-- [ ] Realizar primeiro commit.
-- [ ] Criar repositório público no GitHub.
-- [ ] Configurar repositório remoto.
-- [ ] Realizar primeiro push.
-- [ ] Verificar publicação no GitHub.
+- [x] Atualizar Staging Area.
+- [x] Conferir conteúdo preparado para o commit.
+- [x] Realizar primeiro commit (`99fee7a`).
+- [x] Criar repositório público no GitHub.
+- [x] Configurar repositório remoto (`origin`).
+- [x] Realizar primeiro push e vincular `main` a `origin/main`.
+- [x] Verificar publicação no GitHub.
+- [x] Concluir avaliação de aprendizado da atividade.
+- [ ] Publicar no GitHub a consolidação documental final da TK-002 (commit e push).
 
 ## 4. Estrutura atual
 
@@ -213,28 +215,38 @@ Informação relatada pelo desenvolvedor:
 
 - Adição dos nove arquivos do projeto às fontes do projeto no ChatGPT (recomenda-se atualizar nas fontes os quatro documentos modificados nesta consolidação da `DT-011`).
 
+### Publicação inicial e consolidação final da TK-002
+
+Resultados verificados diretamente no repositório local e terminal:
+
+- Primeiro commit registrado na branch `main` sob o hash `99fee7a` (`chore: initialize project structure and documentation`), contendo os nove arquivos previstos (`.gitignore` e oito documentos Markdown, totalizando 1.522 inserções).
+- Repositório remoto `origin` configurado para `https://github.com/gustavoamaralv/tikado.git`, com a branch local `main` vinculada ao upstream `origin/main` e árvore de trabalho limpa antes desta consolidação final.
+- Versão exata do JDK confirmada no terminal via `java -version` e `javac -version` (`Eclipse Temurin 21.0.13.1`, build `21.0.13.1+2-LTS`) e corrigida na tabela de ambiente deste documento.
+- Conferência de consistência documental, codificação UTF-8 sem BOM, `git status`, `git diff --stat` e `git diff --check` nos arquivos modificados nesta etapa final.
+
+Informações confirmadas pelo desenvolvedor:
+
+- Verificação visual da publicação do repositório público no GitHub (`https://github.com/gustavoamaralv/tikado`).
+- Conclusão e aprovação da avaliação de aprendizado referente à `TK-002`.
+
 ## 9. Controle de versões
 
 | Item | Situação |
 |---|---|
 | Repositório local | Inicializado |
-| Branch principal | main |
-| Commits realizados | 0 |
-| Repositório remoto | Não configurado |
-| Publicação no GitHub | Pendente |
+| Branch principal | main (vinculada a origin/main) |
+| Commits realizados | 1 (`99fee7a` publicado; consolidação final da TK-002 pendente de commit) |
+| Repositório remoto | Configurado (`https://github.com/gustavoamaralv/tikado`) |
+| Publicação no GitHub | Publicação inicial concluída (`99fee7a`); envio desta atualização final pendente |
 | Versão oficialmente lançada | Nenhuma |
 
-### Diagnóstico da Staging Area
+### Histórico da Staging Area e publicação inicial
 
-A execução de git status e git diff --cached --stat confirmou que os oito documentos iniciais foram preparados para o commit em suas versões vazias.
+Durante a preparação inicial, `git status` e `git diff --cached --stat` identificaram que os oito documentos haviam sido adicionados vazios à Staging Area e que o `.gitignore` ainda não era rastreado.
 
-A execução inicial de git diff --stat diagnosticou 1.329 linhas adicionadas nos oito documentos; após a aplicação local do patch REV-001 a REV-006, foram confirmadas 1.468 linhas adicionadas, acrescidas das atualizações da consolidação pré-publicação (DT-011).
+Após a aplicação do patch REV-001 a REV-006 e da revisão pré-publicação (DT-011), a Staging Area foi atualizada integralmente e o primeiro commit (`99fee7a`) registrou os nove arquivos com 1.522 inserções, seguido do primeiro `push` com vinculação da branch `main` a `origin/main`.
 
-Os oito documentos permanecem registrados como vazios na Staging Area (git diff --cached --stat com 0 inserções) e o arquivo .gitignore permanece não rastreado até a execução do git add.
-
-Nenhum conteúdo foi identificado como perdido.
-
-A Staging Area deverá ser atualizada após a conclusão da revisão documental e antes do primeiro commit.
+As alterações referentes a esta consolidação documental final permanecem no diretório de trabalho (`Working Directory`), aguardando `git add`, `git commit` e `git push` para o encerramento formal da `TK-002`.
 
 ### Codificação de caracteres
 
@@ -253,33 +265,25 @@ Não foi necessário modificar a codificação desse arquivo.
 | Item | Situação |
 |---|---|
 | Licença do projeto | Definida inicialmente (DT-011: direitos autorais reservados, sem licença aberta); reavaliação comercial futura pendente |
-| Repositório remoto | Não configurado |
-| Primeiro commit | Pendente |
-| Staging Area | Necessita atualização (oito documentos vazios em stage e .gitignore não rastreado) |
-| Criação da documentação inicial | Concluída |
-| Revisão da documentação | Concluída e verificada no repositório local (REV-001 a REV-006 e consolidação DT-011) |
-| Fontes do projeto ChatGPT | Nove arquivos adicionados (informado pelo desenvolvedor); ressincronização dos quatro arquivos atualizados recomendada |
-| Revisão pré-publicação | Concluída nos nove arquivos locais destinados à publicação |
+| Repositório remoto | Configurado (`https://github.com/gustavoamaralv/tikado`) |
+| Primeiro commit e push inicial | Concluídos (`99fee7a` em `origin/main`) |
+| Publicação desta consolidação final | Pendente de `git add`, `git commit` e `git push` |
+| Fontes do projeto ChatGPT | Pendentes de ressincronização com os documentos atualizados |
+| Criação e revisão da documentação inicial | Concluídas |
+| Avaliação de aprendizado da TK-002 | Concluída e aprovada (confirmado pelo desenvolvedor) |
 | Armazenamento privado | Planejado |
 | Segurança da aplicação | Ainda não implementada |
 | MVP comercial | Ainda não definido |
 
 ## 11. Próxima atividade
 
-Atualizar a Staging Area, realizar o primeiro commit e publicar o repositório inicial no GitHub para concluir a TK-002.
+Publicar esta consolidação documental final para encerrar formalmente a `TK-002` e iniciar a `TK-003 — Primeiro programa Java`.
 
 Sequência prevista:
 
-1. Ressincronizar nas fontes do projeto ChatGPT os quatro documentos atualizados na consolidação da DT-011, quando aplicável.
-2. Atualizar a Staging Area (incluindo os oito documentos e o .gitignore) e conferir o conteúdo preparado para o commit.
-3. Realizar o primeiro commit na branch main.
-4. Criar o repositório público no GitHub.
-5. Configurar o repositório remoto.
-6. Realizar o primeiro push.
-7. Verificar a publicação no GitHub.
-8. Registrar a conclusão da TK-002.
-
-A TK-003 — Primeiro programa Java será iniciada somente após a conclusão da TK-002.
+1. Revisar as diferenças locais desta consolidação final, atualizar a Staging Area (`git add`), realizar o commit e enviar ao GitHub (`git push`).
+2. Ressincronizar os documentos atualizados nas fontes do projeto ChatGPT.
+3. Iniciar a `TK-003 — Primeiro programa Java` (estrutura básica de uma classe Java, método `main` e execução pelo IntelliJ IDEA / terminal).
 
 ## 12. Manutenção deste documento
 

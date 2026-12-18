@@ -46,7 +46,7 @@ Atividades realizadas:
 
 ### TK-002 — Git, GitHub e documentação
 
-Status: Em andamento.
+Status: Concluída técnica e educacionalmente (encerramento formal condicionado à publicação da consolidação documental final).
 
 Conceitos apresentados:
 
@@ -68,9 +68,13 @@ Conceitos apresentados:
 - Unreleased e release.
 - Working Directory (área de trabalho).
 - Staging Area (área de preparação do commit).
-- Commit (registro de alterações no histórico).
+- Commit (registro de alterações no histórico) e mensagens padronizadas.
 - Encoding (codificação de caracteres).
 - UTF-8.
+- Patch e aplicação controlada de correções.
+- Direitos autorais reservados e licenciamento de software (visibilidade pública vs. licença de código aberto).
+- Repositório remoto (origin).
+- Publicação de commits (push) e vinculação de branch remota (upstream).
 
 Comandos utilizados:
 
@@ -86,6 +90,12 @@ Comandos utilizados:
 | git diff --stat | Resumir as alterações ainda não preparadas dos arquivos rastreados. |
 | Get-Content docs/PROJECT_STATUS.md -Encoding UTF8 | Ler o documento explicitamente em UTF-8. |
 | Get-Content .gitignore -Encoding UTF8 | Ler as regras de exclusão explicitamente em UTF-8. |
+| git apply | Aplicar um arquivo de patch com alterações no repositório local. |
+| git add | Adicionar novos arquivos ou atualizar modificações na Staging Area. |
+| git commit -m | Registrar alterações preparadas no histórico local com mensagem descritiva. |
+| git remote add origin | Configurar o endereço do repositório remoto principal no GitHub. |
+| git remote -v | Verificar os endereços remotos configurados para leitura e envio. |
+| git push -u origin main | Publicar os commits locais no GitHub e vincular main ao upstream origin/main. |
 
 Atividades realizadas:
 
@@ -96,12 +106,24 @@ Atividades realizadas:
 - Aplicação de diretrizes preventivas de segurança.
 - Identificação de documentos vazios na área de preparação e confirmação do conteúdo na área de trabalho.
 - Verificação da leitura de caracteres acentuados em UTF-8.
+- Aplicação de patch de revisão documental no repositório local.
+- Definição da estratégia inicial de licenciamento (repositório público com direitos autorais reservados, sem licença aberta).
+- Atualização da Staging Area e realização do primeiro commit (`99fee7a`).
+- Criação do repositório público no GitHub, vinculação do remoto `origin` e realização do primeiro `push` com definição de upstream (`origin/main`).
+- Conclusão e aprovação na avaliação conceitual de aprendizado da atividade.
 
-Conhecimentos ainda não avaliados:
+Conhecimentos demonstrados (em avaliação acompanhada, sem presunção de autonomia plena):
 
-- Autonomia na utilização dos comandos Git.
-- Compreensão aprofundada do controle de versões, incluindo área de trabalho, área de preparação e commits.
-- Compreensão e aplicação autônoma da codificação UTF-8.
+- Compreensão do papel distinto entre Working Directory, Staging Area, histórico local (commit) e repositório remoto (origin e upstream).
+- Compreensão da função preventiva do .gitignore e da necessidade de manter credenciais e dados pessoais fora do controle de versões público.
+- Compreensão da importância da codificação UTF-8 para preservação e exibição correta de caracteres acentuados.
+- Compreensão da diferença entre tornar um repositório público para portfólio e conceder licença de código aberto (reserva de direitos autorais).
+- Compreensão da finalidade da documentação viva e da rastreabilidade de decisões técnicas no projeto.
+
+Conhecimentos em consolidação ou ainda não avaliados:
+
+- Autonomia prática na execução independente dos comandos Git e diagnóstico de estados do repositório sem orientação.
+- Aplicação autônoma da verificação de codificação UTF-8 em diferentes ambientes e terminais.
 - Programação Java.
 - Raciocínio lógico aplicado ao sistema.
 - Implementação de funcionalidades.

@@ -24,6 +24,8 @@ Este documento registra as alterações relevantes do projeto TIKADO.
 
 - Seção de documentação no README.md com links relativos para os documentos existentes.
 - Definição da estratégia inicial de licenciamento (DT-011): repositório público com direitos autorais reservados, sem licença de código aberto inicialmente.
+- Primeiro commit do projeto (`99fee7a`) com os oito documentos iniciais e o `.gitignore`.
+- Publicação inicial do repositório público no GitHub (`origin/main`) com upstream configurado.
 
 ### Alterado
 
@@ -32,6 +34,11 @@ Este documento registra as alterações relevantes do projeto TIKADO.
 - Atualização do LEARNING_LOG.md com os conceitos e comandos de Git e UTF-8 apresentados.
 - Registro da decisão inicial de licenciamento (DT-011) no README.md e no PRODUCT.md.
 - Consolidação do PROJECT_STATUS.md com a verificação local do patch REV-001 a REV-006, registro da DT-011, evidências da revisão pré-publicação e atualização das pendências da TK-002.
+- Consolidação documental final da TK-002 no PROJECT_STATUS.md, ROADMAP.md e LEARNING_LOG.md, registrando a publicação inicial no GitHub, os conceitos e comandos de controle de versões/licenciamento e a conclusão técnica e educacional da atividade (encerramento formal condicionado à publicação desta atualização).
+
+### Corrigido
+
+- Registro da versão exata do JDK no PROJECT_STATUS.md para Eclipse Temurin 21.0.13.1, confirmada via terminal.
 
 ### Segurança
 
