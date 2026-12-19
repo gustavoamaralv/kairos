@@ -6,11 +6,11 @@
 |---|---|
 | Projeto | TIKADO |
 | Desenvolvedor | Gustavo Amaral |
-| Última atualização | 18/12/2026 |
+| Última atualização | 19/12/2026 |
 | Fase atual | 01 — Fundamentos de Java |
-| Atividade atual | TK-002 |
-| Etapa atual | Consolidação documental final |
-| Situação | Repositório público inicial publicado; encerramento formal da TK-002 pendente de publicação desta atualização |
+| Atividade atual | TK-003 |
+| Etapa atual | Consolidação documental |
+| Situação | TK-002 encerrada (`7703685` em `origin/main`); primeiro programa Java (`br.com.tikado.Main`) implementado, testado e preparado na Staging Area, aguardando publicação final da TK-003 |
 | Fases concluídas | 0 de 12 |
 
 ## 2. Ambiente de desenvolvimento
@@ -63,7 +63,7 @@ Entregas:
 
 ### TK-002 — Git, GitHub e documentação inicial
 
-Status: Concluída técnica e educacionalmente (encerramento formal condicionado à publicação desta consolidação documental final).
+Status: Concluída.
 
 Checklist:
 
@@ -99,7 +99,23 @@ Checklist:
 - [x] Realizar primeiro push e vincular `main` a `origin/main`.
 - [x] Verificar publicação no GitHub.
 - [x] Concluir avaliação de aprendizado da atividade.
-- [ ] Publicar no GitHub a consolidação documental final da TK-002 (commit e push).
+- [x] Publicar no GitHub a consolidação documental final da TK-002 (`7703685` em `origin/main`) e sincronizar as fontes do projeto ChatGPT.
+
+### TK-003 — Primeiro programa Java
+
+Status: Em consolidação documental (implementação e avaliação concluídas; encerramento formal condicionado ao commit e push).
+
+Checklist:
+
+- [x] Diagnosticar e remover bloqueio residual `.git/index.lock` após investigação de processos Git, sem perda de alterações.
+- [x] Criar o pacote `br.com.tikado` em `src/`.
+- [x] Implementar a classe `Main.java` com o método `main`.
+- [x] Compilar e executar o programa exibindo duas mensagens de boas-vindas no console.
+- [x] Realizar teste intencional de erro de sintaxe (remoção de pontos e vírgulas), diagnosticar, corrigir e retestar.
+- [x] Concluir avaliação conceitual e prática de aprendizado da atividade.
+- [x] Preparar `src/br/com/tikado/Main.java` na Staging Area.
+- [x] Consolidar a documentação da TK-003 no diretório de trabalho.
+- [ ] Atualizar Staging Area com a documentação consolidada, realizar commit e publicar no GitHub (`git push`).
 
 ## 4. Estrutura atual
 
@@ -113,6 +129,10 @@ tikado/
 │   ├── PROJECT_STATUS.md
 │   └── ROADMAP.md
 ├── src/
+│   └── br/
+│       └── com/
+│           └── tikado/
+│               └── Main.java
 ├── .gitignore
 ├── AGENTS.md
 ├── CHANGELOG.md
@@ -121,19 +141,17 @@ tikado/
 └── tikado.iml
 ```
 
-Os arquivos de configuração local do IntelliJ estão excluídos do versionamento.
+Os arquivos de configuração local do IntelliJ e os artefatos de compilação (`out/`, `*.class`) estão excluídos do versionamento.
 
-A pasta src ainda não contém código-fonte.
-
-Diretórios vazios não são registrados pelo Git.
+A pasta `src/` contém o pacote base `br.com.tikado` e o ponto de entrada inicial `Main.java` (atualmente preparado na Staging Area para o commit da TK-003).
 
 ## 5. Funcionalidades implementadas
 
 Nenhuma funcionalidade de negócio foi implementada até o momento.
 
-O projeto encontra-se na etapa de preparação do ambiente, controle de versões e documentação.
+O projeto dispõe de um ponto de entrada inicial executável em console (`br.com.tikado.Main`), que exibe duas mensagens de boas-vindas (`"Bem-vindo ao TIKADO!"` e `"Pequenas ações. Grandes evoluções."`).
 
-Ainda não existe uma aplicação executável ou versão oficialmente lançada.
+Ainda não existe interação com o usuário, persistência de dados ou versão oficialmente lançada.
 
 ## 6. Decisões técnicas
 
@@ -150,6 +168,7 @@ Ainda não existe uma aplicação executável ou versão oficialmente lançada.
 | DT-009 | Utilizar agentes de IA seletivamente. |
 | DT-010 | Adotar desenvolvimento incremental orientado ao aprendizado. |
 | DT-011 | Manter repositório público com direitos autorais reservados, sem licença de código aberto inicialmente. |
+| DT-012 | Adotar `br.com.tikado` como pacote raiz da aplicação Java. |
 
 ## 7. Segurança e privacidade
 
@@ -171,12 +190,13 @@ A estratégia de segurança ainda é preliminar e não representa uma auditoria 
 
 ### Aplicação
 
-- Aplicação executável: ainda inexistente.
+- Aplicação executável: ponto de entrada inicial em console (`br.com.tikado.Main`), sem regras de negócio.
+- Testes manuais realizados (TK-003): compilação e execução da classe `Main` confirmadas pelo desenvolvedor e verificadas em compilação isolada (`javac` / `java`), exibindo as duas mensagens de boas-vindas esperadas; teste negativo intencional de erro de sintaxe (remoção de `;`), diagnóstico da falha de compilação, correção e reteste bem-sucedido confirmados pelo desenvolvedor.
 - Testes unitários: ainda inexistentes.
 - Testes automatizados: ainda inexistentes.
-- Build da aplicação: ainda não realizado.
-- Code review de implementação: ainda não realizado.
-- Agentes técnicos utilizados seletivamente para revisão, preparação das correções REV-001 a REV-006 e consolidação documental pré-publicação diretamente no workspace local do IntelliJ IDEA. Nenhuma implementação Java foi delegada.
+- Build da aplicação: compilação Java 21 verificada sem erros.
+- Code review de implementação: inspeção do arquivo `src/br/com/tikado/Main.java` preparado na Staging Area confirmou declaração correta de pacote, assinatura padrão do método `main`, legibilidade e codificação UTF-8.
+- Agentes técnicos utilizados seletivamente para revisão, preparação das correções REV-001 a REV-006 e consolidações documentais diretamente no workspace local do IntelliJ IDEA. A implementação de `Main.java` foi realizada integralmente pelo desenvolvedor.
 
 ### Verificações realizadas
 
@@ -228,25 +248,45 @@ Informações confirmadas pelo desenvolvedor:
 
 - Verificação visual da publicação do repositório público no GitHub (`https://github.com/gustavoamaralv/tikado`).
 - Conclusão e aprovação da avaliação de aprendizado referente à `TK-002`.
+- Publicação da consolidação documental final da `TK-002` no commit `7703685` (`docs: update project docs and mark transition to TK-003`) em `origin/main` e sincronização das fontes do projeto ChatGPT, encerrando formalmente a `TK-002`.
+
+### Implementação inicial e consolidação documental da TK-003
+
+Resultados verificados diretamente no repositório local e terminal:
+
+- Confirmado o encerramento da `TK-002` no histórico Git com o commit `7703685` alinhado a `origin/main`.
+- Ausência de bloqueios ativos em `.git/` e árvore íntegra após a remoção prévia de um arquivo residual `.git/index.lock` (investigado quanto a processos Git ativos, sem perda de alterações; origem exata desconhecida).
+- Presença de `src/br/com/tikado/Main.java` preparado na Staging Area (`new file`), preservado sem modificações.
+- Compilação e execução isoladas verificadas com `javac -encoding UTF-8` e `java` (JDK 21.0.13.1), com código de saída `0` e emissão das duas linhas de boas-vindas definidas pelo desenvolvedor.
+- Validação de consistência documental, codificação UTF-8 sem BOM com quebras CRLF, `git status`, `git diff --check` e `git diff --cached --check`, confirmando que somente `src/br/com/tikado/Main.java` permanece preparado na Staging Area.
+
+Informações confirmadas pelo desenvolvedor:
+
+- Criação autoral do pacote `br.com.tikado` e da classe `Main.java`, seguida de compilação e execução bem-sucedidas.
+- Realização de teste intencional de erro de sintaxe pela remoção de pontos e vírgulas, diagnóstico da mensagem do compilador, correção do código e reteste com sucesso.
+- Conclusão e aprovação na avaliação conceitual e prática da `TK-003`.
 
 ## 9. Controle de versões
 
 | Item | Situação |
 |---|---|
 | Repositório local | Inicializado |
-| Branch principal | main (vinculada a origin/main) |
-| Commits realizados | 1 (`99fee7a` publicado; consolidação final da TK-002 pendente de commit) |
+| Branch principal | main (vinculada e alinhada a origin/main no commit `7703685`) |
+| Commits realizados | 2 (`99fee7a` e `7703685` publicados em `origin/main`) |
 | Repositório remoto | Configurado (`https://github.com/gustavoamaralv/tikado`) |
-| Publicação no GitHub | Publicação inicial concluída (`99fee7a`); envio desta atualização final pendente |
+| Publicação no GitHub | `TK-002` publicada (`7703685`); commit e push da `TK-003` pendentes |
+| Staging Area atual | Somente `src/br/com/tikado/Main.java` preparado; documentos da `TK-003` no Working Directory |
 | Versão oficialmente lançada | Nenhuma |
 
 ### Histórico da Staging Area e publicação inicial
 
 Durante a preparação inicial, `git status` e `git diff --cached --stat` identificaram que os oito documentos haviam sido adicionados vazios à Staging Area e que o `.gitignore` ainda não era rastreado.
 
-Após a aplicação do patch REV-001 a REV-006 e da revisão pré-publicação (DT-011), a Staging Area foi atualizada integralmente e o primeiro commit (`99fee7a`) registrou os nove arquivos com 1.522 inserções, seguido do primeiro `push` com vinculação da branch `main` a `origin/main`.
+Após a aplicação do patch REV-001 a REV-006 e da revisão pré-publicação (DT-011), a Staging Area foi atualizada integralmente e o primeiro commit (`99fee7a`) registrou os nove arquivos com 1.522 inserções, seguido do primeiro `push` com vinculação da branch `main` a `origin/main`. A consolidação documental final da `TK-002` foi registrada e publicada no commit `7703685` (`docs: update project docs and mark transition to TK-003`).
 
-As alterações referentes a esta consolidação documental final permanecem no diretório de trabalho (`Working Directory`), aguardando `git add`, `git commit` e `git push` para o encerramento formal da `TK-002`.
+Antes da preparação da `TK-003`, foi identificado um bloqueio residual `.git/index.lock` de origem exata desconhecida; após investigação para confirmar a ausência de processos Git em execução, o arquivo de bloqueio foi removido sem indícios de corrupção ou perda de alterações.
+
+No estado atual da `TK-003`, apenas `src/br/com/tikado/Main.java` encontra-se preparado na Staging Area, enquanto os sete documentos atualizados nesta consolidação permanecem no diretório de trabalho (`Working Directory`), aguardando revisão do desenvolvedor, `git add`, `git commit` e `git push`.
 
 ### Codificação de caracteres
 
@@ -266,24 +306,28 @@ Não foi necessário modificar a codificação desse arquivo.
 |---|---|
 | Licença do projeto | Definida inicialmente (DT-011: direitos autorais reservados, sem licença aberta); reavaliação comercial futura pendente |
 | Repositório remoto | Configurado (`https://github.com/gustavoamaralv/tikado`) |
-| Primeiro commit e push inicial | Concluídos (`99fee7a` em `origin/main`) |
-| Publicação desta consolidação final | Pendente de `git add`, `git commit` e `git push` |
-| Fontes do projeto ChatGPT | Pendentes de ressincronização com os documentos atualizados |
+| Primeiro commit e encerramento da TK-002 | Concluídos (`99fee7a` e `7703685` em `origin/main`, com fontes do ChatGPT sincronizadas) |
+| Bloqueio residual `.git/index.lock` | Resolvido sem perda de alterações (origem exata desconhecida; monitorar eventual recorrência de fechamento abrupto de terminais ou processos Git da IDE) |
+| Publicação da TK-003 (código e documentação) | Pendente de `git add` dos documentos atualizados, `git commit` e `git push` (`Main.java` já preparado na Staging Area) |
+| Fontes do projeto ChatGPT | Sincronizadas até a `TK-002`; pendentes de atualização após a publicação da `TK-003` |
 | Criação e revisão da documentação inicial | Concluídas |
-| Avaliação de aprendizado da TK-002 | Concluída e aprovada (confirmado pelo desenvolvedor) |
+| Avaliação de aprendizado da TK-002 | Concluída e aprovada |
+| Avaliação conceitual e prática da TK-003 | Concluída e aprovada (confirmado pelo desenvolvedor) |
+| Seção Estado atual do `SECURITY.md` | Atualizada na `TK-003` para registrar o programa inicial Java executável em console, sem funcionalidades de negócio, autenticação, persistência ou serviços externos |
 | Armazenamento privado | Planejado |
 | Segurança da aplicação | Ainda não implementada |
 | MVP comercial | Ainda não definido |
 
 ## 11. Próxima atividade
 
-Publicar esta consolidação documental final para encerrar formalmente a `TK-002` e iniciar a `TK-003 — Primeiro programa Java`.
+Concluir a publicação da `TK-003` no GitHub para encerrá-la formalmente e iniciar a `TK-004 — Variáveis e dados de tarefas`.
 
 Sequência prevista:
 
-1. Revisar as diferenças locais desta consolidação final, atualizar a Staging Area (`git add`), realizar o commit e enviar ao GitHub (`git push`).
-2. Ressincronizar os documentos atualizados nas fontes do projeto ChatGPT.
-3. Iniciar a `TK-003 — Primeiro programa Java` (estrutura básica de uma classe Java, método `main` e execução pelo IntelliJ IDEA / terminal).
+1. Revisar as alterações documentais no diretório de trabalho e confirmar `src/br/com/tikado/Main.java` na Staging Area.
+2. Realizar `git add` (conforme estratégia de commit único ou separado definida pelo desenvolvedor), `git commit` e `git push` para `origin/main`.
+3. Ressincronizar os documentos atualizados nas fontes do projeto ChatGPT.
+4. Iniciar a `TK-004 — Variáveis e dados de tarefas` (declaração de variáveis, tipos de dados em Java e representação inicial de informações de tarefas no console).
 
 ## 12. Manutenção deste documento
 

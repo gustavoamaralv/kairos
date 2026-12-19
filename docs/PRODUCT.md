@@ -155,9 +155,9 @@ A evolução técnica detalhada estará disponível no ROADMAP.md.
 
 ## 10. Limitações atuais
 
-O projeto encontra-se na fase de configuração inicial.
+O projeto encontra-se na Fase 01 (Fundamentos de Java) e dispõe apenas de um ponto de entrada inicial executável pelo terminal (`br.com.tikado.Main`), responsável por exibir mensagens de boas-vindas.
 
-Nenhuma funcionalidade de negócio foi implementada até o momento.
+Nenhuma funcionalidade de negócio, entrada de dados, persistência ou autenticação foi implementada até o momento.
 
 As funcionalidades descritas neste documento representam o planejamento do produto, não funcionalidades disponíveis.
 

@@ -57,7 +57,7 @@ A adoção dessas tecnologias ocorrerá progressivamente, conforme a evolução 
 - IntelliJ IDEA.
 - Git.
 
-O projeto ainda está em sua fase de configuração inicial e não possui uma aplicação executável.
+O projeto conta com um ponto de entrada inicial executável em console (`br.com.tikado.Main`), que exibe mensagens de boas-vindas, ainda sem funcionalidades de negócio implementadas.
 
 ## Segurança e privacidade
 

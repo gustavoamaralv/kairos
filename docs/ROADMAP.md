@@ -10,7 +10,7 @@ Cada fase deverá acrescentar conhecimentos técnicos e funcionalidades ao siste
 
 - Fases concluídas: 0 de 12.
 - Fase atual: 01 — Fundamentos de Java.
-- Situação: configuração inicial do projeto.
+- Situação: primeiro programa Java (`br.com.tikado.Main`) implementado e validado localmente; publicação da `TK-003` pendente para transição à `TK-004`.
 
 ## 3. Fases de desenvolvimento
 
@@ -20,7 +20,7 @@ Status: Em andamento.
 
 Conhecimentos:
 
-- [ ] Estrutura de um programa Java.
+- [x] Estrutura de um programa Java (introduzida e praticada na TK-003; em consolidação contínua ao longo da fase).
 - [ ] Variáveis e tipos de dados.
 - [ ] Operadores.
 - [ ] Entrada e saída de dados.
@@ -278,16 +278,16 @@ Durante todas as fases:
 |---|---|---|
 | TK-000 | Definição do projeto | Concluída |
 | TK-001 | Criação do projeto Java | Concluída |
-| TK-002 | Configuração do Git, GitHub e documentação inicial | Concluída técnica e educacionalmente (encerramento formal condicionado à publicação desta atualização) |
-| TK-003 | Primeiro programa Java | Pendente |
-| TK-004 | Variáveis e dados de tarefas | Pendente |
+| TK-002 | Configuração do Git, GitHub e documentação inicial | Concluída (`7703685`) |
+| TK-003 | Primeiro programa Java | Em consolidação documental (implementação e avaliação concluídas; commit e push pendentes) |
+| TK-004 | Variáveis e dados de tarefas | Próxima atividade planejada |
 | TK-005 | Interação com o usuário | Pendente |
 | TK-006 | Condicionais e validações | Pendente |
 | TK-007 | Menu interativo | Pendente |
 | TK-008 | Métodos e responsabilidades | Pendente |
 | TK-009 | Primeira versão funcional | Pendente |
 
-A TK-002 cumpriu as entregas técnicas (commit inicial `99fee7a` e publicação em `origin/main`) e a avaliação de aprendizado, dependendo apenas do commit e push desta consolidação documental final para seu encerramento formal.
+A `TK-002` foi formalmente encerrada com o commit `7703685` publicado em `origin/main`. A `TK-003` concluiu a implementação autoral de `br.com.tikado.Main`, os testes de compilação, execução e diagnóstico de sintaxe, a avaliação de aprendizado e a consolidação documental local, aguardando apenas commit e push no GitHub para seu encerramento formal e início da `TK-004 — Variáveis e dados de tarefas` (tipos primitivos, `String`, declaração/atribuição de variáveis e exibição estruturada de dados iniciais de tarefas no terminal).
 
 As atividades futuras serão detalhadas conforme o avanço do projeto.
 

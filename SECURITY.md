@@ -12,7 +12,7 @@ O TIKADO encontra-se em desenvolvimento inicial.
 
 Atualmente:
 
-- Não possui aplicação executável.
+- Possui um programa inicial Java executável em console (`br.com.tikado.Main`), sem funcionalidades de negócio, autenticação, persistência ou serviços externos.
 - Não possui autenticação.
 - Não possui banco de dados.
 - Não possui serviços publicados.

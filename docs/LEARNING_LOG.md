@@ -46,7 +46,7 @@ Atividades realizadas:
 
 ### TK-002 — Git, GitHub e documentação
 
-Status: Concluída técnica e educacionalmente (encerramento formal condicionado à publicação da consolidação documental final).
+Status: Concluída (`7703685` publicado em `origin/main`).
 
 Conceitos apresentados:
 
@@ -111,6 +111,7 @@ Atividades realizadas:
 - Atualização da Staging Area e realização do primeiro commit (`99fee7a`).
 - Criação do repositório público no GitHub, vinculação do remoto `origin` e realização do primeiro `push` com definição de upstream (`origin/main`).
 - Conclusão e aprovação na avaliação conceitual de aprendizado da atividade.
+- Publicação da consolidação documental final (`7703685`) em `origin/main` e sincronização das fontes do projeto ChatGPT.
 
 Conhecimentos demonstrados (em avaliação acompanhada, sem presunção de autonomia plena):
 
@@ -124,21 +125,56 @@ Conhecimentos em consolidação ou ainda não avaliados:
 
 - Autonomia prática na execução independente dos comandos Git e diagnóstico de estados do repositório sem orientação.
 - Aplicação autônoma da verificação de codificação UTF-8 em diferentes ambientes e terminais.
-- Programação Java.
-- Raciocínio lógico aplicado ao sistema.
-- Implementação de funcionalidades.
-- Testes de software.
+
+### TK-003 — Primeiro programa Java
+
+Status: Em consolidação documental (implementação e avaliação concluídas; publicação no GitHub pendente).
+
+Conceitos apresentados:
+
+- Pacotes Java (`package` e convenção de domínio reverso `br.com.tikado`) e correspondência com a estrutura de diretórios.
+- Classes Java (`class`) e relação entre o nome da classe pública e o arquivo `.java`.
+- Métodos como blocos de instruções associados a uma classe e ponto de entrada da aplicação (`main`).
+- Modificadores e assinatura do método principal: `public` (visibilidade pública para chamada pela JVM), `static` (execução associada à classe, sem criação prévia de objeto), `void` (ausência de valor de retorno) e argumentos `String[] args` (parâmetros de linha de comando).
+- Saída padrão no console com `System.out.print` (sem quebra de linha final) e `System.out.println` (com quebra de linha ao final).
+- Delimitação de blocos com chaves, encerramento de instruções com ponto e vírgula (`;`) e indentação para legibilidade e organização visual do código.
+- Processo de compilação (código-fonte `.java` convertido em bytecode `.class` pelo compilador `javac`) e execução pela JVM (Java Virtual Machine).
+- Diferenciação inicial entre tipos de erros (erros de sintaxe/compilação detectados antes da execução, erros em tempo de execução e erros lógicos).
+- Mecanismo de bloqueio do Git (`.git/index.lock`), prevenção de operações concorrentes e verificação de processos ativos antes da remoção segura de bloqueio residual.
+
+Atividades realizadas:
+
+- Investigação de processos Git ativos e remoção controlada de arquivo residual `.git/index.lock`, confirmando a integridade do repositório.
+- Criação do pacote `br.com.tikado` e implementação autoral da classe `Main.java` com exibição de duas mensagens de boas-vindas.
+- Compilação e execução do programa Java.
+- Teste intencional de erro de sintaxe pela remoção de pontos e vírgulas (`;`), leitura e diagnóstico do erro de compilação, correção do código-fonte e reteste bem-sucedido.
+- Preparação de `src/br/com/tikado/Main.java` na Staging Area.
+- Conclusão e aprovação na avaliação conceitual e prática da atividade.
+
+Conhecimentos demonstrados (em avaliação acompanhada, sem presunção de domínio definitivo):
+
+- Compreensão inicial da estrutura básica de um arquivo Java (pacote, classe pública e método `main`) e do papel de cada elemento de `public static void main(String[] args)`.
+- Compreensão da diferença prática entre `print` e `println` e da função da indentação para leitura do código, distinta das regras sintáticas obrigatórias como `;` e `{}`.
+- Compreensão do fluxo entre código-fonte (`.java`), compilação para bytecode (`.class`) e execução pela JVM, bem como identificação e correção de erro de sintaxe apontado pelo compilador.
+- Compreensão da finalidade protetiva do `index.lock` no Git e do cuidado de verificar processos em execução antes de remover um bloqueio órfão.
+
+Conhecimentos em consolidação ou ainda não avaliados:
+
+- Consolidação prática e escrita autônoma recorrente da estrutura de pacotes, classes, métodos e modificadores (`public`, `static`, `void`), cuja compreensão plena evoluirá nas fases seguintes (especialmente Métodos e Programação Orientada a Objetos).
+- Diagnóstico autônomo de erros em tempo de execução e erros lógicos em programas maiores.
+- Autonomia contínua no fluxo completo do Git (Staging Area, commits e resolução de incidentes locais).
+- Variáveis, tipos de dados, operadores, entrada de dados e estruturas de controle em Java.
+- Raciocínio lógico aplicado às regras de negócio do sistema, implementação de funcionalidades e testes automatizados.
 
 ## 3. Próximos conhecimentos
 
-- Estrutura de um programa Java.
-- Execução de código.
 - Variáveis e tipos de dados.
 - Operadores.
-- Entrada e saída de dados.
-- Condicionais.
+- Entrada e saída de dados (`Scanner`).
+- Estruturas condicionais.
 - Estruturas de repetição.
-- Métodos.
+- Criação e organização de novos métodos e escopo de variáveis.
+- Depuração básica.
 
 ## 4. Critérios de avaliação
 

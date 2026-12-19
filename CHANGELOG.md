@@ -26,6 +26,7 @@ Este documento registra as alterações relevantes do projeto TIKADO.
 - Definição da estratégia inicial de licenciamento (DT-011): repositório público com direitos autorais reservados, sem licença de código aberto inicialmente.
 - Primeiro commit do projeto (`99fee7a`) com os oito documentos iniciais e o `.gitignore`.
 - Publicação inicial do repositório público no GitHub (`origin/main`) com upstream configurado.
+- Pacote base `br.com.tikado` e primeira implementação Java (`src/br/com/tikado/Main.java`), fornecendo ponto de entrada executável em console com mensagens de boas-vindas do TIKADO (DT-012).
 
 ### Alterado
 
@@ -34,11 +35,14 @@ Este documento registra as alterações relevantes do projeto TIKADO.
 - Atualização do LEARNING_LOG.md com os conceitos e comandos de Git e UTF-8 apresentados.
 - Registro da decisão inicial de licenciamento (DT-011) no README.md e no PRODUCT.md.
 - Consolidação do PROJECT_STATUS.md com a verificação local do patch REV-001 a REV-006, registro da DT-011, evidências da revisão pré-publicação e atualização das pendências da TK-002.
-- Consolidação documental final da TK-002 no PROJECT_STATUS.md, ROADMAP.md e LEARNING_LOG.md, registrando a publicação inicial no GitHub, os conceitos e comandos de controle de versões/licenciamento e a conclusão técnica e educacional da atividade (encerramento formal condicionado à publicação desta atualização).
+- Consolidação documental final da TK-002 no PROJECT_STATUS.md, ROADMAP.md e LEARNING_LOG.md, publicada no commit `7703685` em `origin/main` com sincronização das fontes do projeto.
+- Atualização do README.md e do PRODUCT.md para refletir a existência do ponto de entrada inicial executável em console (`br.com.tikado.Main`) e as limitações atuais sem funcionalidades de negócio.
+- Consolidação documental da TK-003 no PROJECT_STATUS.md, ROADMAP.md e LEARNING_LOG.md, registrando o encerramento formal da TK-002, a implementação e os testes (incluindo diagnóstico intencional de erro de sintaxe) de `Main.java`, os conceitos de fundamentos de Java e `index.lock` apresentados, e a preparação para a TK-004 (publicação da TK-003 pendente de commit e push).
 
 ### Corrigido
 
 - Registro da versão exata do JDK no PROJECT_STATUS.md para Eclipse Temurin 21.0.13.1, confirmada via terminal.
+- Remoção segura de bloqueio residual `.git/index.lock` no repositório local após verificação de processos Git ativos, sem perda de alterações.
 
 ### Segurança
 
