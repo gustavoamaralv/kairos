@@ -4,6 +4,10 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-013 — Aceitação inicial em 21/12/2026
+
+Gustavo aprovou a identidade visual e a agenda diária para o MVP. A instância local recebeu a V5 após verificação da restauração do backup. Refinamentos adicionais de UX ficam no backlog.
+
 ### KR-013.2 — Agenda diária
 
 - Agenda por hora com hábitos, tarefas, indicador de hora atual, edição e cadastro rápido.

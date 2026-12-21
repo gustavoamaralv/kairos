@@ -8,9 +8,9 @@
 | Desenvolvedor | Gustavo Amaral |
 | Última atualização | 21/12/2026 |
 | Fase atual | MVP web para uso pessoal |
-| Atividade atual | KR-013.2 — Agenda diária e cadastro rápido |
-| Etapa atual | Validada localmente em H2, PostgreSQL descartável e Chrome |
-| Situação | Branch feat/kr013-ui-redesign. V5 somente em bases isoladas. Instância pessoal preservada na KR-012. |
+| Atividade atual | KR-013 — Design e experiência do usuário |
+| Etapa atual | Concluída com aceitação funcional e visual inicial de Gustavo |
+| Situação | Backup privado restaurado e verificado. Instância pessoal atualizada com V5 e disponibilidade validada. [Evidências](HANDOFF.md) |
 
 ## 2. Ambiente de desenvolvimento
 
@@ -433,7 +433,7 @@ Não foi necessário modificar a codificação desse arquivo.
 
 ## 11. Próxima atividade
 
-Revisar a entrega local da **KR-011** antes de prosseguir para a **KR-012** (dashboard, histórico e indicadores). Permanecem no roadmap a **KR-013** (design e UX), a **KR-014** (qualidade e segurança) e a **KR-015** (hospedagem, HTTPS, backup/restauração e monitoramento). As atividades de console permanecem no histórico.
+A próxima etapa planejada é a **KR-014 — Qualidade e segurança**. Refinamentos adicionais de UX ficam no backlog.
 
 ## 12. Manutenção deste documento
 

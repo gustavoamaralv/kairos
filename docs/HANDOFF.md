@@ -147,3 +147,13 @@
 - 28 testes aprovados em H2 e 28 em PostgreSQL 17.9 descartável, sem erros, falhas ou ignorados. Cluster encerrado. Teste adicional Flyway em H2 de V4 para V5 preservou titular, ID, título, notas, horário, duração, conclusão e versão, com data nula.
 - Chrome headless com dados fictícios em 1440, 768, 390 e 320 px. Cadastro por horário, edição, reagendamento, conclusão e reabertura de tarefa e ocorrência, atividades simultâneas, grupos sem horário e sem data, navegação e logout. Sintaxe validada com node --check.
 - Prévia temporária em http://localhost:18132/ com H2 em memória e cookie exclusivo. Capturas de agenda e modal em target/agenda, fora do Git. Sem alteração na base pessoal. Dispositivos físicos, leitores de tela e fusos alternativos não validados.
+
+## KR-013 — Aceitação e atualização local em 21/12/2026
+
+Gustavo aprovou a identidade visual e a agenda diária para o MVP. Refinamentos adicionais de UX ficam no backlog. Próxima etapa planejada — KR-014.
+
+- Exclusividade confirmada. Git íntegro e árvore limpa na revisão ae9e8e8. Reutilizadas as evidências da KR-013.2 sem repetir a suíte.
+- Maven offline com POM original em diretório isolado. O repackage do Spring Boot gerou JAR com JarLauncher, KairosApplication e 79 bibliotecas. V5 e recursos estáticos conferidos contra a fonte. SHA-256 do artefato instalado em 21/12/2026 — 80A92A9483800940FFE30DF7ACC3C2DE3896980FD86C3A78331218CD50C9ACB3.
+- JAR anterior preservado. A primeira verificação de parada ainda listou o PID do Java. Operação interrompida e retomada com autorização após confirmação de saída e porta livre.
+- PostgreSQL encerrado pelo pg_ctl. Backup frio privado com SHA-256, restauração de 1.340 arquivos idênticos por hash e inicialização da cópia em loopback separado. Cópia encerrada e hash do ZIP reconferido antes da troca.
+- Flyway validou cinco migrações e aplicou somente V5 à base V4. A alteração adiciona uma coluna anulável sem preenchimento. A aplicação iniciou em localhost:8080. HTML, CSS e JavaScript idênticos às fontes e HTTP 200, assim como o endpoint CSRF. Sessão, tarefas e rotina retornaram 401 sem autenticação. Sem consulta aos registros pessoais.

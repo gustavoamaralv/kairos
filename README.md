@@ -10,7 +10,7 @@ Na KR-013.2, escolha um horário na agenda ou use **+ Nova tarefa**. Os grupos *
 
 [Design System e navegação da KR-013.1](docs/DESIGN_SYSTEM.md)
 
-MVP web local em evolução contínua: a KR-009 (autenticação e tarefas, `17a4fbd`) e a KR-010 (hábitos recorrentes, rotina diária e histórico individual) estão concluídas na `main`. O protótipo de console da fase de fundamentos de Java está em `src/br`. [Status e validações pendentes](docs/PROJECT_STATUS.md)
+Gustavo aprovou a identidade visual e a agenda diária da KR-013 para o MVP. A instância local foi atualizada com a V5. O protótipo de console da fase de fundamentos de Java está em `src/br`. [Status e validações pendentes](docs/PROJECT_STATUS.md)
 
 ## Sobre o projeto
 
@@ -37,9 +37,9 @@ O projeto também possui caráter educacional, acompanhando a evolução do dese
 
 - [x] Gerenciamento de tarefas e rotina diária.
 - [x] Gerenciamento de hábitos recorrentes e histórico individual.
-- [x] Metas quantitativas, hidratação e exercícios físicos (KR-011, na branch da entrega).
+- [x] Metas quantitativas, hidratação e exercícios físicos (KR-011).
 - [x] Dashboard, histórico consolidado, sequências e anotações de dificuldades (KR-012).
-- [ ] Redesign em tema escuro, identidade moderna e reorganização da experiência do usuário (KR-013).
+- [x] Tema escuro, navegação responsiva e agenda diária (KR-013).
 - [ ] Qualidade, auditoria e segurança para operação ampliada (KR-014).
 - [ ] Hospedagem, HTTPS e operação fora do ambiente local (KR-015).
 - [ ] Notificações, lembretes e assistente inteligente (fases futuras).
