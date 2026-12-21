@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 
 @Entity
@@ -26,6 +27,7 @@ class Task {
     @Column(length = 1000)
     private String notes;
 
+    private LocalDate scheduledDate;
     private LocalTime scheduledTime;
     private Integer durationMinutes;
 
@@ -46,6 +48,7 @@ class Task {
     void update(TaskInput input) {
         title = input.title().strip();
         notes = input.notes() == null || input.notes().isBlank() ? null : input.notes().strip();
+        scheduledDate = input.scheduledDate();
         scheduledTime = input.scheduledTime();
         durationMinutes = input.durationMinutes();
     }
@@ -55,6 +58,6 @@ class Task {
     }
 
     TaskView view() {
-        return new TaskView(id, title, notes, scheduledTime, durationMinutes, completed);
+        return new TaskView(id, title, notes, scheduledDate, scheduledTime, durationMinutes, completed);
     }
 }

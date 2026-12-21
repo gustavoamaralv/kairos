@@ -29,4 +29,6 @@ A KR-013.1 usa HTML semântico, CSS e JavaScript nativos. Os estilos compartilha
 
 Acima de 960 px, a barra lateral alterna entre 240 e 80 px. Em telas menores o menu abre no fluxo da página e fecha ao escolher um destino ou pressionar Escape dentro do cabeçalho. Manter aria-expanded no botão e aria-current no destino ativo.
 
-Visão geral mostra os resumos e atalhos do dia. Minha rotina mostra os hábitos programados. Ambas usam a mesma data, inclusive ao alternar de página. Os outros seis destinos preservam seus formulários e históricos. A revisão individual dos indicadores fica para a KR-013.2.
+Visão geral prioriza a agenda em 24 faixas horárias. O destaque roxo identifica a hora atual. Ações de criação usam botões nativos e um diálogo com o formulário compartilhado de Tarefas. Atividades simultâneas ficam empilhadas por horário de início, com indicação textual de tipo e estado. Duração é metadado, sem bloqueio de horários.
+
+Os resumos e atalhos ficam em uma seção expansível. Minha rotina mantém os hábitos programados e compartilha a data com Visão geral. Os detalhes dos indicadores continuam disponíveis em Progresso.

@@ -37,7 +37,7 @@ O Flyway controla o histórico do esquema (`V1` a `V3`) e o Hibernate valida os 
 | `GET /api/tasks` | Tarefas da conta, das mais novas para as mais antigas |
 | `POST /api/tasks` | Cria tarefa pendente, HTTP 201 |
 | `GET /api/tasks/{id}` | Consulta tarefa da conta |
-| `PUT /api/tasks/{id}` | Atualiza nome, anotações, horário e duração |
+| `PUT /api/tasks/{id}` | Atualiza nome, anotações, data programada, horário e duração |
 | `PATCH /api/tasks/{id}/completion` | Define `completed` como `true` ou `false` |
 | `DELETE /api/tasks/{id}` | Exclui a tarefa, HTTP 204 |
 | `GET /api/habits` | Hábitos da conta (ativos, pausados e arquivados) |
@@ -80,3 +80,9 @@ A migração V4 cria uma anotação por conta, atividade e período. A criação
 A leitura do FinanceControl foi limitada aos arquivos versionados acessíveis pelo conector GitHub. As migrações SQL, os testes de segurança e o tratador de erros da referência ficaram sem confirmação. O KAIROS implementa esses artefatos com código próprio.
 
 O FinanceControl referencia Java 25. O KAIROS usa Spring Boot 4.2.1 com `--release 21`. Os scripts Maven Wrapper vêm da distribuição Apache 3.3.4, com Maven 3.10.3 e checksum fixado. [Requisitos do Spring Boot](https://docs.spring.io/spring-boot/system-requirements.html) · [Apache Maven Wrapper](https://maven.apache.org/tools/wrapper/)
+
+## Agenda diária — KR-013.2
+
+A V5 adiciona task.scheduled_date como DATE opcional, sem valor padrão. O campo scheduledDate do JSON usa o formato AAAA-MM-DD. POST e PUT aceitam ausência ou null para uma tarefa sem data. PUT substitui os campos editáveis. PATCH de conclusão não altera a programação. A data de conclusão real continua indisponível.
+
+A agenda combina as tarefas do titular com as ocorrências devolvidas por /api/routine na data selecionada. A janela existente da rotina vai de 730 dias atrás a 366 dias à frente. Tarefas fora dessa janela continuam acessíveis em Tarefas. A hora destacada usa o relógio do navegador em America/Sao_Paulo, fuso padrão do servidor. Não há conversão de horário nas datas de calendário.

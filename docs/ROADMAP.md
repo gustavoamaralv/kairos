@@ -300,7 +300,7 @@ Durante todas as fases:
 | KR-010 | Hábitos e rotinas recorrentes (no planejamento histórico inicial era a versão em terminal, sucedida pelo MVP web) | Concluída e integrada à `main` após aceitação funcional inicial |
 | KR-011 | Metas, hidratação e exercícios | Concluída e publicada na `main` (`07c818a`) |
 | KR-012 | Dashboard, histórico e indicadores | Concluída com aceitação funcional inicial e instância local validada |
-| KR-013 | Design e experiência do usuário (tema escuro com fundo preto, superfícies escuras e roxas, identidade moderna e reorganização da informação/UX) | KR-013.1 em validação local, KR-013.2 planejada (MVP até 31/12/2026) |
+| KR-013 | Design e experiência do usuário (tema escuro com fundo preto, superfícies escuras e roxas, identidade moderna e reorganização da informação/UX) | KR-013.1 aprovada, KR-013.2 validada localmente (MVP até 31/12/2026) |
 | KR-014 | Qualidade e segurança | Planejada (MVP até 31/12/2026) |
 | KR-015 | Hospedagem | Planejada (MVP até 31/12/2026) |
 

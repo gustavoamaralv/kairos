@@ -6,6 +6,8 @@ Sistema de gestão de hábitos, tarefas, metas e rotina pessoal, desenvolvido pr
 
 ## Status do projeto
 
+Na KR-013.2, escolha um horário na agenda ou use **+ Nova tarefa**. Os grupos **Sem horário** e **Tarefas sem data** separam as pendências do dia das tarefas ainda não agendadas. Abra **Resumos e ações rápidas** para consultar os demais módulos.
+
 [Design System e navegação da KR-013.1](docs/DESIGN_SYSTEM.md)
 
 MVP web local em evolução contínua: a KR-009 (autenticação e tarefas, `17a4fbd`) e a KR-010 (hábitos recorrentes, rotina diária e histórico individual) estão concluídas na `main`. O protótipo de console da fase de fundamentos de Java está em `src/br`. [Status e validações pendentes](docs/PROJECT_STATUS.md)
@@ -26,8 +28,8 @@ O projeto também possui caráter educacional, acompanhando a evolução do dese
 ## MVP web
 
 - Login e logout com contas provisionadas pelo terminal.
-- Navegação responsiva em português com **Hoje**, **Tarefas**, **Hábitos**, **Metas**, **Hidratação** e **Exercícios**.
-- Criação, edição, exclusão, conclusão e reabertura de tarefas com horário, duração, anotações e filtros.
+- Navegação responsiva com Visão geral, Minha rotina, Tarefas, Hábitos, Metas, Hidratação, Exercícios e Progresso.
+- Criação, edição, exclusão, conclusão e reabertura de tarefas com data opcional, horário, duração, anotações e filtros.
 - Gerenciamento de hábitos recorrentes (diários ou em dias específicos da semana), com categoria personalizável, data de início, pausa, retomada e arquivamento.
 - Rotina diária com consulta a datas anteriores, estados pendente/realizado/não realizado, histórico individual e isolamento integral por conta.
 

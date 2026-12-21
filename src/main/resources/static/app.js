@@ -152,7 +152,7 @@ async function request(path, { method = 'GET', body } = {}) {
 }
 
 function notice(message = '', error = false) {
-    const element = find('notice');
+    const element = find(taskDialog.open ? 'dialog-error' : 'notice');
     element.textContent = message;
     element.classList.toggle('error', error);
 }
@@ -230,6 +230,9 @@ function applyProgress(track, fill, percentage) {
 }
 
 function showLogin() {
+    closeQuickTask();
+    for (const id of ['hours', 'untimed', 'undated']) find(id).replaceChildren();
+    delete find('hours').dataset.date;
     csrf = undefined;
     closeReflection();
     hydrationInsights = null;
@@ -291,7 +294,9 @@ function setActiveView(view, { focusHeading = false } = {}) {
     if (compact.matches) expandMenu(false);
     const routineOnly = view === 'routine';
     document.querySelector('.routine-section').hidden = !routineOnly;
-    document.querySelector('.today-sidebar').hidden = routineOnly;
+    find('day-extras').hidden = routineOnly;
+    find('agenda').hidden = routineOnly;
+    find('routine-summary').hidden = !routineOnly;
     find('today-title').textContent = routineOnly ? 'Minha rotina' : 'Visão geral';
     const page = routineOnly ? 'today' : view;
     const views = {
@@ -313,6 +318,7 @@ function setActiveView(view, { focusHeading = false } = {}) {
             button.removeAttribute('aria-current');
         }
     });
+    if (view === 'today' && focusHeading && routine && find('hours').dataset.date !== selectedDate) renderAgenda();
     if (focusHeading && views[page]) {
         find(views[page][1]).focus();
     }
@@ -494,8 +500,8 @@ async function showApp(session) {
     setTaskFilter('all');
     setHabitFilter('ACTIVE');
     setGoalFilter('ACTIVE');
-    renderAll();
     setActiveView('today');
+    renderAll();
 }
 
 function renderAll() {
@@ -687,7 +693,126 @@ function renderTodayExercises() {
     find('today-exercises-empty').hidden = visible.length > 0;
 }
 
+const taskDialog = find('task-dialog');
+const taskHome = taskForm.parentElement;
+let draft;
+
+function openQuickTask(time = '', task = null) {
+    if (busy) return;
+    draft = { id: editingTaskId, fields: [...taskForm.querySelectorAll('input, textarea')].map(field => field.value) };
+    resetTaskEditor();
+    taskDialog.append(taskForm);
+    if (task) editTask(task);
+    else {
+        find('task-date').value = selectedDate;
+        find('task-time').value = time;
+    }
+    find('dialog-error').textContent = '';
+    taskDialog.showModal();
+    find('task-title').focus();
+}
+
+function closeQuickTask() {
+    if (!taskDialog.open) return;
+    taskDialog.close();
+    taskHome.append(taskForm);
+    resetTaskEditor();
+    const previous = tasks.find(task => task.id === draft.id);
+    if (previous) editTask(previous);
+    taskForm.querySelectorAll('input, textarea').forEach((field, i) => { field.value = draft.fields[i]; });
+    draft = null;
+}
+
+find('quick-task').addEventListener('click', () => openQuickTask());
+find('close-task').addEventListener('click', () => { if (!busy) closeQuickTask(); });
+taskDialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    if (!busy) closeQuickTask();
+});
+
+const dayClock = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+function updateClock() {
+    const previous = find('hours').querySelector('[aria-current]');
+    previous?.removeAttribute('aria-current');
+    const now = dayClock.format(new Date());
+    const current = routine && routine.date === routine.today;
+    find('now').textContent = current ? 'Agora · ' + now : '';
+    if (current) find('hours').children[Number(now.slice(0, 2))]?.setAttribute('aria-current', 'time');
+}
+setInterval(updateClock, 30000);
+
+function agendaRow(item) {
+    const habit = item.habitId != null;
+    const row = habit ? renderRoutineItem(item, selectedDate > routine.today) : renderTask(item, true);
+    row.classList.add(habit ? 'recurring' : 'one-off');
+    const meta = row.querySelector('.task-meta');
+    meta.textContent = (habit ? 'Hábito' : 'Tarefa') + (meta.textContent ? ' · ' + meta.textContent : '');
+    if (habit) {
+        const source = habits.find(h => h.id === item.habitId);
+        if (source && source.status !== 'ARCHIVED') {
+            const edit = progressElement('button', 'Editar', 'quiet');
+            edit.type = 'button';
+            edit.setAttribute('aria-label', 'Editar hábito ' + item.name);
+            edit.addEventListener('click', () => {
+                if (busy) return;
+                setActiveView('habits');
+                editHabit(source);
+            });
+            row.querySelector('.task-actions').append(edit);
+        }
+    }
+    return row;
+}
+
+function renderAgenda() {
+    if (!routine) return;
+    const hours = find('hours');
+    const changed = hours.dataset.date !== selectedDate;
+    const offset = hours.scrollTop;
+    const dayTasks = tasks.filter(task => task.scheduledDate === selectedDate);
+    const activities = [...routine.items, ...dayTasks];
+    const done = activities.filter(item => item.completed || item.state === 'DONE').length;
+    find('agenda-count').textContent = activities.length ? done + ' de ' + activities.length + ' concluídas' : 'Dia livre';
+    const slots = Array.from({ length: 24 }, () => []);
+    const untimed = [];
+    for (const item of activities) {
+        if (item.scheduledTime) slots[Number(item.scheduledTime.slice(0, 2))].push(item);
+        else untimed.push(item);
+    }
+    hours.replaceChildren(...slots.map((items, index) => {
+        const time = String(index).padStart(2, '0') + ':00';
+        const slot = progressElement('div', null, 'hour');
+        const add = progressElement('button', time, 'slot');
+        add.type = 'button';
+        add.setAttribute('aria-label', 'Nova tarefa às ' + time);
+        add.addEventListener('click', () => openQuickTask(time));
+        slot.append(add);
+        if (items.length) {
+            const list = progressElement('ul', null, 'task-list');
+            items.sort((a, b) => a.scheduledTime.localeCompare(b.scheduledTime));
+            list.append(...items.map(agendaRow));
+            slot.append(list);
+        }
+        return slot;
+    }));
+    if (hours.offsetWidth) hours.dataset.date = selectedDate;
+    else delete hours.dataset.date;
+    updateClock();
+    const anchor = hours.querySelector('[aria-current]') ?? hours.querySelector('ul')?.parentElement ?? hours.children[8];
+    hours.scrollTop = changed ? Math.max(0, anchor.offsetTop - 66) : offset;
+    for (const [id, group] of [['untimed', untimed], ['undated', tasks.filter(t => !t.scheduledDate)]]) {
+        find(id).replaceChildren(...group.map(agendaRow));
+        find(id + '-count').textContent = group.length;
+        find(id + '-empty').hidden = group.length > 0;
+    }
+}
+
 function renderTodayTasks() {
+    if (!find('today-view').hidden && !find('agenda').hidden) renderAgenda();
+    else delete find('hours').dataset.date;
     const openTasks = tasks.filter((task) => !task.completed);
     const completed = tasks.filter((task) => task.completed);
     find('today-tasks-summary').textContent =
@@ -697,6 +822,7 @@ function renderTodayTasks() {
         const row = find('today-task-template').content.firstElementChild.cloneNode(true);
         row.querySelector('.compact-title').textContent = task.title;
         const meta = [];
+        meta.push(task.scheduledDate ? formatCompactDate(task.scheduledDate) : 'Sem data');
         if (task.scheduledTime) meta.push(task.scheduledTime.slice(0, 5));
         if (task.durationMinutes) meta.push(`${task.durationMinutes} min`);
         const completeBtn = row.querySelector('.compact-complete');
@@ -720,12 +846,12 @@ function renderTodayTasks() {
 }
 
 function renderUpcoming(openTasks) {
-    const timedTasks = openTasks.filter((task) => task.scheduledTime)
-        .sort((left, right) => left.scheduledTime.localeCompare(right.scheduledTime));
+    const timedTasks = openTasks.filter(task => task.scheduledTime && (!task.scheduledDate || task.scheduledDate >= serverToday))
+        .sort((a, b) => (a.scheduledDate ?? 'z').localeCompare(b.scheduledDate ?? 'z') || a.scheduledTime.localeCompare(b.scheduledTime));
     const rows = [
         ...upcoming.flatMap((day) => day.items.map((habit) =>
             `${formatShortDate(day.date)} · ${habit.scheduledTime?.slice(0, 5) ?? 'Sem horário'} · ${habit.name}`)).slice(0, 6),
-        ...timedTasks.slice(0, 4).map((task) => `${task.scheduledTime.slice(0, 5)} · ${task.title} (tarefa sem data)`),
+        ...timedTasks.slice(0, 4).map((task) => `${task.scheduledTime.slice(0, 5)} · ${task.title} (${task.scheduledDate ? formatCompactDate(task.scheduledDate) : 'sem data'})`),
     ];
     find('upcoming-list').replaceChildren(...rows.map((text) => progressElement('li', text)));
     find('upcoming-empty').hidden = rows.length > 0;
@@ -913,6 +1039,7 @@ function editTask(task) {
     editingTaskId = task.id;
     find('task-title').value = task.title;
     find('task-notes').value = task.notes ?? '';
+    find('task-date').value = task.scheduledDate ?? '';
     find('task-time').value = task.scheduledTime?.slice(0, 5) ?? '';
     find('task-duration').value = task.durationMinutes ?? '';
     find('form-title').textContent = 'Editar tarefa';
@@ -925,10 +1052,11 @@ function replaceTask(updated) {
     tasks = tasks.map((task) => task.id === updated.id ? updated : task);
 }
 
-function renderTask(task) {
+function renderTask(task, inAgenda = false) {
     const row = find('task-template').content.firstElementChild.cloneNode(true);
     row.querySelector('h3').textContent = task.title;
     const details = [task.completed ? 'Concluída' : 'Pendente'];
+    if (!inAgenda) details.push(task.scheduledDate ? formatCompactDate(task.scheduledDate) : 'Sem data');
     if (task.scheduledTime) details.push(task.scheduledTime.slice(0, 5));
     if (task.durationMinutes) details.push(`${task.durationMinutes} min`);
     row.querySelector('.task-meta').textContent = details.join(' · ');
@@ -945,12 +1073,20 @@ function renderTask(task) {
         replaceTask(updated);
         renderTasks();
         renderTodayTasks();
-        find('tasks-title').focus();
+        find(inAgenda ? 'agenda-title' : 'tasks-title').focus({ preventScroll: true });
         notice(updated.completed ? 'Tarefa concluída.' : 'Tarefa reaberta.');
     }));
     const edit = row.querySelector('.edit');
     edit.setAttribute('aria-label', `Editar ${task.title}`);
-    edit.addEventListener('click', () => { if (!busy) editTask(task); });
+    edit.addEventListener('click', () => {
+        if (busy) return;
+        if (inAgenda) openQuickTask('', task);
+        else editTask(task);
+    });
+    if (inAgenda) {
+        row.querySelector('.delete').remove();
+        return row;
+    }
     const remove = row.querySelector('.delete');
     remove.setAttribute('aria-label', `Excluir ${task.title}`);
     remove.addEventListener('click', () => {
@@ -972,7 +1108,7 @@ function renderTasks() {
     const pending = tasks.filter((task) => !task.completed).length;
     find('summary').textContent = `${plural(pending, 'pendente', 'pendentes')} · ${tasks.length} no total`;
     const visible = tasks.filter((task) => taskFilter === 'all' || task.completed === (taskFilter === 'done'));
-    taskList.replaceChildren(...visible.map(renderTask));
+    taskList.replaceChildren(...visible.map(task => renderTask(task)));
     const empty = find('empty');
     empty.hidden = visible.length > 0;
     empty.textContent = tasks.length ? 'Nenhuma tarefa neste filtro.' : 'Adicione sua primeira tarefa.';
@@ -1851,6 +1987,7 @@ find('next-day').addEventListener('click', () => run(find('next-day'), () => loa
 find('go-today').addEventListener('click', () => run(find('go-today'), () => loadTodayContext(serverToday)));
 find('routine-date').addEventListener('change', (event) => {
     const value = event.target.value;
+    event.target.value = selectedDate;
     if (value) run(event.target, () => loadTodayContext(value));
 });
 find('go-create-habit').addEventListener('click', () => { if (!busy) setActiveView('habits', { focusHeading: true }); });
@@ -1875,6 +2012,7 @@ taskForm.addEventListener('submit', (event) => {
         const body = {
             title: find('task-title').value.trim(),
             notes: find('task-notes').value,
+            scheduledDate: find('task-date').value || null,
             scheduledTime: find('task-time').value || null,
             durationMinutes: duration.value ? duration.valueAsNumber : null,
         };
@@ -1888,16 +2026,30 @@ taskForm.addEventListener('submit', (event) => {
         } else {
             replaceTask(task);
         }
-        resetTaskEditor();
+        const quick = taskDialog.open;
+        if (quick && draft.id === task.id) {
+            // O editor de Tarefas não deve restaurar os valores anteriores ao salvamento.
+            draft.fields = [...taskForm.querySelectorAll('input, textarea')].map(field => field.value);
+        }
+        if (quick) closeQuickTask();
+        else resetTaskEditor();
         renderTasks();
         renderTodayTasks();
-        find('task-title').focus();
+        if (quick) find('agenda-title').focus({ preventScroll: true });
+        if (!quick) find('task-title').focus();
+        else if (task.scheduledDate === selectedDate && task.scheduledTime) {
+            const hours = find('hours');
+            hours.scrollTop = hours.children[Number(task.scheduledTime.slice(0, 2))].offsetTop;
+        } else if (!task.scheduledDate || task.scheduledDate === selectedDate) {
+            find(task.scheduledDate ? 'untimed' : 'undated').parentElement.open = true;
+        }
         notice(isNew ? 'Tarefa adicionada.' : 'Tarefa atualizada.');
     });
 });
 
 find('cancel-edit').addEventListener('click', () => {
     if (busy) return;
+    if (taskDialog.open) return closeQuickTask();
     resetTaskEditor();
     find('task-title').focus();
 });

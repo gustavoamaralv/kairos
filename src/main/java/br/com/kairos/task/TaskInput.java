@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 
 record TaskInput(
@@ -15,7 +16,7 @@ record TaskInput(
         @Size(max = 120, message = "O nome deve ter até 120 caracteres.") String title,
         @Pattern(regexp = "[^\\x00]*", message = "As anotações contêm um caractere inválido.")
         @Size(max = 1000, message = "As anotações devem ter até 1.000 caracteres.") String notes,
-        LocalTime scheduledTime,
+        LocalDate scheduledDate, LocalTime scheduledTime,
         @Min(value = 1, message = "A duração mínima é de 1 minuto.")
         @Max(value = 1440, message = "A duração máxima é de 1.440 minutos.") Integer durationMinutes
 ) {

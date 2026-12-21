@@ -228,3 +228,45 @@ button { transition: background-color .15s ease; }
 .login-layout { order: -1; margin-bottom: 0; }
 .shell:has(.login-layout:not([hidden])) #notice { text-align: center; margin: 0 auto 24px; max-width: 410px; }
 .today-sidebar > :last-child { grid-column: 1 / -1; }
+
+/* Agenda diária */
+#agenda { margin-bottom: 10px; }
+#day-extras > summary { padding: 16px; color: var(--accent); cursor: pointer; font-weight: 600; }
+#agenda .heading-row { align-items: center; margin-bottom: 16px; }
+#agenda-title { font-size: 1.28rem; margin-bottom: 4px; }
+#agenda-count, #now, #agenda details p { color: var(--muted); font-size: .9rem; }
+#now { margin-left: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
+#hours { position: relative; max-height: 54svh; overflow: auto; scrollbar-color: #565660 var(--surface); }
+#hours, #agenda details { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.hour { display: flex; align-items: flex-start; min-height: 60px; border-bottom: 1px solid var(--line); }
+.slot { width: 100%; display: flex; align-items: center; min-height: 59px; padding-inline: 16px; gap: 16px; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.slot:only-child::after { content: '+'; color: var(--accent); font-size: 1.2rem; }
+.slot:not(:only-child) { width: auto; }
+.slot:focus-visible { outline-offset: -4px; }
+.hour[aria-current] { box-shadow: inset 3px 0 var(--purple); background: #211934; }
+.hour[aria-current] .slot { color: #d5c3ff; }
+.hour ul { flex: 1; min-width: 0; padding: 8px 10px 8px 0; }
+#agenda .task { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 12px; border-radius: 10px; border-left: 3px solid var(--accent); }
+#agenda .recurring { border-left-color: var(--success); }
+#agenda .task-content { min-width: 0; flex: 1 1 200px; }
+#agenda .task-actions { margin: 0; }
+#agenda .task-actions button { padding-inline: 9px; font-size: .88rem; }
+#agenda .task-notes { display: none; }
+#agenda details { margin-top: 10px; padding-inline: 16px; }
+#agenda summary { padding-block: 15px; cursor: pointer; font-weight: 600; }
+#agenda summary span { margin-left: 8px; color: var(--accent); }
+#agenda details ul:not(:empty) { padding-bottom: 16px; }
+#task-dialog { width: min(430px, calc(100% - 24px)); max-height: 94svh; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 18px; color: var(--ink); }
+#task-dialog::backdrop { background: rgb(0 0 0 / .72); }
+#task-dialog form { border: 0; }
+#task-dialog h2 { padding-right: 40px; }
+#close-task { position: absolute; top: 8px; right: 8px; font-size: 1.35rem; }
+#dialog-error { margin: 0; color: var(--missed-ink); }
+#dialog-error:not(:empty) { padding: 22px 54px 0 20px; }
+@media (max-width: 540px) {
+    #quick-task { width: 100%; }
+    .slot { padding-inline: 9px; }
+    #agenda .task { padding: 9px; }
+    #agenda .task-actions button { padding-inline: 6px; }
+    #task-dialog .field-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}

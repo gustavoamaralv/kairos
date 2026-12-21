@@ -8,9 +8,9 @@
 | Desenvolvedor | Gustavo Amaral |
 | Última atualização | 21/12/2026 |
 | Fase atual | MVP web para uso pessoal |
-| Atividade atual | KR-013.1 — [Design System e estrutura visual](DESIGN_SYSTEM.md) |
-| Etapa atual | Implementação validada em prévia local isolada |
-| Situação | Branch feat/kr013-ui-redesign. Instância pessoal permanece na KR-012. Refinamento dos módulos e indicadores previsto para KR-013.2. |
+| Atividade atual | KR-013.2 — Agenda diária e cadastro rápido |
+| Etapa atual | Validada localmente em H2, PostgreSQL descartável e Chrome |
+| Situação | Branch feat/kr013-ui-redesign. V5 somente em bases isoladas. Instância pessoal preservada na KR-012. |
 
 ## 2. Ambiente de desenvolvimento
 

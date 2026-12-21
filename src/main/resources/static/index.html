@@ -68,61 +68,85 @@
                         <button id="go-create-habit" type="button" class="quiet">Gerenciar hábitos</button>
                     </div>
                 </section>
-                <aside class="today-sidebar" aria-label="Resumos do dia">
-                    <section class="panel" aria-labelledby="today-hydration-title">
-                        <div class="panel-header">
-                            <h2 id="today-hydration-title">Hidratação</h2>
-                            <button id="open-hydration" type="button" class="quiet">Abrir</button>
+                <section id="agenda" aria-labelledby="agenda-title">
+                    <div class="heading-row">
+                        <div>
+                            <h2 id="agenda-title" tabindex="-1">Agenda diária</h2>
+                            <span id="agenda-count"></span>
+                            <span id="now"></span>
                         </div>
-                        <p id="today-hydration-summary" class="panel-meta"></p>
-                        <div id="today-hydration-bar" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progresso de hidratação do dia">
-                            <div id="today-hydration-fill" class="progress-fill"></div>
-                        </div>
-                        <div id="today-hydration-quick" class="quick-actions" role="group" aria-label="Adicionar água rapidamente">
-                            <button type="button" class="toggle quick-water" data-today-water="100">+100 ml</button>
-                            <button type="button" class="toggle quick-water" data-today-water="200">+200 ml</button>
-                            <button type="button" class="toggle quick-water" data-today-water="250">+250 ml</button>
-                            <button type="button" class="toggle quick-water" data-today-water="500">+500 ml</button>
-                        </div>
-                    </section>
+                        <button type="button" class="primary" id="quick-task">+ Nova tarefa</button>
+                    </div>
+                    <div id="hours" tabindex="0" role="region" aria-label="Agenda por hora"></div>
+                    <details>
+                        <summary>Sem horário <span id="untimed-count"></span></summary>
+                        <ul id="untimed" class="task-list"></ul>
+                        <p id="untimed-empty">Nenhuma atividade sem horário neste dia.</p>
+                    </details>
+                    <details>
+                        <summary>Tarefas sem data <span id="undated-count"></span></summary>
+                        <ul id="undated" class="task-list"></ul>
+                        <p id="undated-empty">Todas as tarefas têm data.</p>
+                    </details>
+                </section>
+                <details id="day-extras">
+                    <summary>Resumos e ações rápidas</summary>
+                    <aside class="today-sidebar" aria-label="Resumos do dia">
+                        <section class="panel" aria-labelledby="today-hydration-title">
+                            <div class="panel-header">
+                                <h2 id="today-hydration-title">Hidratação</h2>
+                                <button id="open-hydration" type="button" class="quiet">Abrir</button>
+                            </div>
+                            <p id="today-hydration-summary" class="panel-meta"></p>
+                            <div id="today-hydration-bar" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progresso de hidratação do dia">
+                                <div id="today-hydration-fill" class="progress-fill"></div>
+                            </div>
+                            <div id="today-hydration-quick" class="quick-actions" role="group" aria-label="Adicionar água rapidamente">
+                                <button type="button" class="toggle quick-water" data-today-water="100">+100 ml</button>
+                                <button type="button" class="toggle quick-water" data-today-water="200">+200 ml</button>
+                                <button type="button" class="toggle quick-water" data-today-water="250">+250 ml</button>
+                                <button type="button" class="toggle quick-water" data-today-water="500">+500 ml</button>
+                            </div>
+                        </section>
 
-                    <section class="panel" aria-labelledby="today-goals-title">
-                        <div class="panel-header">
-                            <h2 id="today-goals-title">Metas ativas</h2>
-                            <button id="open-goals" type="button" class="quiet">Ver todas</button>
-                        </div>
-                        <p id="today-goals-summary" class="panel-meta"></p>
-                        <ul id="today-goals-list" class="compact-list"></ul>
-                        <p id="today-goals-empty" class="empty" hidden>Nenhuma meta ativa para este período.</p>
-                    </section>
+                        <section class="panel" aria-labelledby="today-goals-title">
+                            <div class="panel-header">
+                                <h2 id="today-goals-title">Metas ativas</h2>
+                                <button id="open-goals" type="button" class="quiet">Ver todas</button>
+                            </div>
+                            <p id="today-goals-summary" class="panel-meta"></p>
+                            <ul id="today-goals-list" class="compact-list"></ul>
+                            <p id="today-goals-empty" class="empty" hidden>Nenhuma meta ativa para este período.</p>
+                        </section>
 
-                    <section class="panel" aria-labelledby="today-exercises-title">
-                        <div class="panel-header">
-                            <h2 id="today-exercises-title">Exercícios</h2>
-                            <button id="open-exercises" type="button" class="quiet">Registrar</button>
-                        </div>
-                        <p id="today-exercises-week" class="panel-meta"></p>
-                        <p id="today-exercises-summary" class="panel-meta"></p>
-                        <ul id="today-exercises-list" class="compact-list"></ul>
-                        <p id="today-exercises-empty" class="empty" hidden>Nenhum exercício registrado nesta data.</p>
-                    </section>
+                        <section class="panel" aria-labelledby="today-exercises-title">
+                            <div class="panel-header">
+                                <h2 id="today-exercises-title">Exercícios</h2>
+                                <button id="open-exercises" type="button" class="quiet">Registrar</button>
+                            </div>
+                            <p id="today-exercises-week" class="panel-meta"></p>
+                            <p id="today-exercises-summary" class="panel-meta"></p>
+                            <ul id="today-exercises-list" class="compact-list"></ul>
+                            <p id="today-exercises-empty" class="empty" hidden>Nenhum exercício registrado nesta data.</p>
+                        </section>
 
-                    <section class="panel" aria-labelledby="today-tasks-title">
-                        <div class="panel-header">
-                            <h2 id="today-tasks-title">Tarefas</h2>
-                            <button id="open-tasks" type="button" class="quiet">Ver todas</button>
-                        </div>
-                        <p id="today-tasks-summary" class="panel-meta"></p>
-                        <ul id="today-tasks-list" class="compact-list"></ul>
-                        <p id="today-tasks-empty" class="empty" hidden>Nenhuma tarefa cadastrada.</p>
-                    </section>
-                    <section class="panel" aria-labelledby="upcoming-title">
-                        <h2 id="upcoming-title">Próximas atividades</h2>
-                        <p class="panel-meta">Hábitos nos próximos 7 dias e tarefas pendentes com horário.</p>
-                        <ul id="upcoming-list" class="compact-list"></ul>
-                        <p id="upcoming-empty" class="empty" hidden>Nenhuma atividade programada.</p>
-                    </section>
-                </aside>
+                        <section class="panel" aria-labelledby="today-tasks-title">
+                            <div class="panel-header">
+                                <h2 id="today-tasks-title">Tarefas</h2>
+                                <button id="open-tasks" type="button" class="quiet">Ver todas</button>
+                            </div>
+                            <p id="today-tasks-summary" class="panel-meta"></p>
+                            <ul id="today-tasks-list" class="compact-list"></ul>
+                            <p id="today-tasks-empty" class="empty" hidden>Nenhuma tarefa cadastrada.</p>
+                        </section>
+                        <section class="panel" aria-labelledby="upcoming-title">
+                            <h2 id="upcoming-title">Próximas atividades</h2>
+                            <p class="panel-meta">Hábitos nos próximos 7 dias e tarefas pendentes com horário.</p>
+                            <ul id="upcoming-list" class="compact-list"></ul>
+                            <p id="upcoming-empty" class="empty" hidden>Nenhuma atividade programada.</p>
+                        </section>
+                    </aside>
+                </details>
             </div>
         </section>
 
@@ -167,6 +191,8 @@
                     <h2 id="form-title">Nova tarefa</h2>
                     <label for="task-title">Nome</label>
                     <input id="task-title" maxlength="120" required>
+                    <label for="task-date">Data programada <small>opcional</small></label>
+                    <input id="task-date" type="date" min="0001-01-01" max="9999-12-31">
                     <label for="task-notes">Anotações <small>opcional</small></label>
                     <textarea id="task-notes" rows="3" maxlength="1000"></textarea>
                     <div class="field-pair">
@@ -554,6 +580,10 @@
             </div>
         </section>
     </main>
+    <dialog id="task-dialog" aria-labelledby="form-title">
+        <button type="button" id="close-task" aria-label="Fechar formulário">×</button>
+        <p role="alert" id="dialog-error"></p>
+    </dialog>
 
     <template id="task-template">
         <li class="task">

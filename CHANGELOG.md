@@ -4,6 +4,11 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-013.2 — Agenda diária
+
+- Agenda por hora com hábitos, tarefas, indicador de hora atual, edição e cadastro rápido.
+- V5 adiciona data programada opcional sem preencher tarefas anteriores. Resumos e atalhos ficam em seção recolhível.
+
 ### KR-013.1 — Estrutura visual
 
 - Tema escuro, login renovado, navegação lateral recolhível e menu compacto.

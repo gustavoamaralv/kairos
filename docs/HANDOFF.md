@@ -140,3 +140,10 @@
 - Prévia Spring Boot em http://localhost:18131/ com H2 volátil e conta fictícia. Usar localhost para separar os cookies da instância pessoal em 127.0.0.1. O processo e as capturas em target/kr13 são temporários e ficam fora do Git.
 - Validação local com Node e Chrome headless. Oito destinos em 1440, 768, 390 e 320 px sem estouro horizontal, login inválido e válido, saída, recolhimento no desktop, criação de tarefa e registro rápido de água. As setas mantêm o seletor de data compacto em 320 px.
 - Suíte Maven offline em H2 com 27 testes aprovados. Sem rodada PostgreSQL nesta etapa. Pendentes validação em dispositivos físicos, leitor de tela e refinamento dos módulos e indicadores na KR-013.2.
+
+## KR-013.2 — Agenda diária
+
+- Base 3ebc673 na mesma branch. V5 opcional, sem preenchimento retroativo. A edição de hábito abre o cadastro da série, enquanto a realização e a reabertura operam na data selecionada.
+- 28 testes aprovados em H2 e 28 em PostgreSQL 17.9 descartável, sem erros, falhas ou ignorados. Cluster encerrado. Teste adicional Flyway em H2 de V4 para V5 preservou titular, ID, título, notas, horário, duração, conclusão e versão, com data nula.
+- Chrome headless com dados fictícios em 1440, 768, 390 e 320 px. Cadastro por horário, edição, reagendamento, conclusão e reabertura de tarefa e ocorrência, atividades simultâneas, grupos sem horário e sem data, navegação e logout. Sintaxe validada com node --check.
+- Prévia temporária em http://localhost:18132/ com H2 em memória e cookie exclusivo. Capturas de agenda e modal em target/agenda, fora do Git. Sem alteração na base pessoal. Dispositivos físicos, leitores de tela e fusos alternativos não validados.

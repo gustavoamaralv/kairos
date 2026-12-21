@@ -92,6 +92,26 @@ class KairosHttpTest {
     }
 
     @Test
+    void agendaIndependeDaConclusaoEPermiteRemoverData() throws Exception {
+        Browser owner = signedIn("teste.alfa");
+        var token = owner.token();
+        var created = owner.send("POST", "/api/tasks", TASK, token, Browser.JSON);
+        String path = created.headers().firstValue("Location").orElseThrow();
+        assertThat(read(created).path("scheduledDate").isNull()).isTrue();
+        for (String date : java.util.List.of("2028-02-29", "2028-03-01")) {
+            String body = """
+                    {"title":"Agenda","scheduledDate":"%s"}
+                    """.formatted(date);
+            assertThat(owner.send("PUT", path, body, token, Browser.JSON).statusCode()).isEqualTo(200);
+            assertThat(read(owner.get(path)).path("scheduledDate").asString()).isEqualTo(date);
+        }
+        var completed = owner.send("PATCH", path + "/completion", "{\"completed\":true}", token, Browser.JSON);
+        assertThat(read(completed).path("scheduledDate").asString()).isEqualTo("2028-03-01");
+        assertThat(signedIn("teste.beta").get(path).statusCode()).isEqualTo(404);
+        assertThat(read(owner.send("PUT", path, TASK, token, Browser.JSON)).path("scheduledDate").isNull()).isTrue();
+    }
+
+    @Test
     void crudPersisteDadosEIsolaDuasContas() throws Exception {
         Browser owner = signedIn("teste.alfa");
         Browser other = signedIn("teste.beta");
@@ -137,6 +157,7 @@ class KairosHttpTest {
         assertThat(read(invalid).path("fields").has("durationMinutes")).isTrue();
         for (String body : new String[]{
                 "{\"title\":\"Tarefa\",\"ownerId\":5}",
+                "{\"title\":\"Tarefa\",\"scheduledDate\":\"2027-02-29\"}",
                 "{\"title\":\"Tarefa\",\"scheduledTime\":\"25:00\"}",
                 "{\"title\":\"Tarefa\",\"scheduledTime\":\"08:00:01\"}",
                 "{\"title\":\"Tarefa\",\"durationMinutes\":1.5}",

@@ -61,6 +61,7 @@ O público-alvo comercial deverá ser validado futuramente.
 ### Gestão de tarefas e rotina
 
 - Cadastrar, editar e excluir tarefas.
+- Planejar tarefas com data e horário opcionais. A agenda diária reúne tarefas e ocorrências de hábitos sem alterar a recorrência. Concluir ou reabrir uma tarefa mantém a data planejada.
 - Definir horários personalizados.
 - Visualizar tarefas diárias.
 - Marcar tarefas como concluídas.
