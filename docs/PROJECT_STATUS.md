@@ -8,9 +8,9 @@
 | Desenvolvedor | Gustavo Amaral |
 | Última atualização | 21/12/2026 |
 | Fase atual | MVP web para uso pessoal |
-| Atividade atual | KR-012.2 — Sequências e anotações |
-| Etapa atual | Validação técnica concluída na branch `feat/kr012-dashboard-and-progress` |
-| Situação | KR-011 publicada na `main` (`07c818a`). Operação além do ambiente local planejada para a KR-015. |
+| Atividade atual | KR-012 — Dashboard, histórico, indicadores e anotações |
+| Etapa atual | Aceitação funcional inicial e validação da instância principal concluídas |
+| Situação | V4 aplicada à instância local após verificação de recuperação do backup privado. A simplificação dos indicadores segue para a KR-013. |
 
 ## 2. Ambiente de desenvolvimento
 
@@ -30,6 +30,10 @@
 | Codificação do PROJECT_STATUS.md | UTF-8 verificada |
 
 ## 3. Histórico de atividades
+
+### Finalização da KR-012
+
+- Gustavo confirmou a aceitação funcional inicial. Backup frio recuperado em uma instância isolada antes da aplicação da V4 no banco pessoal. Página, JavaScript e endpoints verificados na porta 8080. [Evidências e continuidade](HANDOFF.md)
 
 ### KR-012.2 — Sequências e anotações
 

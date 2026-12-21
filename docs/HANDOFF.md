@@ -118,3 +118,18 @@
 - H2 em memória e PostgreSQL portátil 17.9 descartável com 27 testes aprovados em cada ambiente, sem falhas, erros ou ignorados. A V4 foi aplicada nos ambientes isolados, e o cluster PostgreSQL de teste foi encerrado.
 - JAR executável em `target/kr0122-h2/target/kairos-0.1.0-SNAPSHOT.jar`. Prévia em `http://127.0.0.1:8082` com banco H2 exclusivo e dados fictícios. HTTP 200 para a interface, 401 sem sessão e validação autenticada de criação, consulta, edição, exclusão e recálculo após correção. Sintaxe JavaScript e referências estáticas da interface conferidas.
 - Banco pessoal preservado. A revisão visual e a simplificação dos indicadores permanecem no escopo da KR-013.
+
+## Aceitação inicial e finalização da KR-012
+
+- Gustavo registrou a aceitação funcional inicial e confirmou exclusividade de escrita. A finalização começou em d85abe6, com a árvore limpa, integridade do Git verificada e a main local e remota coincidentes em 07c818a.
+- A checagem anterior à atualização retornou HTTP 500 na página inicial e no JavaScript da porta 8080. O endpoint de CSRF retornou 200 e o de rotina retornou 401 sem sessão. O arquivo esperado pelo script local é um JAR sem a estrutura executável do Spring Boot. O JAR isolado da KR-012.2 é executável e contém a V4.
+- A validação do cluster pessoal foi interrompida porque o executável pg_controldata não estava disponível no PostgreSQL portátil. O pg_ctl havia reportado o cluster parado. Nenhum backup novo foi declarado verificado, e a V4 não foi aplicada ao banco pessoal.
+- A revisão dos commits 310364d e d85abe6 não identificou informações sensíveis. A integração e a publicação foram interrompidas antes de alterar a main.
+
+### Retomada e validação local
+
+- O cluster pessoal estava parado. O PID residual não correspondia a nenhum processo e a porta do banco estava livre. Foi criado um backup frio em armazenamento privado, com SHA-256 registrado junto ao ZIP. Os 1.333 arquivos restaurados foram comparados por hash com a origem.
+- O PostgreSQL 17.9 iniciou a cópia restaurada em diretório e porta de loopback independentes, confirmou disponibilidade e foi encerrado. O SHA-256 do ZIP foi reconferido após o teste de recuperação.
+- O JAR isolado de `d85abe6` foi comparado ao código atual e ao hash do build aprovado. Substituiu o JAR inválido na instância principal, com preservação do artefato anterior e das configurações privadas.
+- Em `http://127.0.0.1:8080`, o Flyway validou as quatro migrações e aplicou a V4 no banco pessoal. O Hibernate validou o mapeamento do esquema na inicialização. Página inicial, CSS, JavaScript e CSRF responderam HTTP 200. Os endpoints protegidos consultados retornaram HTTP 401 sem sessão. O JavaScript servido coincidiu com a fonte por hash.
+- A aceitação funcional inicial e as evidências técnicas anteriores sustentam a finalização da KR-012. A simplificação dos indicadores permanece planejada na KR-013.
