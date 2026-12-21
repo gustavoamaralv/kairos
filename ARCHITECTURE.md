@@ -8,6 +8,9 @@ O MVP é um monólito modular em Java 21. Um processo Spring Boot serve a API e 
 | `br.com.kairos.security` | Autenticação, sessão, CSRF, cabeçalhos e limitação de login |
 | `br.com.kairos.task` | Validação, transações, autorização por titular e CRUD de tarefas |
 | `br.com.kairos.habit` | Hábitos recorrentes, linha do tempo de recorrência, rotina diária, ocorrências e histórico |
+| `br.com.kairos.goal` | Metas quantitativas, histórico de alvos e registros de progresso |
+| `br.com.kairos.hydration` | Metas diárias de hidratação e registros de consumo por data |
+| `br.com.kairos.exercise` | Exercícios físicos e sincronização do progresso de metas vinculadas |
 | `br.com.kairos.web` | Respostas de erro comuns à API e relógio da aplicação (`America/Sao_Paulo`) |
 | `src/main/resources/static` | Interface em HTML, CSS e JavaScript |
 | `src/main/resources/db/migration` | Evolução versionada do esquema via Flyway |
@@ -19,7 +22,9 @@ O perfil `provision` abre o banco e recebe credenciais pelo terminal interativo 
 
 Para hábitos recorrentes (migração `V2`), `habit_schedule` registra a linha do tempo de recorrência (`effective_from`, máscara de dias da semana `weekdays_mask` e estado `active`), permitindo alterar a recorrência futura, pausar ou arquivar a partir do dia seguinte (preservando as ocorrências programadas ou registradas até o dia atual) e retomar sem reescrever o passado. Somente ocorrências realizadas são gravadas em `habit_occurrence`, com restrição única em `(habit_id, occurrence_date)`; estados pendente e não realizado são derivados da data atual no fuso `America/Sao_Paulo` (configurável por `kairos.timezone`).
 
-O Flyway controla o histórico do esquema (`V1` e `V2`) e o Hibernate valida os mapeamentos. O navegador solicita um token CSRF antes da primeira escrita e o renova após mudanças de autenticação. Os valores retornados da API entram no DOM como texto.
+A migração aditiva `V3` cria `goal`, `goal_target`, `goal_entry`, `hydration_goal`, `hydration_entry` e `exercise_entry`. Alterações do alvo de metas entram em vigor no período seguinte. Após a primeira configuração da meta de hidratação, alterações entram em vigor no dia seguinte. O registro de exercício e o progresso vinculado são sincronizados na mesma transação, com unicidade por meta e exercício.
+
+O Flyway controla o histórico do esquema (`V1` a `V3`) e o Hibernate valida os mapeamentos. O navegador solicita um token CSRF antes da primeira escrita e o renova após mudanças de autenticação. Os valores retornados da API entram no DOM como texto.
 
 ## API
 
@@ -45,6 +50,9 @@ O Flyway controla o histórico do esquema (`V1` e `V2`) e o Hibernate valida os 
 | `GET /api/habits/{id}/history` | Histórico individual por período (`from` e `to`, padrão 30 dias até hoje) |
 | `PATCH /api/habits/{id}/occurrences/{date}` | Marca como realizado ou reabre ocorrência válida até hoje |
 | `GET /api/routine` | Rotina do dia (`date` opcional, padrão hoje em `America/Sao_Paulo`) |
+| `/api/goals` | Cadastro, edição, arquivamento, histórico e registros manuais de metas |
+| `/api/hydration` | Consulta diária, atualização de meta, registros de consumo e histórico |
+| `/api/exercises` | Cadastro, consulta, edição e exclusão de exercícios e seus vínculos com metas |
 
 Registros inexistentes ou de outra conta retornam 404. Autenticação ausente retorna 401 na consulta protegida. Uma escrita com token CSRF ausente ou inválido retorna 403. O limite de login retorna 429 e `Retry-After`. Na frequência `DAILY`, a API padroniza `weekdays` como lista vazia (`[]`) na saída e aceita lista vazia ou nula na entrada.
 

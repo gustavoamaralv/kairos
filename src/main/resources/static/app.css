@@ -20,7 +20,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; }
-button, input, textarea { font: inherit; }
+button, input, textarea, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .6; }
 :focus-visible { outline: 3px solid #4d7856; outline-offset: 3px; }
@@ -52,7 +52,7 @@ h1 { font-family: Georgia, serif; font-weight: 500; font-size: clamp(2.1rem, 4.5
 .section-label { font-size: 1.05rem; color: var(--muted); margin-bottom: 12px; }
 label { display: block; color: var(--ink); font-size: .9rem; font-weight: 650; margin-bottom: 6px; }
 label small { color: var(--muted); font-weight: 400; }
-input, textarea { display: block; width: 100%; min-width: 0; color: var(--ink); background: #fff; border: 1px solid #aebdb1; border-radius: 8px; padding: 10px 11px; margin-bottom: 16px; }
+input, textarea, select { display: block; width: 100%; min-width: 0; color: var(--ink); background: #fff; border: 1px solid #aebdb1; border-radius: 8px; padding: 10px 11px; margin-bottom: 16px; }
 textarea { resize: vertical; }
 button { min-height: 42px; padding: 8px 13px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--ink); font-weight: 650; }
 button:hover:not(:disabled) { background: #e8eee2; }
@@ -115,6 +115,32 @@ button:hover:not(:disabled) { background: #e8eee2; }
 .history-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
 .history-info { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .history-date { font-size: .92rem; }
+.history-item-stack { flex-direction: column; align-items: stretch; }
+.inline-item-actions { margin-top: 0; }
+
+.today-sidebar { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.compact-item-stack { flex-direction: column; align-items: stretch; gap: 6px; }
+.badge-group { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.progress-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: .9rem; }
+.progress-track { width: 100%; height: 10px; background: #e2eae0; border-radius: 999px; overflow: hidden; margin-bottom: 6px; }
+.progress-track-lg { height: 14px; margin-bottom: 10px; }
+.progress-fill { height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .2s ease; }
+.progress-fill.is-complete { background: #1e6b47; }
+.progress-fill.is-exceeded { background: #124d36; }
+
+.quick-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.quick-water { flex: 1 1 82px; font-size: .88rem; }
+.subpanel { margin-top: 16px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.subpanel h3 { font-size: 1rem; margin-bottom: 12px; }
+.subsection-title { font-size: .98rem; color: var(--muted); margin: 18px 0 10px; }
+.inline-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.form-hint { color: var(--muted); font-size: .85rem; margin-bottom: 14px; }
+
+.goal-link-list { display: grid; gap: 6px; }
+.goal-link-option { display: flex; align-items: center; gap: 8px; margin-bottom: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 500; font-size: .88rem; cursor: pointer; }
+.goal-link-option input { width: auto; margin: 0; }
+.linked-goals-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 
 @media (max-width: 780px) {
     .shell { width: calc(100% - 32px); }
@@ -122,7 +148,11 @@ button:hover:not(:disabled) { background: #e8eee2; }
     .login-layout, .workspace { grid-template-columns: 1fr; gap: 16px; }
     .login-layout { margin-block: 0 32px; }
     .hero { min-height: 210px; }
-    #tasks-view .workspace > .panel, #habits-view .workspace > .panel { grid-row: 1; }
+    #tasks-view .workspace > .panel,
+    #habits-view .workspace > .panel,
+    #goals-view .workspace > .panel,
+    #hydration-view .workspace > .panel,
+    #exercises-view .workspace > .panel { grid-row: 1; }
     .history-controls { grid-template-columns: 1fr; }
 }
 

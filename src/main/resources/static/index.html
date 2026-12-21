@@ -18,6 +18,9 @@
                 <button type="button" data-view="today" aria-current="page">Hoje</button>
                 <button type="button" data-view="tasks">Tarefas</button>
                 <button type="button" data-view="habits">Hábitos</button>
+                <button type="button" data-view="goals">Metas</button>
+                <button type="button" data-view="hydration">Hidratação</button>
+                <button type="button" data-view="exercises">Exercícios</button>
             </nav>
             <div id="account" class="account" hidden>
                 <span id="username"></span>
@@ -32,7 +35,7 @@
             <div class="hero">
                 <span class="hero-line" aria-hidden="true"></span>
                 <h1 id="login-title">Faça o tempo<br>ter propósito.</h1>
-                <p>Organize sua rotina diária, hábitos recorrentes e tarefas em um espaço pessoal.</p>
+                <p>Organize sua rotina diária, hábitos recorrentes, tarefas, metas, hidratação e exercícios em um espaço pessoal.</p>
             </div>
             <form id="login-form" class="panel" method="post" action="/api/auth/login">
                 <h2>Entrar</h2>
@@ -69,14 +72,53 @@
                         <button id="go-create-habit" type="button" class="quiet">Gerenciar hábitos</button>
                     </div>
                 </section>
-                <aside class="panel" aria-labelledby="today-tasks-title">
-                    <div class="panel-header">
-                        <h2 id="today-tasks-title">Tarefas pendentes</h2>
-                        <button id="open-tasks" type="button" class="quiet">Ver todas</button>
-                    </div>
-                    <p id="today-tasks-summary" class="panel-meta"></p>
-                    <ul id="today-tasks-list" class="compact-list"></ul>
-                    <p id="today-tasks-empty" class="empty" hidden>Nenhuma tarefa pendente.</p>
+                <aside class="today-sidebar" aria-label="Resumos do dia">
+                    <section class="panel" aria-labelledby="today-hydration-title">
+                        <div class="panel-header">
+                            <h2 id="today-hydration-title">Hidratação</h2>
+                            <button id="open-hydration" type="button" class="quiet">Abrir</button>
+                        </div>
+                        <p id="today-hydration-summary" class="panel-meta"></p>
+                        <div id="today-hydration-bar" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progresso de hidratação do dia">
+                            <div id="today-hydration-fill" class="progress-fill"></div>
+                        </div>
+                        <div id="today-hydration-quick" class="quick-actions" role="group" aria-label="Adicionar água rapidamente">
+                            <button type="button" class="toggle quick-water" data-today-water="100">+100 ml</button>
+                            <button type="button" class="toggle quick-water" data-today-water="200">+200 ml</button>
+                            <button type="button" class="toggle quick-water" data-today-water="250">+250 ml</button>
+                            <button type="button" class="toggle quick-water" data-today-water="500">+500 ml</button>
+                        </div>
+                    </section>
+
+                    <section class="panel" aria-labelledby="today-goals-title">
+                        <div class="panel-header">
+                            <h2 id="today-goals-title">Metas ativas</h2>
+                            <button id="open-goals" type="button" class="quiet">Ver todas</button>
+                        </div>
+                        <p id="today-goals-summary" class="panel-meta"></p>
+                        <ul id="today-goals-list" class="compact-list"></ul>
+                        <p id="today-goals-empty" class="empty" hidden>Nenhuma meta ativa para este período.</p>
+                    </section>
+
+                    <section class="panel" aria-labelledby="today-exercises-title">
+                        <div class="panel-header">
+                            <h2 id="today-exercises-title">Exercícios do dia</h2>
+                            <button id="open-exercises" type="button" class="quiet">Registrar</button>
+                        </div>
+                        <p id="today-exercises-summary" class="panel-meta"></p>
+                        <ul id="today-exercises-list" class="compact-list"></ul>
+                        <p id="today-exercises-empty" class="empty" hidden>Nenhum exercício registrado nesta data.</p>
+                    </section>
+
+                    <section class="panel" aria-labelledby="today-tasks-title">
+                        <div class="panel-header">
+                            <h2 id="today-tasks-title">Tarefas pendentes</h2>
+                            <button id="open-tasks" type="button" class="quiet">Ver todas</button>
+                        </div>
+                        <p id="today-tasks-summary" class="panel-meta"></p>
+                        <ul id="today-tasks-list" class="compact-list"></ul>
+                        <p id="today-tasks-empty" class="empty" hidden>Nenhuma tarefa pendente.</p>
+                    </section>
                 </aside>
             </div>
         </section>
@@ -215,6 +257,274 @@
                 </form>
             </div>
         </section>
+
+        <section id="goals-view" hidden aria-labelledby="goals-title">
+            <div class="workspace-heading">
+                <h1 id="goals-title" tabindex="-1">Minhas metas</h1>
+                <p id="goals-summary"></p>
+            </div>
+            <div class="workspace">
+                <section class="goal-section" aria-label="Lista de metas">
+                    <div class="filters" role="group" aria-label="Filtrar metas por estado">
+                        <button type="button" data-goal-filter="ACTIVE" aria-pressed="true">Ativas</button>
+                        <button type="button" data-goal-filter="ARCHIVED" aria-pressed="false">Arquivadas</button>
+                        <button type="button" data-goal-filter="ALL" aria-pressed="false">Todas</button>
+                    </div>
+                    <ul id="goal-list" class="task-list"></ul>
+                    <p id="goals-empty" class="empty" hidden></p>
+
+                    <section id="goal-detail-panel" class="panel history-panel" hidden aria-labelledby="goal-detail-title">
+                        <div class="panel-header">
+                            <div>
+                                <h2 id="goal-detail-title" tabindex="-1">Histórico e progresso da meta</h2>
+                                <p id="goal-detail-summary" class="panel-meta"></p>
+                            </div>
+                            <button id="close-goal-detail" type="button" class="quiet">Fechar</button>
+                        </div>
+
+                        <form id="goal-entry-form" class="subpanel">
+                            <h3 id="goal-entry-form-title">Registrar progresso</h3>
+                            <div class="field-pair">
+                                <div>
+                                    <label for="goal-entry-date">Data</label>
+                                    <input id="goal-entry-date" type="date" required>
+                                </div>
+                                <div>
+                                    <label for="goal-entry-amount">Quantidade (<span id="goal-entry-unit"></span>)</label>
+                                    <input id="goal-entry-amount" type="number" min="0.01" max="99999999.99" step="0.01" required>
+                                </div>
+                            </div>
+                            <label for="goal-entry-notes">Anotações <small>opcional</small></label>
+                            <input id="goal-entry-notes" maxlength="500" placeholder="Ex.: Capítulo 4, sessão da manhã">
+                            <div class="inline-actions">
+                                <button id="save-goal-entry" type="submit" class="primary">Salvar registro</button>
+                                <button id="cancel-goal-entry-edit" type="button" class="quiet" hidden>Cancelar correção</button>
+                            </div>
+                        </form>
+
+                        <h3 class="subsection-title">Histórico por período</h3>
+                        <ul id="goal-periods-list" class="history-list"></ul>
+                        <p id="goal-periods-empty" class="empty" hidden>Nenhum período concluído ou iniciado até hoje.</p>
+
+                        <h3 class="subsection-title">Registros de progresso</h3>
+                        <ul id="goal-entries-list" class="history-list"></ul>
+                        <p id="goal-entries-empty" class="empty" hidden>Nenhum registro lançado neste intervalo.</p>
+                    </section>
+                </section>
+
+                <form id="goal-form" class="panel">
+                    <h2 id="goal-form-title">Nova meta</h2>
+                    <label for="goal-name">Nome</label>
+                    <input id="goal-name" maxlength="120" required placeholder="Ex.: Estudar Java, Ler páginas, Treinos">
+                    <label for="goal-category">Categoria <small>opcional</small></label>
+                    <input id="goal-category" list="goal-categories" maxlength="40" placeholder="Ex.: Estudos, Carreira, Saúde">
+                    <datalist id="goal-categories">
+                        <option value="Estudos"></option>
+                        <option value="Leitura"></option>
+                        <option value="Carreira"></option>
+                        <option value="Saúde"></option>
+                        <option value="Exercício"></option>
+                    </datalist>
+                    <label for="goal-description">Descrição <small>opcional</small></label>
+                    <textarea id="goal-description" rows="2" maxlength="1000"></textarea>
+                    <div class="field-pair">
+                        <div>
+                            <label for="goal-target">Quantidade-alvo</label>
+                            <input id="goal-target" type="number" min="0.01" max="99999999.99" step="0.01" required>
+                        </div>
+                        <div>
+                            <label for="goal-unit">Unidade de medida</label>
+                            <input id="goal-unit" list="goal-units" maxlength="30" required placeholder="Ex.: horas, páginas, sessões">
+                            <datalist id="goal-units">
+                                <option value="horas"></option>
+                                <option value="minutos"></option>
+                                <option value="sessões"></option>
+                                <option value="páginas"></option>
+                                <option value="candidaturas"></option>
+                                <option value="km"></option>
+                            </datalist>
+                        </div>
+                    </div>
+                    <div class="field-pair">
+                        <div>
+                            <label for="goal-frequency">Frequência</label>
+                            <select id="goal-frequency" required>
+                                <option value="DAILY">Diária</option>
+                                <option value="WEEKLY" selected>Semanal (seg–dom)</option>
+                                <option value="MONTHLY">Mensal</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="goal-start">Data de início</label>
+                            <input id="goal-start" type="date" required>
+                        </div>
+                    </div>
+                    <p class="form-hint">Alterações da quantidade-alvo entram em vigor no próximo período, preservando o histórico anterior.</p>
+                    <button id="save-goal" type="submit" class="primary full">Adicionar meta</button>
+                    <button id="cancel-goal-edit" type="button" class="quiet full" hidden>Cancelar edição</button>
+                </form>
+            </div>
+        </section>
+
+        <section id="hydration-view" hidden aria-labelledby="hydration-title">
+            <div class="workspace-heading">
+                <div class="heading-row">
+                    <div>
+                        <h1 id="hydration-title" tabindex="-1">Hidratação</h1>
+                        <p id="hydration-date-label" class="date-subtitle"></p>
+                    </div>
+                    <div class="date-controls" role="group" aria-label="Selecionar data da hidratação">
+                        <button id="hydration-prev-day" type="button" class="quiet">Anterior</button>
+                        <input id="hydration-date" type="date" aria-label="Data da hidratação">
+                        <button id="hydration-next-day" type="button" class="quiet">Próximo</button>
+                        <button id="hydration-go-today" type="button" class="toggle" hidden>Hoje</button>
+                    </div>
+                </div>
+                <p id="hydration-summary"></p>
+            </div>
+            <div class="workspace">
+                <section class="hydration-section" aria-label="Consumo de água do dia e histórico">
+                    <div class="panel">
+                        <div class="progress-header">
+                            <strong id="hydration-progress-value">0 ml</strong>
+                            <span id="hydration-progress-percent" class="badge badge-pending">Sem meta</span>
+                        </div>
+                        <div id="hydration-bar" class="progress-track progress-track-lg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progresso diário de consumo de água">
+                            <div id="hydration-fill" class="progress-fill"></div>
+                        </div>
+                        <p id="hydration-goal-note" class="panel-meta"></p>
+
+                        <div id="hydration-quick-group" class="quick-actions" role="group" aria-label="Botões rápidos de consumo em mililitros">
+                            <button type="button" class="toggle quick-water" data-water-ml="100">+100 ml</button>
+                            <button type="button" class="toggle quick-water" data-water-ml="200">+200 ml</button>
+                            <button type="button" class="toggle quick-water" data-water-ml="250">+250 ml</button>
+                            <button type="button" class="toggle quick-water" data-water-ml="500">+500 ml</button>
+                        </div>
+
+                        <form id="hydration-entry-form" class="subpanel">
+                            <h3 id="hydration-entry-form-title">Quantidade personalizada</h3>
+                            <div class="field-pair">
+                                <div>
+                                    <label for="hydration-entry-date">Data</label>
+                                    <input id="hydration-entry-date" type="date" required>
+                                </div>
+                                <div>
+                                    <label for="hydration-entry-amount">Quantidade (ml)</label>
+                                    <input id="hydration-entry-amount" type="number" min="1" max="20000" step="1" required placeholder="Ex.: 350">
+                                </div>
+                            </div>
+                            <div class="inline-actions">
+                                <button id="save-hydration-entry" type="submit" class="primary">Registrar consumo</button>
+                                <button id="cancel-hydration-edit" type="button" class="quiet" hidden>Cancelar edição</button>
+                            </div>
+                        </form>
+
+                        <h3 class="subsection-title">Registros da data</h3>
+                        <ul id="hydration-entries-list" class="history-list"></ul>
+                        <p id="hydration-entries-empty" class="empty" hidden>Nenhum consumo registrado nesta data.</p>
+                    </div>
+
+                    <section class="panel history-panel" aria-labelledby="hydration-history-title">
+                        <div class="panel-header">
+                            <div>
+                                <h2 id="hydration-history-title">Histórico por data</h2>
+                                <p class="panel-meta">Contagem diária independente em mililitros.</p>
+                            </div>
+                        </div>
+                        <form id="hydration-history-form" class="history-controls">
+                            <div>
+                                <label for="hydration-history-from">De</label>
+                                <input id="hydration-history-from" type="date" required>
+                            </div>
+                            <div>
+                                <label for="hydration-history-to">Até</label>
+                                <input id="hydration-history-to" type="date" required>
+                            </div>
+                            <button id="hydration-history-submit" type="submit" class="toggle">Consultar</button>
+                        </form>
+                        <ul id="hydration-history-list" class="history-list"></ul>
+                    </section>
+                </section>
+
+                <form id="hydration-goal-form" class="panel">
+                    <h2>Meta diária de água</h2>
+                    <p class="form-hint">O KAIROS não define metas de saúde automaticamente. Informe a meta diária que desejar em mililitros.</p>
+                    <label for="hydration-target-ml">Meta diária (ml)</label>
+                    <input id="hydration-target-ml" type="number" min="1" max="50000" step="1" required placeholder="Ex.: 2000">
+                    <p id="hydration-scheduled-note" class="panel-meta" hidden></p>
+                    <p class="form-hint">A primeira configuração vale imediatamente para hoje. Alterações posteriores passam a valer a partir do próximo dia, preservando o histórico.</p>
+                    <button id="save-hydration-goal" type="submit" class="primary full">Salvar meta diária</button>
+                </form>
+            </div>
+        </section>
+
+        <section id="exercises-view" hidden aria-labelledby="exercises-title">
+            <div class="workspace-heading">
+                <h1 id="exercises-title" tabindex="-1">Exercícios físicos</h1>
+                <p id="exercises-summary"></p>
+            </div>
+            <div class="workspace">
+                <section class="exercise-section" aria-label="Histórico de exercícios físicos">
+                    <form id="exercise-filter-form" class="history-controls">
+                        <div>
+                            <label for="exercise-filter-from">De</label>
+                            <input id="exercise-filter-from" type="date">
+                        </div>
+                        <div>
+                            <label for="exercise-filter-to">Até</label>
+                            <input id="exercise-filter-to" type="date">
+                        </div>
+                        <div class="inline-actions">
+                            <button id="exercise-filter-submit" type="submit" class="toggle">Filtrar</button>
+                            <button id="exercise-filter-clear" type="button" class="quiet">Todos</button>
+                        </div>
+                    </form>
+                    <ul id="exercise-list" class="task-list"></ul>
+                    <p id="exercises-empty" class="empty" hidden></p>
+                </section>
+
+                <form id="exercise-form" class="panel">
+                    <h2 id="exercise-form-title">Novo exercício</h2>
+                    <label for="exercise-type">Tipo de exercício</label>
+                    <input id="exercise-type" list="exercise-types" maxlength="80" required placeholder="Ex.: Corrida, Musculação, Caminhada">
+                    <datalist id="exercise-types">
+                        <option value="Corrida"></option>
+                        <option value="Musculação"></option>
+                        <option value="Caminhada"></option>
+                        <option value="Ciclismo"></option>
+                        <option value="Natação"></option>
+                        <option value="Alongamento"></option>
+                    </datalist>
+                    <label for="exercise-category">Categoria <small>opcional</small></label>
+                    <input id="exercise-category" list="exercise-categories" maxlength="40" placeholder="Ex.: Cardio, Força, Mobilidade">
+                    <datalist id="exercise-categories">
+                        <option value="Cardio"></option>
+                        <option value="Força"></option>
+                        <option value="Mobilidade"></option>
+                        <option value="Esporte"></option>
+                    </datalist>
+                    <div class="field-pair">
+                        <div>
+                            <label for="exercise-date">Data</label>
+                            <input id="exercise-date" type="date" required>
+                        </div>
+                        <div>
+                            <label for="exercise-duration">Duração (min)</label>
+                            <input id="exercise-duration" type="number" min="1" max="1440" step="1" required>
+                        </div>
+                    </div>
+                    <label for="exercise-notes">Anotações <small>opcional</small></label>
+                    <textarea id="exercise-notes" rows="2" maxlength="1000"></textarea>
+                    <fieldset class="weekdays-group">
+                        <legend>Vincular a metas compatíveis <small>(opcional)</small></legend>
+                        <div id="exercise-goals-options" class="goal-link-list"></div>
+                        <p id="exercise-goals-empty" class="form-hint" hidden>Cadastre uma meta em minutos, horas ou sessões para vinculá-la automaticamente.</p>
+                    </fieldset>
+                    <button id="save-exercise" type="submit" class="primary full">Registrar exercício</button>
+                    <button id="cancel-exercise-edit" type="button" class="quiet full" hidden>Cancelar edição</button>
+                </form>
+            </div>
+        </section>
     </main>
 
     <template id="task-template">
@@ -286,6 +596,134 @@
                 <span class="badge history-state"></span>
             </div>
             <button type="button" class="toggle history-toggle"></button>
+        </li>
+    </template>
+
+    <template id="today-goal-template">
+        <li class="compact-item compact-item-stack">
+            <div class="progress-header">
+                <strong class="compact-title"></strong>
+                <span class="compact-meta goal-percent"></span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div class="progress-fill"></div>
+            </div>
+            <span class="compact-meta goal-ratio"></span>
+        </li>
+    </template>
+
+    <template id="today-exercise-template">
+        <li class="compact-item">
+            <div class="compact-content">
+                <strong class="compact-title"></strong>
+                <span class="compact-meta"></span>
+            </div>
+        </li>
+    </template>
+
+    <template id="goal-template">
+        <li class="task goal-item">
+            <div class="task-content">
+                <div class="item-title-row">
+                    <h3></h3>
+                    <div class="badge-group">
+                        <span class="badge goal-frequency-badge"></span>
+                        <span class="badge goal-status-badge"></span>
+                    </div>
+                </div>
+                <p class="task-meta goal-meta"></p>
+                <div class="progress-header">
+                    <span class="goal-progress-text"></span>
+                    <strong class="goal-progress-percent"></strong>
+                </div>
+                <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div class="progress-fill"></div>
+                </div>
+                <p class="task-meta goal-scheduled-target" hidden></p>
+                <p class="task-notes" hidden></p>
+            </div>
+            <div class="task-actions">
+                <button type="button" class="toggle goal-log">Registrar progresso</button>
+                <button type="button" class="quiet goal-history">Histórico</button>
+                <button type="button" class="quiet goal-edit">Editar</button>
+                <button type="button" class="quiet goal-archive">Arquivar</button>
+            </div>
+        </li>
+    </template>
+
+    <template id="goal-period-template">
+        <li class="history-item history-item-stack">
+            <div class="progress-header">
+                <strong class="period-range"></strong>
+                <span class="badge period-badge"></span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div class="progress-fill"></div>
+            </div>
+            <span class="compact-meta period-meta"></span>
+        </li>
+    </template>
+
+    <template id="goal-entry-template">
+        <li class="history-item">
+            <div class="compact-content">
+                <div class="history-info">
+                    <strong class="entry-amount"></strong>
+                    <span class="compact-meta entry-date"></span>
+                    <span class="badge entry-source"></span>
+                </div>
+                <span class="compact-meta entry-notes" hidden></span>
+            </div>
+            <div class="task-actions inline-item-actions">
+                <button type="button" class="quiet entry-edit">Editar</button>
+                <button type="button" class="quiet delete entry-delete">Excluir</button>
+            </div>
+        </li>
+    </template>
+
+    <template id="hydration-entry-template">
+        <li class="history-item">
+            <div class="history-info">
+                <strong class="hydration-amount"></strong>
+                <span class="compact-meta hydration-time"></span>
+            </div>
+            <div class="task-actions inline-item-actions">
+                <button type="button" class="quiet hydration-edit">Editar</button>
+                <button type="button" class="quiet delete hydration-delete">Excluir</button>
+            </div>
+        </li>
+    </template>
+
+    <template id="hydration-history-template">
+        <li class="history-item">
+            <div class="compact-content">
+                <div class="history-info">
+                    <strong class="history-date"></strong>
+                    <span class="compact-meta history-ratio"></span>
+                </div>
+                <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div class="progress-fill"></div>
+                </div>
+            </div>
+            <button type="button" class="quiet hydration-open-day">Abrir</button>
+        </li>
+    </template>
+
+    <template id="exercise-template">
+        <li class="task exercise-item">
+            <div class="task-content">
+                <div class="item-title-row">
+                    <h3></h3>
+                    <span class="badge badge-pending exercise-duration-badge"></span>
+                </div>
+                <p class="task-meta exercise-meta"></p>
+                <p class="task-notes" hidden></p>
+                <div class="linked-goals-row" hidden></div>
+            </div>
+            <div class="task-actions">
+                <button type="button" class="toggle exercise-edit">Editar</button>
+                <button type="button" class="quiet delete exercise-delete">Excluir</button>
+            </div>
         </li>
     </template>
 </body>

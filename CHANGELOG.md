@@ -4,6 +4,13 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-011 — Metas, hidratação e exercícios
+
+- Metas quantitativas diárias, semanais ou mensais com registros de progresso, histórico e arquivamento.
+- Meta diária de hidratação configurável e histórico de consumo em mililitros.
+- Registro de exercícios com duração, histórico e atualização automática do progresso de metas compatíveis em minutos, horas ou sessões.
+- Resumo de progresso na tela **Hoje** e migração Flyway V3 aditiva.
+
 ### KR-010 — Hábitos e rotinas recorrentes
 
 - Migração Flyway `V2__habits_and_routines.sql` aditiva com tabelas `habit`, `habit_schedule` e `habit_occurrence` (restrição única por hábito e data), sem alterar `V1`.

@@ -4,24 +4,46 @@ const loginForm = find('login-form');
 const taskForm = find('task-form');
 const habitForm = find('habit-form');
 const historyFilterForm = find('history-filter-form');
+const goalForm = find('goal-form');
+const goalEntryForm = find('goal-entry-form');
+const hydrationGoalForm = find('hydration-goal-form');
+const hydrationEntryForm = find('hydration-entry-form');
+const hydrationHistoryForm = find('hydration-history-form');
+const exerciseForm = find('exercise-form');
+const exerciseFilterForm = find('exercise-filter-form');
 
 const taskList = find('task-list');
 const routineList = find('routine-list');
 const todayTasksList = find('today-tasks-list');
+const todayGoalsList = find('today-goals-list');
+const todayExercisesList = find('today-exercises-list');
 const habitList = find('habit-list');
 const historyList = find('history-list');
+const goalList = find('goal-list');
+const goalPeriodsList = find('goal-periods-list');
+const goalEntriesList = find('goal-entries-list');
+const hydrationEntriesList = find('hydration-entries-list');
+const hydrationHistoryList = find('hydration-history-list');
+const exerciseList = find('exercise-list');
 
 const navButtons = [...document.querySelectorAll('[data-view]')];
 const taskFilterButtons = [...document.querySelectorAll('[data-filter]')];
 const habitFilterButtons = [...document.querySelectorAll('[data-habit-filter]')];
+const goalFilterButtons = [...document.querySelectorAll('[data-goal-filter]')];
 const frequencyRadios = [...document.querySelectorAll('input[name="habit-frequency"]')];
 const weekdayBoxes = [...document.querySelectorAll('input[name="habit-weekday"]')];
+const todayWaterButtons = [...document.querySelectorAll('[data-today-water]')];
+const hydrationWaterButtons = [...document.querySelectorAll('[data-water-ml]')];
 
 const WEEKDAY_LABELS = { 1: 'Seg', 2: 'Ter', 3: 'Qua', 4: 'Qui', 5: 'Sex', 6: 'Sáb', 7: 'Dom' };
 const STATE_LABELS = { DONE: 'Realizado', PENDING: 'Pendente', MISSED: 'Não realizado' };
 const STATE_CLASSES = { DONE: 'badge-done', PENDING: 'badge-pending', MISSED: 'badge-missed' };
 const STATUS_LABELS = { ACTIVE: 'Ativo', PAUSED: 'Pausado', ARCHIVED: 'Arquivado' };
 const STATUS_CLASSES = { ACTIVE: 'badge-active', PAUSED: 'badge-paused', ARCHIVED: 'badge-archived' };
+const GOAL_STATUS_LABELS = { ACTIVE: 'Ativa', ARCHIVED: 'Arquivada' };
+const GOAL_STATUS_CLASSES = { ACTIVE: 'badge-active', ARCHIVED: 'badge-archived' };
+const GOAL_FREQ_LABELS = { DAILY: 'Diária', WEEKLY: 'Semanal', MONTHLY: 'Mensal' };
+const ENTRY_SOURCE_LABELS = { MANUAL: 'Manual', EXERCISE: 'Exercício' };
 
 const fullDateFormatter = new Intl.DateTimeFormat('pt-BR', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
@@ -32,20 +54,46 @@ const shortDateFormatter = new Intl.DateTimeFormat('pt-BR', {
 const compactDateFormatter = new Intl.DateTimeFormat('pt-BR', {
     day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC',
 });
+const timeFormatter = new Intl.DateTimeFormat('pt-BR', {
+    hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo',
+});
+const decimalFormatter = new Intl.NumberFormat('pt-BR', {
+    minimumFractionDigits: 0, maximumFractionDigits: 2,
+});
+const percentFormatter = new Intl.NumberFormat('pt-BR', {
+    minimumFractionDigits: 0, maximumFractionDigits: 1,
+});
+const integerFormatter = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 
 let csrf;
 let activeView = 'today';
 let tasks = [];
 let habits = [];
 let routine = null;
+let goals = [];
+let todayGoals = [];
+let todayHydration = null;
+let hydrationDay = null;
+let hydrationHistory = [];
+let exercises = [];
+let todayExercises = [];
 let serverToday = '';
 let selectedDate = '';
+let hydrationDate = '';
 let taskFilter = 'all';
 let habitFilter = 'ACTIVE';
+let goalFilter = 'ACTIVE';
 let editingTaskId = null;
 let editingHabitId = null;
+let editingGoalId = null;
+let editingGoalEntryId = null;
+let editingHydrationEntryId = null;
+let editingExerciseId = null;
+let editingExerciseLinkedIds = [];
 let historyHabitId = null;
 let historyEntries = [];
+let detailGoalId = null;
+let goalHistory = null;
 let busy = false;
 
 class ApiError extends Error {
@@ -119,8 +167,44 @@ function formatCompactDate(iso) {
     return compactDateFormatter.format(parseIsoDate(iso));
 }
 
+function formatTime(isoInstant) {
+    try {
+        return timeFormatter.format(new Date(isoInstant));
+    } catch {
+        return '';
+    }
+}
+
+function formatDecimal(value) {
+    return decimalFormatter.format(Number(value ?? 0));
+}
+
+function formatPercent(value) {
+    return `${percentFormatter.format(Number(value ?? 0))}%`;
+}
+
+function formatMl(value) {
+    return `${integerFormatter.format(Number(value ?? 0))} ml`;
+}
+
+function formatPeriodRange(start, end) {
+    return start === end ? formatCompactDate(start) : `${formatCompactDate(start)} a ${formatCompactDate(end)}`;
+}
+
 function plural(count, singular, pluralWord) {
     return `${count} ${count === 1 ? singular : pluralWord}`;
+}
+
+function applyProgress(track, fill, percentage) {
+    const numeric = Number(percentage ?? 0);
+    const clamped = Math.max(0, Math.min(100, numeric));
+    fill.style.width = `${clamped}%`;
+    fill.classList.toggle('is-complete', numeric >= 100 && numeric <= 100);
+    fill.classList.toggle('is-exceeded', numeric > 100);
+    if (track) {
+        track.setAttribute('aria-valuenow', String(Math.round(numeric)));
+        track.setAttribute('aria-valuetext', formatPercent(numeric));
+    }
 }
 
 function showLogin() {
@@ -128,34 +212,65 @@ function showLogin() {
     tasks = [];
     habits = [];
     routine = null;
+    goals = [];
+    todayGoals = [];
+    todayHydration = null;
+    hydrationDay = null;
+    hydrationHistory = [];
+    exercises = [];
+    todayExercises = [];
     serverToday = '';
     selectedDate = '';
+    hydrationDate = '';
     historyHabitId = null;
     historyEntries = [];
+    detailGoalId = null;
+    goalHistory = null;
     resetTaskEditor();
     resetHabitEditor();
+    resetGoalEditor();
+    resetGoalEntryEditor();
+    resetHydrationEntryEditor();
+    resetExerciseEditor();
     closeHistoryPanel();
+    closeGoalDetailPanel();
     taskList.replaceChildren();
     routineList.replaceChildren();
     todayTasksList.replaceChildren();
+    todayGoalsList.replaceChildren();
+    todayExercisesList.replaceChildren();
     habitList.replaceChildren();
+    goalList.replaceChildren();
+    hydrationEntriesList.replaceChildren();
+    hydrationHistoryList.replaceChildren();
+    exerciseList.replaceChildren();
     find('username').textContent = '';
     find('summary').textContent = '';
     find('routine-summary').textContent = '';
     find('habits-summary').textContent = '';
+    find('goals-summary').textContent = '';
+    find('hydration-summary').textContent = '';
+    find('exercises-summary').textContent = '';
     find('app-nav').hidden = true;
     find('account').hidden = true;
-    find('today-view').hidden = true;
-    find('tasks-view').hidden = true;
-    find('habits-view').hidden = true;
+    ['today-view', 'tasks-view', 'habits-view', 'goals-view', 'hydration-view', 'exercises-view']
+        .forEach((id) => { find(id).hidden = true; });
     find('login-view').hidden = false;
 }
 
 function setActiveView(view, { focusHeading = false } = {}) {
     activeView = view;
-    find('today-view').hidden = view !== 'today';
-    find('tasks-view').hidden = view !== 'tasks';
-    find('habits-view').hidden = view !== 'habits';
+    const views = {
+        today: ['today-view', 'today-title'],
+        tasks: ['tasks-view', 'tasks-title'],
+        habits: ['habits-view', 'habits-title'],
+        goals: ['goals-view', 'goals-title'],
+        hydration: ['hydration-view', 'hydration-title'],
+        exercises: ['exercises-view', 'exercises-title'],
+    };
+    Object.entries(views).forEach(([key, [sectionId]]) => {
+        find(sectionId).hidden = key !== view;
+    });
     navButtons.forEach((button) => {
         if (button.dataset.view === view) {
             button.setAttribute('aria-current', 'page');
@@ -163,44 +278,152 @@ function setActiveView(view, { focusHeading = false } = {}) {
             button.removeAttribute('aria-current');
         }
     });
-    if (focusHeading) {
-        const headingId = view === 'today' ? 'today-title' : view === 'tasks' ? 'tasks-title' : 'habits-title';
-        find(headingId).focus();
+    if (focusHeading && views[view]) {
+        find(views[view][1]).focus();
     }
 }
 
-async function loadRoutine(date = selectedDate) {
+async function loadTodayContext(date = selectedDate) {
     const query = date ? `?date=${encodeURIComponent(date)}` : '';
-    routine = await request(`/api/routine${query}`);
+    const [loadedRoutine, loadedHydration, loadedGoals, loadedExercises] = await Promise.all([
+        request(`/api/routine${query}`),
+        request(`/api/hydration${query}`),
+        request(`/api/goals${query}`),
+        request(`/api/exercises${query}`),
+    ]);
+    routine = loadedRoutine;
+    todayHydration = loadedHydration;
+    todayGoals = loadedGoals;
+    todayExercises = loadedExercises;
     serverToday = routine.today;
     selectedDate = routine.date;
     find('routine-date').value = selectedDate;
+    if (hydrationDate === selectedDate) {
+        hydrationDay = loadedHydration;
+        renderHydration();
+    }
     if (!editingHabitId && !find('habit-start').value) {
         find('habit-start').value = serverToday;
     }
     renderRoutine();
 }
 
-async function showApp(session) {
-    const [loadedTasks, loadedHabits, loadedRoutine] = await Promise.all([
-        request('/api/tasks'),
-        request('/api/habits'),
-        request('/api/routine'),
+async function loadGoalsData() {
+    const [currentGoals, dateGoals] = await Promise.all([
+        request('/api/goals'),
+        selectedDate && selectedDate !== serverToday
+            ? request(`/api/goals?date=${encodeURIComponent(selectedDate)}`)
+            : Promise.resolve(null),
     ]);
+    goals = currentGoals;
+    todayGoals = dateGoals ?? currentGoals;
+    renderGoals();
+    renderTodayGoals();
+    renderExerciseGoalOptions();
+    refreshSuggestionLists();
+    if (detailGoalId !== null) {
+        await loadGoalHistory(detailGoalId);
+    }
+}
+
+async function loadHydrationData(date = hydrationDate || serverToday, { reloadHistory = false } = {}) {
+    const query = date ? `?date=${encodeURIComponent(date)}` : '';
+    hydrationDay = await request(`/api/hydration${query}`);
+    hydrationDate = hydrationDay.date;
+    find('hydration-date').value = hydrationDate;
+    if (!editingHydrationEntryId) {
+        find('hydration-entry-date').value = hydrationDate <= serverToday ? hydrationDate : serverToday;
+    }
+    if (selectedDate === hydrationDate) {
+        todayHydration = hydrationDay;
+        renderTodayHydration();
+    }
+    if (reloadHistory) {
+        await loadHydrationHistory();
+    }
+    renderHydration();
+}
+
+async function loadHydrationHistory(from = find('hydration-history-from').value, to = find('hydration-history-to').value) {
+    const params = new URLSearchParams();
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    const query = params.toString() ? `?${params.toString()}` : '';
+    hydrationHistory = await request(`/api/hydration/history${query}`);
+    renderHydrationHistory();
+}
+
+async function loadExercisesData() {
+    const from = find('exercise-filter-from').value;
+    const to = find('exercise-filter-to').value;
+    const params = new URLSearchParams();
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    const query = params.toString() ? `?${params.toString()}` : '';
+    const [loadedExercises, loadedTodayExercises] = await Promise.all([
+        request(`/api/exercises${query}`),
+        selectedDate ? request(`/api/exercises?date=${encodeURIComponent(selectedDate)}`) : Promise.resolve([]),
+    ]);
+    exercises = loadedExercises;
+    todayExercises = loadedTodayExercises;
+    renderExercises();
+    renderTodayExercises();
+    refreshSuggestionLists();
+}
+
+async function showApp(session) {
+    const [loadedTasks, loadedHabits, loadedRoutine, loadedGoals, loadedHydration, loadedHydrationHistory, loadedExercises] =
+        await Promise.all([
+            request('/api/tasks'),
+            request('/api/habits'),
+            request('/api/routine'),
+            request('/api/goals'),
+            request('/api/hydration'),
+            request('/api/hydration/history'),
+            request('/api/exercises'),
+        ]);
     tasks = loadedTasks;
     habits = loadedHabits;
     routine = loadedRoutine;
+    goals = loadedGoals;
+    todayGoals = loadedGoals;
+    todayHydration = loadedHydration;
+    hydrationDay = loadedHydration;
+    hydrationHistory = loadedHydrationHistory;
+    exercises = loadedExercises;
     serverToday = routine.today;
     selectedDate = routine.date;
+    hydrationDate = hydrationDay.date;
+    todayExercises = exercises.filter((item) => item.exerciseDate === selectedDate);
 
     find('username').textContent = session.username;
     find('login-view').hidden = true;
     find('app-nav').hidden = false;
     find('account').hidden = false;
     find('routine-date').value = selectedDate;
+    find('hydration-date').value = hydrationDate;
+
+    const historyFrom = shiftIsoDate(serverToday, -13);
+    find('hydration-history-from').value = historyFrom;
+    find('hydration-history-to').value = serverToday;
+    find('hydration-history-from').max = serverToday;
+    find('hydration-history-to').max = serverToday;
+    find('hydration-entry-date').max = serverToday;
+    find('goal-entry-date').max = serverToday;
+    find('exercise-date').max = serverToday;
+    find('exercise-filter-from').max = serverToday;
+    find('exercise-filter-to').max = serverToday;
+    find('exercise-filter-from').value = '';
+    find('exercise-filter-to').value = '';
+
     resetHabitEditor();
+    resetGoalEditor();
+    resetGoalEntryEditor();
+    resetHydrationEntryEditor();
+    resetExerciseEditor();
     setTaskFilter('all');
     setHabitFilter('ACTIVE');
+    setGoalFilter('ACTIVE');
     renderAll();
     setActiveView('today');
 }
@@ -209,7 +432,12 @@ function renderAll() {
     renderRoutine();
     renderTasks();
     renderHabits();
-    refreshCategorySuggestions();
+    renderGoals();
+    renderHydration();
+    renderHydrationHistory();
+    renderExercises();
+    renderExerciseGoalOptions();
+    refreshSuggestionLists();
 }
 
 async function run(control, action, { login = false } = {}) {
@@ -233,7 +461,7 @@ async function run(control, action, { login = false } = {}) {
     }
 }
 
-/* ---------- Hoje (Rotina diária + tarefas pendentes) ---------- */
+/* ---------- Hoje (Rotina + Hidratação + Metas + Exercícios + Tarefas) ---------- */
 
 function renderRoutine() {
     if (!routine) return;
@@ -251,7 +479,7 @@ function renderRoutine() {
         summaryParts.push('Nenhum hábito programado para esta data');
     } else {
         summaryParts.push(plural(doneCount, 'realizado', 'realizados'));
-        if (pendingCount > 0 || !isFuture && isToday) {
+        if (pendingCount > 0 || (!isFuture && isToday)) {
             summaryParts.push(plural(pendingCount, 'pendente', 'pendentes'));
         }
         if (missedCount > 0) {
@@ -267,6 +495,9 @@ function renderRoutine() {
         ? 'Nenhum hábito programado para esta data.'
         : 'Você ainda não cadastrou hábitos recorrentes.';
 
+    renderTodayHydration();
+    renderTodayGoals();
+    renderTodayExercises();
     renderTodayTasks();
 }
 
@@ -300,7 +531,7 @@ function renderRoutineItem(item, isFuture) {
             const updated = await request(`/api/habits/${item.habitId}/occurrences/${routine.date}`, {
                 method: 'PATCH', body: { completed: !isDone },
             });
-            await loadRoutine(routine.date);
+            await loadTodayContext(routine.date);
             if (historyHabitId === item.habitId) {
                 await loadHistory(item.habitId);
             }
@@ -316,6 +547,63 @@ function renderRoutineItem(item, isFuture) {
     }));
 
     return row;
+}
+
+function renderTodayHydration() {
+    if (!todayHydration) return;
+    const isFuture = todayHydration.date > todayHydration.today;
+    const summary = find('today-hydration-summary');
+    const bar = find('today-hydration-bar');
+    const fill = find('today-hydration-fill');
+    if (todayHydration.targetMl != null) {
+        summary.textContent = `${formatMl(todayHydration.consumedMl)} de ${formatMl(todayHydration.targetMl)} (${formatPercent(todayHydration.percentage)})`;
+        applyProgress(bar, fill, todayHydration.percentage);
+    } else {
+        summary.textContent = `${formatMl(todayHydration.consumedMl)} · Meta diária não configurada`;
+        applyProgress(bar, fill, 0);
+    }
+    find('today-hydration-quick').hidden = isFuture;
+}
+
+function renderTodayGoals() {
+    const active = todayGoals.filter((goal) => goal.status === 'ACTIVE' && goal.startedInPeriod);
+    const completed = active.filter((goal) => goal.currentPeriod.completed).length;
+    find('today-goals-summary').textContent = active.length
+        ? `${completed} de ${plural(active.length, 'meta atingida', 'metas atingidas')} no período`
+        : 'Acompanhe suas metas diárias, semanais e mensais.';
+
+    const visible = active.slice(0, 5);
+    todayGoalsList.replaceChildren(...visible.map((goal) => {
+        const row = find('today-goal-template').content.firstElementChild.cloneNode(true);
+        const period = goal.currentPeriod;
+        row.querySelector('.compact-title').textContent = `${goal.name} (${GOAL_FREQ_LABELS[goal.frequency]})`;
+        row.querySelector('.goal-percent').textContent = formatPercent(period.percentage);
+        row.querySelector('.goal-ratio').textContent =
+            `${formatDecimal(period.achievedAmount)} / ${formatDecimal(period.targetAmount)} ${goal.unit}`;
+        applyProgress(row.querySelector('.progress-track'), row.querySelector('.progress-fill'), period.percentage);
+        return row;
+    }));
+    find('today-goals-empty').hidden = visible.length > 0;
+}
+
+function renderTodayExercises() {
+    const totalMinutes = todayExercises.reduce((acc, item) => acc + item.durationMinutes, 0);
+    find('today-exercises-summary').textContent = todayExercises.length
+        ? `${plural(todayExercises.length, 'atividade', 'atividades')} · ${totalMinutes} min`
+        : 'Sem atividades registradas nesta data.';
+    const visible = todayExercises.slice(0, 4);
+    todayExercisesList.replaceChildren(...visible.map((item) => {
+        const row = find('today-exercise-template').content.firstElementChild.cloneNode(true);
+        row.querySelector('.compact-title').textContent = item.exerciseType;
+        const meta = [`${item.durationMinutes} min`];
+        if (item.category) meta.push(item.category);
+        if (item.linkedGoals?.length) {
+            meta.push(plural(item.linkedGoals.length, 'meta vinculada', 'metas vinculadas'));
+        }
+        row.querySelector('.compact-meta').textContent = meta.join(' · ');
+        return row;
+    }));
+    find('today-exercises-empty').hidden = visible.length > 0;
 }
 
 function renderTodayTasks() {
@@ -429,7 +717,7 @@ function renderTasks() {
     empty.textContent = tasks.length ? 'Nenhuma tarefa neste filtro.' : 'Adicione sua primeira tarefa.';
 }
 
-/* ---------- Hábitos e Histórico ---------- */
+/* ---------- Hábitos e Histórico (KR-010 preservada) ---------- */
 
 function setHabitFilter(value) {
     habitFilter = value;
@@ -484,16 +772,38 @@ function formatFrequency(habit) {
     return (habit.weekdays ?? []).map((day) => WEEKDAY_LABELS[day] ?? String(day)).join(', ');
 }
 
-function refreshCategorySuggestions() {
-    const defaults = ['Saúde', 'Estudos', 'Foco', 'Exercício', 'Casa'];
-    const unique = new Set(defaults);
-    habits.forEach((habit) => { if (habit.category) unique.add(habit.category); });
-    const list = find('habit-categories');
-    list.replaceChildren(...[...unique].map((category) => {
+function populateDatalist(elementId, values) {
+    const list = find(elementId);
+    if (!list) return;
+    list.replaceChildren(...[...values].map((val) => {
         const option = document.createElement('option');
-        option.value = category;
+        option.value = val;
         return option;
     }));
+}
+
+function refreshSuggestionLists() {
+    const habitCats = new Set(['Saúde', 'Estudos', 'Foco', 'Exercício', 'Casa']);
+    habits.forEach((h) => { if (h.category) habitCats.add(h.category); });
+    populateDatalist('habit-categories', habitCats);
+
+    const goalCats = new Set(['Estudos', 'Leitura', 'Carreira', 'Saúde', 'Exercício']);
+    const goalUnits = new Set(['horas', 'minutos', 'sessões', 'páginas', 'candidaturas', 'km']);
+    goals.forEach((g) => {
+        if (g.category) goalCats.add(g.category);
+        if (g.unit) goalUnits.add(g.unit);
+    });
+    populateDatalist('goal-categories', goalCats);
+    populateDatalist('goal-units', goalUnits);
+
+    const exTypes = new Set(['Corrida', 'Musculação', 'Caminhada', 'Ciclismo', 'Natação', 'Alongamento']);
+    const exCats = new Set(['Cardio', 'Força', 'Mobilidade', 'Esporte']);
+    exercises.forEach((e) => {
+        if (e.exerciseType) exTypes.add(e.exerciseType);
+        if (e.category) exCats.add(e.category);
+    });
+    populateDatalist('exercise-types', exTypes);
+    populateDatalist('exercise-categories', exCats);
 }
 
 function renderHabit(habit) {
@@ -533,7 +843,7 @@ function renderHabit(habit) {
         const updated = await request(`/api/habits/${habit.id}/pause`, { method: 'POST' });
         replaceHabit(updated);
         renderHabits();
-        await loadRoutine(selectedDate);
+        await loadTodayContext(selectedDate);
         if (historyHabitId === habit.id) await loadHistory(habit.id);
         notice('Hábito pausado.');
     }));
@@ -543,7 +853,7 @@ function renderHabit(habit) {
         const updated = await request(`/api/habits/${habit.id}/resume`, { method: 'POST' });
         replaceHabit(updated);
         renderHabits();
-        await loadRoutine(selectedDate);
+        await loadTodayContext(selectedDate);
         if (historyHabitId === habit.id) await loadHistory(habit.id);
         notice('Hábito retomado.');
     }));
@@ -556,7 +866,7 @@ function renderHabit(habit) {
             replaceHabit(updated);
             if (editingHabitId === habit.id) resetHabitEditor();
             renderHabits();
-            await loadRoutine(selectedDate);
+            await loadTodayContext(selectedDate);
             if (historyHabitId === habit.id) await loadHistory(habit.id);
             notice('Hábito arquivado. O histórico permanece disponível para consulta.');
         });
@@ -640,13 +950,472 @@ function renderHistory() {
             });
             await loadHistory(habit.id);
             if (selectedDate === entry.date) {
-                await loadRoutine(selectedDate);
+                await loadTodayContext(selectedDate);
             }
             notice(isDone ? 'Ocorrência reaberta.' : 'Ocorrência marcada como realizada.');
         }));
         return row;
     }));
     find('history-empty').hidden = historyEntries.length > 0;
+}
+
+/* ---------- Metas Personalizadas (KR-011) ---------- */
+
+function setGoalFilter(value) {
+    goalFilter = value;
+    goalFilterButtons.forEach((button) =>
+        button.setAttribute('aria-pressed', String(button.dataset.goalFilter === goalFilter)));
+}
+
+function resetGoalEditor() {
+    editingGoalId = null;
+    goalForm.reset();
+    find('goal-frequency').value = 'WEEKLY';
+    find('goal-start').value = serverToday || '';
+    find('goal-form-title').textContent = 'Nova meta';
+    find('save-goal').textContent = 'Adicionar meta';
+    find('cancel-goal-edit').hidden = true;
+}
+
+function editGoal(goal) {
+    editingGoalId = goal.id;
+    find('goal-name').value = goal.name;
+    find('goal-category').value = goal.category ?? '';
+    find('goal-description').value = goal.description ?? '';
+    find('goal-target').value = Number(goal.configuredTargetAmount);
+    find('goal-unit').value = goal.unit;
+    find('goal-frequency').value = goal.frequency;
+    find('goal-start').value = goal.startDate;
+    find('goal-form-title').textContent = 'Editar meta';
+    find('save-goal').textContent = 'Salvar alterações';
+    find('cancel-goal-edit').hidden = false;
+    find('goal-name').focus();
+}
+
+function resetGoalEntryEditor() {
+    editingGoalEntryId = null;
+    goalEntryForm.reset();
+    find('goal-entry-date').value = serverToday || '';
+    find('goal-entry-form-title').textContent = 'Registrar progresso';
+    find('save-goal-entry').textContent = 'Salvar registro';
+    find('cancel-goal-entry-edit').hidden = true;
+}
+
+function closeGoalDetailPanel() {
+    detailGoalId = null;
+    goalHistory = null;
+    resetGoalEntryEditor();
+    find('goal-detail-panel').hidden = true;
+    goalPeriodsList.replaceChildren();
+    goalEntriesList.replaceChildren();
+}
+
+async function openGoalDetail(goalId, { focusEntry = false } = {}) {
+    detailGoalId = goalId;
+    resetGoalEntryEditor();
+    await loadGoalHistory(goalId);
+    find('goal-detail-panel').hidden = false;
+    if (focusEntry && !goalEntryForm.hidden) {
+        find('goal-entry-amount').focus();
+    } else {
+        find('goal-detail-title').focus();
+    }
+}
+
+async function loadGoalHistory(goalId) {
+    goalHistory = await request(`/api/goals/${goalId}/history`);
+    renderGoalDetail();
+}
+
+function renderGoal(goal) {
+    const row = find('goal-template').content.firstElementChild.cloneNode(true);
+    const period = goal.currentPeriod;
+    row.querySelector('h3').textContent = goal.name;
+
+    const freqBadge = row.querySelector('.goal-frequency-badge');
+    freqBadge.textContent = GOAL_FREQ_LABELS[goal.frequency] ?? goal.frequency;
+    freqBadge.classList.add('badge-pending');
+
+    const statusBadge = row.querySelector('.goal-status-badge');
+    statusBadge.textContent = GOAL_STATUS_LABELS[goal.status] ?? goal.status;
+    statusBadge.classList.add(GOAL_STATUS_CLASSES[goal.status] ?? 'badge-active');
+
+    const meta = [];
+    if (goal.category) meta.push(goal.category);
+    meta.push(`Período: ${formatPeriodRange(period.periodStart, period.periodEnd)}`);
+    meta.push(`Início: ${formatCompactDate(goal.startDate)}`);
+    row.querySelector('.goal-meta').textContent = meta.join(' · ');
+
+    row.querySelector('.goal-progress-text').textContent =
+        `${formatDecimal(period.achievedAmount)} / ${formatDecimal(period.targetAmount)} ${goal.unit}`;
+    const pctText = Number(period.percentage) > 100
+        ? `${formatPercent(period.percentage)} (meta superada)`
+        : formatPercent(period.percentage);
+    row.querySelector('.goal-progress-percent').textContent = pctText;
+    applyProgress(row.querySelector('.progress-track'), row.querySelector('.progress-fill'), period.percentage);
+
+    const scheduled = row.querySelector('.goal-scheduled-target');
+    if (goal.nextTargetAmount != null && goal.nextTargetEffectiveFrom) {
+        scheduled.textContent =
+            `Nova meta de ${formatDecimal(goal.nextTargetAmount)} ${goal.unit} a partir de ${formatCompactDate(goal.nextTargetEffectiveFrom)}.`;
+        scheduled.hidden = false;
+    } else {
+        scheduled.hidden = true;
+    }
+
+    const notes = row.querySelector('.task-notes');
+    notes.textContent = goal.description ?? '';
+    notes.hidden = !goal.description;
+
+    const logBtn = row.querySelector('.goal-log');
+    const historyBtn = row.querySelector('.goal-history');
+    const editBtn = row.querySelector('.goal-edit');
+    const archiveBtn = row.querySelector('.goal-archive');
+
+    logBtn.hidden = goal.status === 'ARCHIVED';
+    editBtn.hidden = goal.status === 'ARCHIVED';
+    archiveBtn.hidden = goal.status === 'ARCHIVED';
+
+    logBtn.setAttribute('aria-label', `Registrar progresso em ${goal.name}`);
+    logBtn.addEventListener('click', () => run(logBtn, () => openGoalDetail(goal.id, { focusEntry: true })));
+
+    historyBtn.setAttribute('aria-label', `Histórico de ${goal.name}`);
+    historyBtn.addEventListener('click', () => run(historyBtn, () => openGoalDetail(goal.id)));
+
+    editBtn.setAttribute('aria-label', `Editar ${goal.name}`);
+    editBtn.addEventListener('click', () => { if (!busy) editGoal(goal); });
+
+    archiveBtn.setAttribute('aria-label', `Arquivar ${goal.name}`);
+    archiveBtn.addEventListener('click', () => {
+        if (busy || !window.confirm(`Arquivar “${goal.name}”? Todos os registros e históricos serão preservados.`)) return;
+        run(archiveBtn, async () => {
+            await request(`/api/goals/${goal.id}/archive`, { method: 'POST' });
+            if (editingGoalId === goal.id) resetGoalEditor();
+            await loadGoalsData();
+            notice('Meta arquivada com histórico preservado.');
+        });
+    });
+
+    return row;
+}
+
+function renderGoals() {
+    const active = goals.filter((g) => g.status === 'ACTIVE');
+    const archived = goals.filter((g) => g.status === 'ARCHIVED');
+    const reached = active.filter((g) => g.currentPeriod.completed).length;
+    find('goals-summary').textContent =
+        `${plural(active.length, 'ativa', 'ativas')} (${plural(reached, 'atingida', 'atingidas')} no período) · ${plural(archived.length, 'arquivada', 'arquivadas')}`;
+    const visible = goals.filter((g) => goalFilter === 'ALL' || g.status === goalFilter);
+    goalList.replaceChildren(...visible.map(renderGoal));
+    const empty = find('goals-empty');
+    empty.hidden = visible.length > 0;
+    empty.textContent = goals.length ? 'Nenhuma meta neste filtro.' : 'Cadastre sua primeira meta quantitativa.';
+}
+
+function renderGoalDetail() {
+    if (!goalHistory) {
+        closeGoalDetailPanel();
+        return;
+    }
+    const isArchived = goalHistory.status === 'ARCHIVED';
+    find('goal-detail-title').textContent =
+        `${goalHistory.goalName} · ${GOAL_FREQ_LABELS[goalHistory.frequency]} (${GOAL_STATUS_LABELS[goalHistory.status]})`;
+    find('goal-detail-summary').textContent =
+        `Unidade: ${goalHistory.unit} · Início: ${formatCompactDate(goalHistory.startDate)} · ${plural(goalHistory.periods.length, 'período', 'períodos')}`;
+    find('goal-entry-unit').textContent = goalHistory.unit;
+    find('goal-entry-date').min = goalHistory.startDate;
+    find('goal-entry-date').max = goalHistory.today;
+
+    goalEntryForm.hidden = isArchived && editingGoalEntryId === null;
+
+    goalPeriodsList.replaceChildren(...goalHistory.periods.map((period) => {
+        const row = find('goal-period-template').content.firstElementChild.cloneNode(true);
+        row.querySelector('.period-range').textContent = formatPeriodRange(period.periodStart, period.periodEnd);
+        const badge = row.querySelector('.period-badge');
+        badge.textContent = formatPercent(period.percentage);
+        badge.classList.add(period.completed ? 'badge-done' : 'badge-pending');
+        applyProgress(row.querySelector('.progress-track'), row.querySelector('.progress-fill'), period.percentage);
+        row.querySelector('.period-meta').textContent =
+            `${formatDecimal(period.achievedAmount)} / ${formatDecimal(period.targetAmount)} ${goalHistory.unit} · ${plural(period.entryCount, 'registro', 'registros')}`;
+        return row;
+    }));
+    find('goal-periods-empty').hidden = goalHistory.periods.length > 0;
+
+    goalEntriesList.replaceChildren(...goalHistory.entries.map((entry) => {
+        const row = find('goal-entry-template').content.firstElementChild.cloneNode(true);
+        row.querySelector('.entry-amount').textContent = `${formatDecimal(entry.amount)} ${goalHistory.unit}`;
+        row.querySelector('.entry-date').textContent = formatCompactDate(entry.entryDate);
+        const sourceBadge = row.querySelector('.entry-source');
+        sourceBadge.textContent = ENTRY_SOURCE_LABELS[entry.source] ?? entry.source;
+        sourceBadge.classList.add(entry.source === 'EXERCISE' ? 'badge-active' : 'badge-pending');
+
+        const notes = row.querySelector('.entry-notes');
+        notes.textContent = entry.notes ?? '';
+        notes.hidden = !entry.notes;
+
+        const editBtn = row.querySelector('.entry-edit');
+        const deleteBtn = row.querySelector('.entry-delete');
+        const isExercise = entry.source === 'EXERCISE';
+        editBtn.hidden = isExercise;
+        deleteBtn.hidden = isExercise;
+
+        if (!isExercise) {
+            editBtn.setAttribute('aria-label', `Corrigir registro de ${formatCompactDate(entry.entryDate)}`);
+            editBtn.addEventListener('click', () => {
+                if (busy) return;
+                editingGoalEntryId = entry.id;
+                goalEntryForm.hidden = false;
+                find('goal-entry-date').value = entry.entryDate;
+                find('goal-entry-amount').value = Number(entry.amount);
+                find('goal-entry-notes').value = entry.notes ?? '';
+                find('goal-entry-form-title').textContent = 'Corrigir registro de progresso';
+                find('save-goal-entry').textContent = 'Salvar correção';
+                find('cancel-goal-entry-edit').hidden = false;
+                find('goal-entry-amount').focus();
+            });
+            deleteBtn.setAttribute('aria-label', `Excluir registro de ${formatCompactDate(entry.entryDate)}`);
+            deleteBtn.addEventListener('click', () => {
+                if (busy || !window.confirm('Excluir este registro de progresso?')) return;
+                run(deleteBtn, async () => {
+                    await request(`/api/goals/${goalHistory.goalId}/entries/${entry.id}`, { method: 'DELETE' });
+                    if (editingGoalEntryId === entry.id) resetGoalEntryEditor();
+                    await loadGoalsData();
+                    notice('Registro de progresso excluído.');
+                });
+            });
+        }
+        return row;
+    }));
+    find('goal-entries-empty').hidden = goalHistory.entries.length > 0;
+}
+
+/* ---------- Hidratação (KR-011) ---------- */
+
+function resetHydrationEntryEditor() {
+    editingHydrationEntryId = null;
+    hydrationEntryForm.reset();
+    find('hydration-entry-date').value = hydrationDate && hydrationDate <= serverToday ? hydrationDate : (serverToday || '');
+    find('hydration-entry-form-title').textContent = 'Quantidade personalizada';
+    find('save-hydration-entry').textContent = 'Registrar consumo';
+    find('cancel-hydration-edit').hidden = true;
+}
+
+function renderHydration() {
+    if (!hydrationDay) return;
+    const isToday = hydrationDay.date === hydrationDay.today;
+    const isFuture = hydrationDay.date > hydrationDay.today;
+    const suffix = isToday ? ' · Hoje' : isFuture ? ' · Data futura' : ' · Data anterior';
+    find('hydration-date-label').textContent = `${formatFullDate(hydrationDay.date)}${suffix}`;
+    find('hydration-go-today').hidden = isToday;
+    find('hydration-summary').textContent = hydrationDay.targetMl != null
+        ? `Meta vigente nesta data: ${formatMl(hydrationDay.targetMl)}`
+        : 'Nenhuma meta diária configurada para esta data.';
+
+    const valueEl = find('hydration-progress-value');
+    const percentBadge = find('hydration-progress-percent');
+    percentBadge.className = 'badge';
+    if (hydrationDay.targetMl != null) {
+        valueEl.textContent = `${formatMl(hydrationDay.consumedMl)} / ${formatMl(hydrationDay.targetMl)}`;
+        percentBadge.textContent = formatPercent(hydrationDay.percentage);
+        percentBadge.classList.add(Number(hydrationDay.percentage) >= 100 ? 'badge-done' : 'badge-pending');
+        applyProgress(find('hydration-bar'), find('hydration-fill'), hydrationDay.percentage);
+        find('hydration-goal-note').textContent = Number(hydrationDay.percentage) > 100
+            ? 'Meta diária superada.'
+            : `${plural(hydrationDay.entries.length, 'registro', 'registros')} nesta data.`;
+    } else {
+        valueEl.textContent = formatMl(hydrationDay.consumedMl);
+        percentBadge.textContent = 'Sem meta';
+        percentBadge.classList.add('badge-archived');
+        applyProgress(find('hydration-bar'), find('hydration-fill'), 0);
+        find('hydration-goal-note').textContent =
+            'Configure sua meta diária no painel ao lado para acompanhar o percentual.';
+    }
+
+    find('hydration-quick-group').hidden = isFuture;
+    hydrationEntryForm.hidden = isFuture && editingHydrationEntryId === null;
+
+    if (hydrationDay.configuredTargetMl != null && document.activeElement !== find('hydration-target-ml')) {
+        find('hydration-target-ml').value = hydrationDay.configuredTargetMl;
+    }
+    const scheduledNote = find('hydration-scheduled-note');
+    if (hydrationDay.scheduledTargetMl != null && hydrationDay.scheduledEffectiveFrom) {
+        scheduledNote.textContent =
+            `Nova meta de ${formatMl(hydrationDay.scheduledTargetMl)} válida a partir de ${formatCompactDate(hydrationDay.scheduledEffectiveFrom)}.`;
+        scheduledNote.hidden = false;
+    } else {
+        scheduledNote.hidden = true;
+    }
+
+    hydrationEntriesList.replaceChildren(...hydrationDay.entries.map((entry) => {
+        const row = find('hydration-entry-template').content.firstElementChild.cloneNode(true);
+        row.querySelector('.hydration-amount').textContent = formatMl(entry.amountMl);
+        row.querySelector('.hydration-time').textContent = `Registrado às ${formatTime(entry.recordedAt)}`;
+
+        const editBtn = row.querySelector('.hydration-edit');
+        editBtn.setAttribute('aria-label', `Editar registro de ${formatMl(entry.amountMl)}`);
+        editBtn.addEventListener('click', () => {
+            if (busy) return;
+            editingHydrationEntryId = entry.id;
+            hydrationEntryForm.hidden = false;
+            find('hydration-entry-date').value = entry.date;
+            find('hydration-entry-amount').value = entry.amountMl;
+            find('hydration-entry-form-title').textContent = 'Corrigir registro de água';
+            find('save-hydration-entry').textContent = 'Salvar correção';
+            find('cancel-hydration-edit').hidden = false;
+            find('hydration-entry-amount').focus();
+        });
+
+        const deleteBtn = row.querySelector('.hydration-delete');
+        deleteBtn.setAttribute('aria-label', `Excluir registro de ${formatMl(entry.amountMl)}`);
+        deleteBtn.addEventListener('click', () => {
+            if (busy || !window.confirm(`Excluir o registro de ${formatMl(entry.amountMl)}?`)) return;
+            run(deleteBtn, async () => {
+                await request(`/api/hydration/entries/${entry.id}`, { method: 'DELETE' });
+                if (editingHydrationEntryId === entry.id) resetHydrationEntryEditor();
+                await loadHydrationData(hydrationDate, { reloadHistory: true });
+                if (selectedDate !== hydrationDate) {
+                    todayHydration = await request(`/api/hydration?date=${encodeURIComponent(selectedDate)}`);
+                    renderTodayHydration();
+                }
+                notice('Registro de água excluído.');
+            });
+        });
+        return row;
+    }));
+    find('hydration-entries-empty').hidden = hydrationDay.entries.length > 0;
+}
+
+function renderHydrationHistory() {
+    hydrationHistoryList.replaceChildren(...hydrationHistory.map((day) => {
+        const row = find('hydration-history-template').content.firstElementChild.cloneNode(true);
+        row.querySelector('.history-date').textContent = formatShortDate(day.date);
+        row.querySelector('.history-ratio').textContent = day.targetMl != null
+            ? `${formatMl(day.consumedMl)} / ${formatMl(day.targetMl)} (${formatPercent(day.percentage)})`
+            : `${formatMl(day.consumedMl)} · Sem meta`;
+        applyProgress(row.querySelector('.progress-track'), row.querySelector('.progress-fill'), day.percentage ?? 0);
+        const openBtn = row.querySelector('.hydration-open-day');
+        openBtn.setAttribute('aria-label', `Abrir hidratação de ${formatCompactDate(day.date)}`);
+        openBtn.addEventListener('click', () => run(openBtn, async () => {
+            resetHydrationEntryEditor();
+            await loadHydrationData(day.date);
+            find('hydration-title').focus();
+        }));
+        return row;
+    }));
+}
+
+/* ---------- Exercícios Físicos (KR-011) ---------- */
+
+function resetExerciseEditor() {
+    editingExerciseId = null;
+    editingExerciseLinkedIds = [];
+    exerciseForm.reset();
+    find('exercise-date').value = serverToday || '';
+    find('exercise-form-title').textContent = 'Novo exercício';
+    find('save-exercise').textContent = 'Registrar exercício';
+    find('cancel-exercise-edit').hidden = true;
+    renderExerciseGoalOptions();
+}
+
+function editExercise(exercise) {
+    editingExerciseId = exercise.id;
+    editingExerciseLinkedIds = (exercise.linkedGoals ?? []).map((item) => item.goalId);
+    find('exercise-type').value = exercise.exerciseType;
+    find('exercise-category').value = exercise.category ?? '';
+    find('exercise-date').value = exercise.exerciseDate;
+    find('exercise-duration').value = exercise.durationMinutes;
+    find('exercise-notes').value = exercise.notes ?? '';
+    find('exercise-form-title').textContent = 'Editar exercício';
+    find('save-exercise').textContent = 'Salvar alterações';
+    find('cancel-exercise-edit').hidden = false;
+    renderExerciseGoalOptions(editingExerciseLinkedIds);
+    find('exercise-type').focus();
+}
+
+function renderExerciseGoalOptions(selectedIds = null) {
+    const container = find('exercise-goals-options');
+    const checkedIds = selectedIds
+        ? new Set(selectedIds)
+        : new Set([...container.querySelectorAll('input[name="exercise-goal-link"]:checked')].map((el) => Number(el.value)));
+
+    const compatible = goals.filter((goal) =>
+        goal.exerciseCompatibility && goal.exerciseCompatibility !== 'NONE'
+        && (goal.status === 'ACTIVE' || checkedIds.has(goal.id)));
+
+    container.replaceChildren(...compatible.map((goal) => {
+        const label = document.createElement('label');
+        label.className = 'goal-link-option';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.name = 'exercise-goal-link';
+        checkbox.value = String(goal.id);
+        checkbox.checked = checkedIds.has(goal.id);
+        const text = document.createElement('span');
+        const suffix = goal.status === 'ARCHIVED' ? ' · Arquivada' : '';
+        text.textContent = `${goal.name} (${goal.unit}, ${GOAL_FREQ_LABELS[goal.frequency]}${suffix})`;
+        label.append(checkbox, text);
+        return label;
+    }));
+    find('exercise-goals-empty').hidden = compatible.length > 0;
+}
+
+function renderExercise(exercise) {
+    const row = find('exercise-template').content.firstElementChild.cloneNode(true);
+    row.querySelector('h3').textContent = exercise.exerciseType;
+    row.querySelector('.exercise-duration-badge').textContent = `${exercise.durationMinutes} min`;
+
+    const meta = [formatShortDate(exercise.exerciseDate)];
+    if (exercise.category) meta.push(exercise.category);
+    row.querySelector('.exercise-meta').textContent = meta.join(' · ');
+
+    const notes = row.querySelector('.task-notes');
+    notes.textContent = exercise.notes ?? '';
+    notes.hidden = !exercise.notes;
+
+    const linkedRow = row.querySelector('.linked-goals-row');
+    const linked = exercise.linkedGoals ?? [];
+    if (linked.length > 0) {
+        linkedRow.replaceChildren(...linked.map((link) => {
+            const chip = document.createElement('span');
+            chip.className = 'badge badge-done';
+            chip.textContent = `Meta: ${link.goalName} (+${formatDecimal(link.contributedAmount)} ${link.unit})`;
+            return chip;
+        }));
+        linkedRow.hidden = false;
+    } else {
+        linkedRow.hidden = true;
+    }
+
+    const editBtn = row.querySelector('.exercise-edit');
+    editBtn.setAttribute('aria-label', `Editar ${exercise.exerciseType}`);
+    editBtn.addEventListener('click', () => { if (!busy) editExercise(exercise); });
+
+    const deleteBtn = row.querySelector('.exercise-delete');
+    deleteBtn.setAttribute('aria-label', `Excluir ${exercise.exerciseType}`);
+    deleteBtn.addEventListener('click', () => {
+        if (busy || !window.confirm(`Excluir “${exercise.exerciseType}”? O progresso vinculado em metas será atualizado automaticamente.`)) return;
+        run(deleteBtn, async () => {
+            await request(`/api/exercises/${exercise.id}`, { method: 'DELETE' });
+            if (editingExerciseId === exercise.id) resetExerciseEditor();
+            await Promise.all([loadExercisesData(), loadGoalsData()]);
+            notice('Exercício excluído e metas vinculadas atualizadas.');
+        });
+    });
+
+    return row;
+}
+
+function renderExercises() {
+    const totalMinutes = exercises.reduce((acc, item) => acc + item.durationMinutes, 0);
+    find('exercises-summary').textContent = exercises.length
+        ? `${plural(exercises.length, 'exercício registrado', 'exercícios registrados')} · ${totalMinutes} min no total`
+        : 'Registre suas atividades físicas e vincule opcionalmente às suas metas.';
+    exerciseList.replaceChildren(...exercises.map(renderExercise));
+    const empty = find('exercises-empty');
+    empty.hidden = exercises.length > 0;
+    empty.textContent = find('exercise-filter-from').value || find('exercise-filter-to').value
+        ? 'Nenhum exercício encontrado neste período.'
+        : 'Registre seu primeiro exercício físico.';
 }
 
 /* ---------- Eventos ---------- */
@@ -674,25 +1443,30 @@ logout.addEventListener('click', () => run(logout, async () => {
 
 navButtons.forEach((button) => button.addEventListener('click', () => {
     if (busy) return;
-    const view = button.dataset.view;
-    setActiveView(view, { focusHeading: true });
+    setActiveView(button.dataset.view, { focusHeading: true });
 }));
 
-find('prev-day').addEventListener('click', () => run(find('prev-day'), () => loadRoutine(shiftIsoDate(selectedDate, -1))));
-find('next-day').addEventListener('click', () => run(find('next-day'), () => loadRoutine(shiftIsoDate(selectedDate, 1))));
-find('go-today').addEventListener('click', () => run(find('go-today'), () => loadRoutine(serverToday)));
+find('prev-day').addEventListener('click', () => run(find('prev-day'), () => loadTodayContext(shiftIsoDate(selectedDate, -1))));
+find('next-day').addEventListener('click', () => run(find('next-day'), () => loadTodayContext(shiftIsoDate(selectedDate, 1))));
+find('go-today').addEventListener('click', () => run(find('go-today'), () => loadTodayContext(serverToday)));
 find('routine-date').addEventListener('change', (event) => {
     const value = event.target.value;
-    if (value) run(event.target, () => loadRoutine(value));
+    if (value) run(event.target, () => loadTodayContext(value));
 });
-find('go-create-habit').addEventListener('click', () => {
-    if (busy) return;
-    setActiveView('habits', { focusHeading: true });
-});
-find('open-tasks').addEventListener('click', () => {
-    if (busy) return;
-    setActiveView('tasks', { focusHeading: true });
-});
+find('go-create-habit').addEventListener('click', () => { if (!busy) setActiveView('habits', { focusHeading: true }); });
+find('open-tasks').addEventListener('click', () => { if (!busy) setActiveView('tasks', { focusHeading: true }); });
+find('open-goals').addEventListener('click', () => { if (!busy) setActiveView('goals', { focusHeading: true }); });
+find('open-hydration').addEventListener('click', () => { if (!busy) setActiveView('hydration', { focusHeading: true }); });
+find('open-exercises').addEventListener('click', () => { if (!busy) setActiveView('exercises', { focusHeading: true }); });
+
+todayWaterButtons.forEach((button) => button.addEventListener('click', () => run(button, async () => {
+    const amountMl = Number(button.dataset.todayWater);
+    await request('/api/hydration/entries', { method: 'POST', body: { date: selectedDate, amountMl } });
+    todayHydration = await request(`/api/hydration?date=${encodeURIComponent(selectedDate)}`);
+    renderTodayHydration();
+    await loadHydrationData(hydrationDate, { reloadHistory: true });
+    notice(`${formatMl(amountMl)} adicionados.`);
+})));
 
 taskForm.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -770,8 +1544,8 @@ habitForm.addEventListener('submit', (event) => {
         }
         resetHabitEditor();
         renderHabits();
-        refreshCategorySuggestions();
-        await loadRoutine(selectedDate);
+        refreshSuggestionLists();
+        await loadTodayContext(selectedDate);
         if (historyHabitId === saved.id) await loadHistory(saved.id);
         find('habit-name').focus();
         notice(isNew ? 'Hábito cadastrado.' : 'Hábito atualizado.');
@@ -800,6 +1574,198 @@ historyFilterForm.addEventListener('submit', (event) => {
     if (!historyHabitId) return;
     run(find('history-submit'), () => loadHistory(historyHabitId));
 });
+
+/* Metas */
+
+goalFilterButtons.forEach((button) => button.addEventListener('click', () => {
+    if (busy) return;
+    setGoalFilter(button.dataset.goalFilter);
+    renderGoals();
+}));
+
+goalForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    run(event.submitter, async () => {
+        const body = {
+            name: find('goal-name').value.trim(),
+            description: find('goal-description').value,
+            category: find('goal-category').value.trim() || null,
+            targetAmount: Number(find('goal-target').value),
+            unit: find('goal-unit').value.trim(),
+            frequency: find('goal-frequency').value,
+            startDate: find('goal-start').value,
+        };
+        const isNew = editingGoalId === null;
+        await request(isNew ? '/api/goals' : `/api/goals/${editingGoalId}`, {
+            method: isNew ? 'POST' : 'PUT', body,
+        });
+        if (isNew) setGoalFilter('ACTIVE');
+        resetGoalEditor();
+        await loadGoalsData();
+        find('goal-name').focus();
+        notice(isNew ? 'Meta cadastrada.' : 'Meta atualizada.');
+    });
+});
+
+find('cancel-goal-edit').addEventListener('click', () => {
+    if (busy) return;
+    resetGoalEditor();
+    find('goal-name').focus();
+});
+
+find('close-goal-detail').addEventListener('click', () => {
+    if (busy) return;
+    closeGoalDetailPanel();
+});
+
+goalEntryForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (detailGoalId === null) return;
+    run(event.submitter, async () => {
+        const body = {
+            entryDate: find('goal-entry-date').value,
+            amount: Number(find('goal-entry-amount').value),
+            notes: find('goal-entry-notes').value,
+        };
+        const isNew = editingGoalEntryId === null;
+        await request(
+            isNew ? `/api/goals/${detailGoalId}/entries` : `/api/goals/${detailGoalId}/entries/${editingGoalEntryId}`,
+            { method: isNew ? 'POST' : 'PUT', body },
+        );
+        resetGoalEntryEditor();
+        await loadGoalsData();
+        notice(isNew ? 'Progresso registrado.' : 'Registro de progresso corrigido.');
+    });
+});
+
+find('cancel-goal-entry-edit').addEventListener('click', () => {
+    if (busy) return;
+    resetGoalEntryEditor();
+    if (goalHistory?.status === 'ARCHIVED') {
+        goalEntryForm.hidden = true;
+    }
+});
+
+/* Hidratação */
+
+find('hydration-prev-day').addEventListener('click', () => run(find('hydration-prev-day'), () => {
+    resetHydrationEntryEditor();
+    return loadHydrationData(shiftIsoDate(hydrationDate, -1));
+}));
+find('hydration-next-day').addEventListener('click', () => run(find('hydration-next-day'), () => {
+    resetHydrationEntryEditor();
+    return loadHydrationData(shiftIsoDate(hydrationDate, 1));
+}));
+find('hydration-go-today').addEventListener('click', () => run(find('hydration-go-today'), () => {
+    resetHydrationEntryEditor();
+    return loadHydrationData(serverToday);
+}));
+find('hydration-date').addEventListener('change', (event) => {
+    const value = event.target.value;
+    if (value) {
+        resetHydrationEntryEditor();
+        run(event.target, () => loadHydrationData(value));
+    }
+});
+
+hydrationWaterButtons.forEach((button) => button.addEventListener('click', () => run(button, async () => {
+    const amountMl = Number(button.dataset.waterMl);
+    await request('/api/hydration/entries', { method: 'POST', body: { date: hydrationDate, amountMl } });
+    await loadHydrationData(hydrationDate, { reloadHistory: true });
+    if (selectedDate !== hydrationDate) {
+        todayHydration = await request(`/api/hydration?date=${encodeURIComponent(selectedDate)}`);
+        renderTodayHydration();
+    }
+    notice(`${formatMl(amountMl)} adicionados.`);
+})));
+
+hydrationGoalForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    run(event.submitter, async () => {
+        const targetMl = find('hydration-target-ml').valueAsNumber;
+        await request('/api/hydration/goal', { method: 'PUT', body: { targetMl } });
+        await loadHydrationData(hydrationDate, { reloadHistory: true });
+        if (selectedDate !== hydrationDate) {
+            todayHydration = await request(`/api/hydration?date=${encodeURIComponent(selectedDate)}`);
+            renderTodayHydration();
+        }
+        notice('Meta diária de hidratação salva.');
+    });
+});
+
+hydrationEntryForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    run(event.submitter, async () => {
+        const body = {
+            date: find('hydration-entry-date').value,
+            amountMl: find('hydration-entry-amount').valueAsNumber,
+        };
+        const isNew = editingHydrationEntryId === null;
+        await request(isNew ? '/api/hydration/entries' : `/api/hydration/entries/${editingHydrationEntryId}`, {
+            method: isNew ? 'POST' : 'PUT', body,
+        });
+        resetHydrationEntryEditor();
+        await loadHydrationData(body.date, { reloadHistory: true });
+        if (selectedDate !== body.date) {
+            todayHydration = await request(`/api/hydration?date=${encodeURIComponent(selectedDate)}`);
+            renderTodayHydration();
+        }
+        notice(isNew ? 'Consumo de água registrado.' : 'Registro de água corrigido.');
+    });
+});
+
+find('cancel-hydration-edit').addEventListener('click', () => {
+    if (busy) return;
+    resetHydrationEntryEditor();
+});
+
+hydrationHistoryForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    run(find('hydration-history-submit'), () => loadHydrationHistory());
+});
+
+/* Exercícios */
+
+exerciseForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    run(event.submitter, async () => {
+        const linkedGoalIds = [...document.querySelectorAll('input[name="exercise-goal-link"]:checked')]
+            .map((box) => Number(box.value));
+        const body = {
+            exerciseType: find('exercise-type').value.trim(),
+            category: find('exercise-category').value.trim() || null,
+            exerciseDate: find('exercise-date').value,
+            durationMinutes: find('exercise-duration').valueAsNumber,
+            notes: find('exercise-notes').value,
+            linkedGoalIds,
+        };
+        const isNew = editingExerciseId === null;
+        await request(isNew ? '/api/exercises' : `/api/exercises/${editingExerciseId}`, {
+            method: isNew ? 'POST' : 'PUT', body,
+        });
+        resetExerciseEditor();
+        await Promise.all([loadExercisesData(), loadGoalsData()]);
+        find('exercise-type').focus();
+        notice(isNew ? 'Exercício registrado.' : 'Exercício atualizado.');
+    });
+});
+
+find('cancel-exercise-edit').addEventListener('click', () => {
+    if (busy) return;
+    resetExerciseEditor();
+    find('exercise-type').focus();
+});
+
+exerciseFilterForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    run(find('exercise-filter-submit'), () => loadExercisesData());
+});
+
+find('exercise-filter-clear').addEventListener('click', () => run(find('exercise-filter-clear'), () => {
+    find('exercise-filter-from').value = '';
+    find('exercise-filter-to').value = '';
+    return loadExercisesData();
+}));
 
 try {
     await showApp(await request('/api/auth/session'));

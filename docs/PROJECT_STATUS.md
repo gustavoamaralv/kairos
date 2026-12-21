@@ -8,9 +8,9 @@
 | Desenvolvedor | Gustavo Amaral |
 | Última atualização | 21/12/2026 |
 | Fase atual | MVP web para uso pessoal |
-| Atividade atual | KR-010 — Hábitos e rotinas recorrentes |
-| Etapa atual | KR-010 concluída e integrada à `main` após aceitação funcional inicial |
-| Situação | KR-009 (`17a4fbd`) e KR-010 concluídas na `main`. Próxima entrega funcional: KR-011. Operação além do ambiente local planejada para a KR-015. |
+| Atividade atual | KR-011 — Metas, hidratação e exercícios |
+| Etapa atual | Implementação e validação técnica na branch `feat/kr011-goals-and-tracking` |
+| Situação | KR-009 (`17a4fbd`) e KR-010 concluídas na `main`. V3 aplicada no PostgreSQL local. Operação além do ambiente local planejada para a KR-015. |
 
 ## 2. Ambiente de desenvolvimento
 
@@ -30,6 +30,12 @@
 | Codificação do PROJECT_STATUS.md | UTF-8 verificada |
 
 ## 3. Histórico de atividades
+
+### KR-011 — Metas, hidratação e exercícios
+
+- Metas quantitativas com histórico por período, acompanhamento diário de água e exercícios com vínculo a metas compatíveis. A tela **Hoje** resume as três áreas.
+- Suítes de H2 e PostgreSQL de testes com 24 aprovações cada. No PostgreSQL de uso pessoal, os logs confirmam aplicação da V3 e inicialização com validação dos mapeamentos do Hibernate.
+- Acessibilidade da página inicial via HTTP 200 informada por Gustavo. Evidências e limites da verificação local em [HANDOFF.md](HANDOFF.md).
 
 ### KR-010 — Hábitos e rotinas recorrentes
 
@@ -412,7 +418,7 @@ Não foi necessário modificar a codificação desse arquivo.
 
 ## 11. Próxima atividade
 
-Iniciar a **KR-011** (metas, hidratação e exercícios) na sequência do plano do MVP até 31/12/2026, seguida por **KR-012** (dashboard, histórico e indicadores), **KR-013** (design e UX: tema escuro com fundo preto, superfícies em tons escuros e roxos, identidade moderna e melhoria significativa da organização das informações e da experiência do usuário), **KR-014** (qualidade e segurança) e **KR-015** (hospedagem, HTTPS, backup/restauração e monitoramento). As atividades de console permanecem no histórico.
+Revisar a entrega local da **KR-011** antes de prosseguir para a **KR-012** (dashboard, histórico e indicadores). Permanecem no roadmap a **KR-013** (design e UX), a **KR-014** (qualidade e segurança) e a **KR-015** (hospedagem, HTTPS, backup/restauração e monitoramento). As atividades de console permanecem no histórico.
 
 ## 12. Manutenção deste documento
 

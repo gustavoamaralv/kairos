@@ -24,7 +24,7 @@ O projeto também possui caráter educacional, acompanhando a evolução do dese
 ## MVP web
 
 - Login e logout com contas provisionadas pelo terminal.
-- Navegação responsiva em português com **Hoje**, **Tarefas** e **Hábitos**.
+- Navegação responsiva em português com **Hoje**, **Tarefas**, **Hábitos**, **Metas**, **Hidratação** e **Exercícios**.
 - Criação, edição, exclusão, conclusão e reabertura de tarefas com horário, duração, anotações e filtros.
 - Gerenciamento de hábitos recorrentes (diários ou em dias específicos da semana), com categoria personalizável, data de início, pausa, retomada e arquivamento.
 - Rotina diária com consulta a datas anteriores, estados pendente/realizado/não realizado, histórico individual e isolamento integral por conta.
@@ -33,7 +33,7 @@ O projeto também possui caráter educacional, acompanhando a evolução do dese
 
 - [x] Gerenciamento de tarefas e rotina diária.
 - [x] Gerenciamento de hábitos recorrentes e histórico individual.
-- [ ] Metas quantitativas, hidratação e exercícios físicos (KR-011).
+- [x] Metas quantitativas, hidratação e exercícios físicos (KR-011, na branch da entrega).
 - [ ] Dashboard, histórico consolidado e indicadores de progresso (KR-012).
 - [ ] Redesign em tema escuro, identidade moderna e reorganização da experiência do usuário (KR-013).
 - [ ] Qualidade, auditoria e segurança para operação ampliada (KR-014).

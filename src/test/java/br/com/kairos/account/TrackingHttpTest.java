@@ -1,0 +1,635 @@
+package br.com.kairos.account;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.net.CookieManager;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "spring.datasource.url=${KAIROS_TEST_DB_URL:jdbc:h2:mem:kairos;MODE=PostgreSQL;DB_CLOSE_DELAY=-1}",
+        "spring.datasource.username=${KAIROS_TEST_DB_USER:sa}",
+        "spring.datasource.password=${KAIROS_TEST_DB_PASSWORD:}"
+})
+@Import(TrackingHttpTest.ClockConfig.class)
+class TrackingHttpTest {
+    private static final ZoneId SAO_PAULO = ZoneId.of("America/Sao_Paulo");
+    private static final String PASSWORD = "Senha fictícia tracking 2026!";
+
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    JdbcTemplate database;
+
+    @Autowired
+    ObjectMapper json;
+
+    @Autowired
+    MutableClock clock;
+
+    @BeforeAll
+    static void contasFicticias(@Autowired AccountService accounts) {
+        accounts.provision("track.alfa", PASSWORD);
+        accounts.provision("track.beta", PASSWORD);
+    }
+
+    @BeforeEach
+    void resetClock() {
+        // 2026-12-21 12:00 em America/Sao_Paulo (segunda-feira)
+        clock.set(Instant.parse("2026-12-21T15:00:00Z"));
+    }
+
+    @Test
+    void crudDeMetasRegistrosManuaisUnidadeIncompativelEArquivamento() throws Exception {
+        Browser owner = signedIn("track.alfa");
+        var token = owner.token();
+
+        var created = owner.send("POST", "/api/goals", """
+                {
+                  "name": "  Ler livros técnicos  ",
+                  "description": "Leitura diária",
+                  "category": "Estudos",
+                  "targetAmount": 20,
+                  "unit": "páginas",
+                  "frequency": "DAILY",
+                  "startDate": "2026-12-21"
+                }
+                """, token, Browser.JSON);
+        assertThat(created.statusCode()).isEqualTo(201);
+        JsonNode goalNode = read(created);
+        long goalId = goalNode.path("id").asLong();
+        assertThat(goalNode.path("name").asString()).isEqualTo("Ler livros técnicos");
+        assertThat(goalNode.path("currentPeriod").path("targetAmount").asDouble()).isEqualTo(20.0);
+        assertThat(goalNode.path("currentPeriod").path("achievedAmount").asDouble()).isEqualTo(0.0);
+
+        // Sem registros, permite trocar unidade livremente.
+        var unitChanged = owner.send("PUT", "/api/goals/" + goalId, """
+                {
+                  "name": "Ler livros técnicos",
+                  "description": "Leitura diária",
+                  "category": "Estudos",
+                  "targetAmount": 20,
+                  "unit": "páginas",
+                  "frequency": "DAILY",
+                  "startDate": "2026-12-21"
+                }
+                """, token, Browser.JSON);
+        assertThat(unitChanged.statusCode()).isEqualTo(200);
+
+        // Registra progresso manual acima de 100% (12.5 + 12.5 = 25 / 20 = 125%).
+        var entry1 = owner.send("POST", "/api/goals/" + goalId + "/entries", """
+                {"entryDate":"2026-12-21","amount":12.5,"notes":"Manhã"}
+                """, token, Browser.JSON);
+        assertThat(entry1.statusCode()).isEqualTo(201);
+        long entry1Id = read(entry1).path("id").asLong();
+
+        var entry2 = owner.send("POST", "/api/goals/" + goalId + "/entries", """
+                {"entryDate":"2026-12-21","amount":12.5,"notes":"Noite"}
+                """, token, Browser.JSON);
+        assertThat(entry2.statusCode()).isEqualTo(201);
+        long entry2Id = read(entry2).path("id").asLong();
+
+        JsonNode afterEntries = read(owner.get("/api/goals/" + goalId));
+        assertThat(afterEntries.path("currentPeriod").path("achievedAmount").asDouble()).isEqualTo(25.0);
+        assertThat(afterEntries.path("currentPeriod").path("percentage").asDouble()).isEqualTo(125.0);
+        assertThat(afterEntries.path("currentPeriod").path("completed").asBoolean()).isTrue();
+
+        // Com registros existentes, bloqueia mudança de unidade incompatível (páginas -> horas),
+        // mas aceita variante equivalente (páginas -> página).
+        assertThat(owner.send("PUT", "/api/goals/" + goalId, """
+                {
+                  "name": "Ler livros técnicos",
+                  "targetAmount": 20,
+                  "unit": "horas",
+                  "frequency": "DAILY",
+                  "startDate": "2026-12-21"
+                }
+                """, token, Browser.JSON).statusCode()).isEqualTo(409);
+
+        assertThat(owner.send("PUT", "/api/goals/" + goalId, """
+                {
+                  "name": "Ler livros técnicos",
+                  "targetAmount": 20,
+                  "unit": "página",
+                  "frequency": "DAILY",
+                  "startDate": "2026-12-21"
+                }
+                """, token, Browser.JSON).statusCode()).isEqualTo(200);
+
+        // Bloqueia mudança de frequência quando já há registros.
+        assertThat(owner.send("PUT", "/api/goals/" + goalId, """
+                {
+                  "name": "Ler livros técnicos",
+                  "targetAmount": 20,
+                  "unit": "página",
+                  "frequency": "WEEKLY",
+                  "startDate": "2026-12-21"
+                }
+                """, token, Browser.JSON).statusCode()).isEqualTo(409);
+
+        // Correção e exclusão de registro manual.
+        var fixed = owner.send("PUT", "/api/goals/" + goalId + "/entries/" + entry1Id, """
+                {"entryDate":"2026-12-21","amount":15,"notes":"Revisado"}
+                """, token, Browser.JSON);
+        assertThat(fixed.statusCode()).isEqualTo(200);
+        assertThat(owner.send("DELETE", "/api/goals/" + goalId + "/entries/" + entry2Id, "", token, Browser.JSON)
+                .statusCode()).isEqualTo(204);
+
+        JsonNode afterFix = read(owner.get("/api/goals/" + goalId));
+        assertThat(afterFix.path("currentPeriod").path("achievedAmount").asDouble()).isEqualTo(15.0);
+        assertThat(afterFix.path("currentPeriod").path("percentage").asDouble()).isEqualTo(75.0);
+
+        // Arquivamento preserva registros, bloqueia edição/novos lançamentos, mas permite corrigir registro anterior válido.
+        var archived = owner.send("POST", "/api/goals/" + goalId + "/archive", "", token, Browser.JSON);
+        assertThat(archived.statusCode()).isEqualTo(200);
+        assertThat(read(archived).path("status").asString()).isEqualTo("ARCHIVED");
+        assertThat(owner.send("POST", "/api/goals/" + goalId + "/entries", """
+                {"entryDate":"2026-12-21","amount":5}
+                """, token, Browser.JSON).statusCode()).isEqualTo(409);
+        assertThat(owner.send("PUT", "/api/goals/" + goalId, """
+                {"name":"Alterada","targetAmount":20,"unit":"página","frequency":"DAILY","startDate":"2026-12-21"}
+                """, token, Browser.JSON).statusCode()).isEqualTo(409);
+        assertThat(owner.send("PUT", "/api/goals/" + goalId + "/entries/" + entry1Id, """
+                {"entryDate":"2026-12-21","amount":18,"notes":"Correção pós-arquivamento"}
+                """, token, Browser.JSON).statusCode()).isEqualTo(200);
+
+        JsonNode history = read(owner.get("/api/goals/" + goalId + "/history"));
+        assertThat(history.path("periods")).hasSize(1);
+        assertThat(history.path("periods").get(0).path("achievedAmount").asDouble()).isEqualTo(18.0);
+        assertThat(history.path("entries")).hasSize(1);
+    }
+
+    @Test
+    void mudancaDeQuantidadeAlvoValeNoProximoPeriodoEPreservaHistoricoDiarioSemanalEMensal() throws Exception {
+        Browser owner = signedIn("track.alfa");
+        var token = owner.token();
+
+        // Segunda-feira 2026-12-21 (fuso America/Sao_Paulo).
+        long weeklyId = createGoal(owner, token, """
+                {
+                  "name": "Estudar Java",
+                  "targetAmount": 10,
+                  "unit": "horas",
+                  "frequency": "WEEKLY",
+                  "startDate": "2026-12-21"
+                }
+                """);
+        long monthlyId = createGoal(owner, token, """
+                {
+                  "name": "Candidaturas",
+                  "targetAmount": 30,
+                  "unit": "candidaturas",
+                  "frequency": "MONTHLY",
+                  "startDate": "2026-12-10"
+                }
+                """);
+
+        // Primeira configuração vale imediatamente no período inicial.
+        assertThat(owner.send("POST", "/api/goals/" + weeklyId + "/entries", """
+                {"entryDate":"2026-12-21","amount":5}
+                """, token, Browser.JSON).statusCode()).isEqualTo(201);
+        assertThat(owner.send("POST", "/api/goals/" + monthlyId + "/entries", """
+                {"entryDate":"2026-12-21","amount":15}
+                """, token, Browser.JSON).statusCode()).isEqualTo(201);
+
+        // Altera alvo da meta semanal para 15h e da mensal para 40 candidaturas ainda em 21/12.
+        var editedWeekly = owner.send("PUT", "/api/goals/" + weeklyId, """
+                {
+                  "name": "Estudar Java",
+                  "targetAmount": 15,
+                  "unit": "horas",
+                  "frequency": "WEEKLY",
+                  "startDate": "2026-12-21"
+                }
+                """, token, Browser.JSON);
+        assertThat(editedWeekly.statusCode()).isEqualTo(200);
+        JsonNode weeklyNow = read(editedWeekly);
+        // Semana atual (21/12..27/12) continua com alvo 10h (50%), próxima semana (28/12) agendada para 15h.
+        assertThat(weeklyNow.path("currentPeriod").path("periodStart").asString()).isEqualTo("2026-12-21");
+        assertThat(weeklyNow.path("currentPeriod").path("periodEnd").asString()).isEqualTo("2026-12-27");
+        assertThat(weeklyNow.path("currentPeriod").path("targetAmount").asDouble()).isEqualTo(10.0);
+        assertThat(weeklyNow.path("currentPeriod").path("percentage").asDouble()).isEqualTo(50.0);
+        assertThat(weeklyNow.path("nextTargetAmount").asDouble()).isEqualTo(15.0);
+        assertThat(weeklyNow.path("nextTargetEffectiveFrom").asString()).isEqualTo("2026-12-28");
+
+        var editedMonthly = owner.send("PUT", "/api/goals/" + monthlyId, """
+                {
+                  "name": "Candidaturas",
+                  "targetAmount": 40,
+                  "unit": "candidaturas",
+                  "frequency": "MONTHLY",
+                  "startDate": "2026-12-10"
+                }
+                """, token, Browser.JSON);
+        assertThat(editedMonthly.statusCode()).isEqualTo(200);
+        JsonNode monthlyNow = read(editedMonthly);
+        assertThat(monthlyNow.path("currentPeriod").path("targetAmount").asDouble()).isEqualTo(30.0);
+        assertThat(monthlyNow.path("nextTargetAmount").asDouble()).isEqualTo(40.0);
+        assertThat(monthlyNow.path("nextTargetEffectiveFrom").asString()).isEqualTo("2027-01-01");
+
+        // Avança para segunda-feira 2026-12-28 (semana seguinte, mas ainda dezembro).
+        clock.set(Instant.parse("2026-12-28T15:00:00Z"));
+        assertThat(owner.send("POST", "/api/goals/" + weeklyId + "/entries", """
+                {"entryDate":"2026-12-28","amount":7.5}
+                """, token, Browser.JSON).statusCode()).isEqualTo(201);
+
+        JsonNode weeklyHistory = read(owner.get("/api/goals/" + weeklyId + "/history"));
+        assertThat(weeklyHistory.path("periods")).hasSize(2);
+        // Período mais recente (28/12..03/01): alvo 15h, realizado 7.5h = 50%
+        assertThat(weeklyHistory.path("periods").get(0).path("periodStart").asString()).isEqualTo("2026-12-28");
+        assertThat(weeklyHistory.path("periods").get(0).path("targetAmount").asDouble()).isEqualTo(15.0);
+        assertThat(weeklyHistory.path("periods").get(0).path("percentage").asDouble()).isEqualTo(50.0);
+        // Período anterior (21/12..27/12): preservado com alvo 10h, realizado 5h = 50%
+        assertThat(weeklyHistory.path("periods").get(1).path("periodStart").asString()).isEqualTo("2026-12-21");
+        assertThat(weeklyHistory.path("periods").get(1).path("targetAmount").asDouble()).isEqualTo(10.0);
+        assertThat(weeklyHistory.path("periods").get(1).path("percentage").asDouble()).isEqualTo(50.0);
+
+        // Avança para 2027-01-02 (janeiro): meta mensal passa a 40 mantendo dezembro em 30.
+        clock.set(Instant.parse("2027-01-02T15:00:00Z"));
+        JsonNode monthlyHistory = read(owner.get("/api/goals/" + monthlyId + "/history"));
+        assertThat(monthlyHistory.path("periods")).hasSize(2);
+        assertThat(monthlyHistory.path("periods").get(0).path("periodStart").asString()).isEqualTo("2027-01-01");
+        assertThat(monthlyHistory.path("periods").get(0).path("targetAmount").asDouble()).isEqualTo(40.0);
+        assertThat(monthlyHistory.path("periods").get(1).path("periodStart").asString()).isEqualTo("2026-12-01");
+        assertThat(monthlyHistory.path("periods").get(1).path("targetAmount").asDouble()).isEqualTo(30.0);
+        assertThat(monthlyHistory.path("periods").get(1).path("achievedAmount").asDouble()).isEqualTo(15.0);
+    }
+
+    @Test
+    void hidratacaoSemMetaAutomaticaVigenciaNoProximoDiaContagemIndependenteECorrecao() throws Exception {
+        Browser owner = signedIn("track.beta");
+        var token = owner.token();
+
+        // Inicialmente não há meta automática definida.
+        JsonNode initial = read(owner.get("/api/hydration"));
+        assertThat(initial.path("targetMl").isNull()).isTrue();
+        assertThat(initial.path("percentage").isNull()).isTrue();
+        assertThat(initial.path("consumedMl").asInt()).isEqualTo(0);
+
+        // Primeira configuração (2000 ml) vale imediatamente em 21/12.
+        var firstGoal = owner.send("PUT", "/api/hydration/goal", "{\"targetMl\":2000}", token, Browser.JSON);
+        assertThat(firstGoal.statusCode()).isEqualTo(200);
+        assertThat(read(firstGoal).path("targetMl").asInt()).isEqualTo(2000);
+        assertThat(read(firstGoal).path("scheduledTargetMl").isNull()).isTrue();
+
+        // Registra consumos (100, 200, 250, 500 e personalizado 1200 -> 2250 ml = 112.5%).
+        for (int ml : new int[]{100, 200, 250, 500}) {
+            assertThat(owner.send("POST", "/api/hydration/entries",
+                    "{\"date\":\"2026-12-21\",\"amountMl\":" + ml + "}", token, Browser.JSON).statusCode())
+                    .isEqualTo(201);
+        }
+        var custom = owner.send("POST", "/api/hydration/entries",
+                "{\"date\":\"2026-12-21\",\"amountMl\":1200}", token, Browser.JSON);
+        assertThat(custom.statusCode()).isEqualTo(201);
+        long customId = read(custom).path("id").asLong();
+
+        JsonNode day21 = read(owner.get("/api/hydration?date=2026-12-21"));
+        assertThat(day21.path("consumedMl").asInt()).isEqualTo(2250);
+        assertThat(day21.path("percentage").asDouble()).isEqualTo(112.5);
+
+        // Alteração da meta para 2500 ml em 21/12 vale somente a partir de 22/12.
+        var changedGoal = owner.send("PUT", "/api/hydration/goal", "{\"targetMl\":2500}", token, Browser.JSON);
+        assertThat(changedGoal.statusCode()).isEqualTo(200);
+        JsonNode changedBody = read(changedGoal);
+        assertThat(changedBody.path("targetMl").asInt()).isEqualTo(2000);
+        assertThat(changedBody.path("scheduledTargetMl").asInt()).isEqualTo(2500);
+        assertThat(changedBody.path("scheduledEffectiveFrom").asString()).isEqualTo("2026-12-22");
+
+        // Edição e exclusão de registro.
+        assertThat(owner.send("PUT", "/api/hydration/entries/" + customId,
+                "{\"date\":\"2026-12-21\",\"amountMl\":950}", token, Browser.JSON).statusCode()).isEqualTo(200);
+        assertThat(read(owner.get("/api/hydration?date=2026-12-21")).path("consumedMl").asInt()).isEqualTo(2000);
+        assertThat(owner.send("DELETE", "/api/hydration/entries/" + customId, "", token, Browser.JSON).statusCode())
+                .isEqualTo(204);
+        assertThat(read(owner.get("/api/hydration?date=2026-12-21")).path("consumedMl").asInt()).isEqualTo(1050);
+
+        // Avança para terça 2026-12-22 (fuso America/Sao_Paulo): contagem independente (0 ml) e nova meta (2500 ml).
+        clock.set(Instant.parse("2026-12-22T03:10:00Z"));
+        JsonNode day22 = read(owner.get("/api/hydration"));
+        assertThat(day22.path("date").asString()).isEqualTo("2026-12-22");
+        assertThat(day22.path("consumedMl").asInt()).isEqualTo(0);
+        assertThat(day22.path("targetMl").asInt()).isEqualTo(2500);
+
+        assertThat(owner.send("POST", "/api/hydration/entries",
+                "{\"date\":\"2026-12-22\",\"amountMl\":500}", token, Browser.JSON).statusCode()).isEqualTo(201);
+
+        // Histórico independente: 22/12 tem meta 2500 (500 ml = 20%); 21/12 preserva meta 2000 (1050 ml = 52.5%).
+        JsonNode history = read(owner.get("/api/hydration/history?from=2026-12-21&to=2026-12-22"));
+        assertThat(history).hasSize(2);
+        assertThat(history.get(0).path("date").asString()).isEqualTo("2026-12-22");
+        assertThat(history.get(0).path("targetMl").asInt()).isEqualTo(2500);
+        assertThat(history.get(0).path("consumedMl").asInt()).isEqualTo(500);
+        assertThat(history.get(0).path("percentage").asDouble()).isEqualTo(20.0);
+
+        assertThat(history.get(1).path("date").asString()).isEqualTo("2026-12-21");
+        assertThat(history.get(1).path("targetMl").asInt()).isEqualTo(2000);
+        assertThat(history.get(1).path("consumedMl").asInt()).isEqualTo(1050);
+        assertThat(history.get(1).path("percentage").asDouble()).isEqualTo(52.5);
+    }
+
+    @Test
+    void exerciciosSincronizamMetasCompativeisSemDuplicidadeEAtualizamNaEdicaoEExclusao() throws Exception {
+        Browser owner = signedIn("track.alfa");
+        var token = owner.token();
+
+        long minutesGoalId = createGoal(owner, token, """
+                {"name":"Cardio semanal","targetAmount":150,"unit":"minutos","frequency":"WEEKLY","startDate":"2026-12-21"}
+                """);
+        long hoursGoalId = createGoal(owner, token, """
+                {"name":"Horas ativas","targetAmount":2,"unit":"horas","frequency":"WEEKLY","startDate":"2026-12-21"}
+                """);
+        long sessionsGoalId = createGoal(owner, token, """
+                {"name":"Treinos na semana","targetAmount":4,"unit":"sessões","frequency":"WEEKLY","startDate":"2026-12-21"}
+                """);
+        long pagesGoalId = createGoal(owner, token, """
+                {"name":"Páginas lidas","targetAmount":100,"unit":"páginas","frequency":"WEEKLY","startDate":"2026-12-21"}
+                """);
+
+        // Rejeita vínculo com meta incompatível (páginas).
+        assertThat(owner.send("POST", "/api/exercises", """
+                {
+                  "exerciseType": "Corrida",
+                  "category": "Cardio",
+                  "exerciseDate": "2026-12-21",
+                  "durationMinutes": 45,
+                  "linkedGoalIds": [%d]
+                }
+                """.formatted(pagesGoalId), token, Browser.JSON).statusCode()).isEqualTo(400);
+
+        // Envia IDs duplicados na lista de vínculo: deve deduplicar e contabilizar uma única vez!
+        var created = owner.send("POST", "/api/exercises", """
+                {
+                  "exerciseType": "Corrida no parque",
+                  "category": "Cardio",
+                  "exerciseDate": "2026-12-21",
+                  "durationMinutes": 45,
+                  "notes": "Ritmo leve",
+                  "linkedGoalIds": [%d, %d, %d, %d]
+                }
+                """.formatted(minutesGoalId, minutesGoalId, hoursGoalId, sessionsGoalId), token, Browser.JSON);
+        assertThat(created.statusCode()).isEqualTo(201);
+        long exerciseId = read(created).path("id").asLong();
+        assertThat(read(created).path("linkedGoals")).hasSize(3);
+
+        // Verifica progresso automático nas três metas: 45 min, 0.75 h e 1 sessão.
+        assertThat(read(owner.get("/api/goals/" + minutesGoalId)).path("currentPeriod").path("achievedAmount").asDouble())
+                .isEqualTo(45.0);
+        assertThat(read(owner.get("/api/goals/" + hoursGoalId)).path("currentPeriod").path("achievedAmount").asDouble())
+                .isEqualTo(0.75);
+        assertThat(read(owner.get("/api/goals/" + sessionsGoalId)).path("currentPeriod").path("achievedAmount").asDouble())
+                .isEqualTo(1.0);
+
+        // Restrição única no banco impede qualquer tentativa de inserção duplicada de (goal_id, exercise_id).
+        assertThatThrownBy(() -> database.update(
+                "INSERT INTO goal_entry (goal_id, entry_date, amount, source, exercise_id, recorded_at, version) "
+                        + "VALUES (?, ?, 45, 'EXERCISE', ?, CURRENT_TIMESTAMP, 0)",
+                minutesGoalId, LocalDate.of(2026, 12, 21), exerciseId))
+                .isInstanceOf(DataIntegrityViolationException.class);
+
+        // Registro originado por exercício não pode ser editado ou excluído diretamente pelo endpoint de metas.
+        long linkedEntryId = read(owner.get("/api/goals/" + minutesGoalId + "/history"))
+                .path("entries").get(0).path("id").asLong();
+        assertThat(owner.send("PUT", "/api/goals/" + minutesGoalId + "/entries/" + linkedEntryId, """
+                {"entryDate":"2026-12-21","amount":99}
+                """, token, Browser.JSON).statusCode()).isEqualTo(409);
+        assertThat(owner.send("DELETE", "/api/goals/" + minutesGoalId + "/entries/" + linkedEntryId, "", token, Browser.JSON)
+                .statusCode()).isEqualTo(409);
+
+        // Edita o exercício para 90 min e desvincula a meta de sessões: atualiza minutos (90), horas (1.5) e zera sessões!
+        var updated = owner.send("PUT", "/api/exercises/" + exerciseId, """
+                {
+                  "exerciseType": "Corrida longa",
+                  "category": "Cardio",
+                  "exerciseDate": "2026-12-21",
+                  "durationMinutes": 90,
+                  "linkedGoalIds": [%d, %d]
+                }
+                """.formatted(minutesGoalId, hoursGoalId), token, Browser.JSON);
+        assertThat(updated.statusCode()).isEqualTo(200);
+        assertThat(read(owner.get("/api/goals/" + minutesGoalId)).path("currentPeriod").path("achievedAmount").asDouble())
+                .isEqualTo(90.0);
+        assertThat(read(owner.get("/api/goals/" + hoursGoalId)).path("currentPeriod").path("achievedAmount").asDouble())
+                .isEqualTo(1.5);
+        assertThat(read(owner.get("/api/goals/" + sessionsGoalId)).path("currentPeriod").path("achievedAmount").asDouble())
+                .isEqualTo(0.0);
+
+        // Exclui o exercício: remove automaticamente o progresso vinculado das metas restantes.
+        assertThat(owner.send("DELETE", "/api/exercises/" + exerciseId, "", token, Browser.JSON).statusCode())
+                .isEqualTo(204);
+        assertThat(read(owner.get("/api/goals/" + minutesGoalId)).path("currentPeriod").path("achievedAmount").asDouble())
+                .isEqualTo(0.0);
+        assertThat(read(owner.get("/api/goals/" + hoursGoalId)).path("currentPeriod").path("achievedAmount").asDouble())
+                .isEqualTo(0.0);
+    }
+
+    @Test
+    void rejeitaDatasFuturasEntradasInvalidasEGaranteIsolamentoEntreContas() throws Exception {
+        Browser guest = new Browser();
+        assertThat(guest.get("/api/goals").statusCode()).isEqualTo(401);
+        assertThat(guest.get("/api/hydration").statusCode()).isEqualTo(401);
+        assertThat(guest.get("/api/exercises").statusCode()).isEqualTo(401);
+
+        Browser alfa = signedIn("track.alfa");
+        Browser beta = signedIn("track.beta");
+        var alfaToken = alfa.token();
+        var betaToken = beta.token();
+
+        // Sem CSRF -> 403.
+        assertThat(alfa.send("POST", "/api/hydration/entries",
+                "{\"date\":\"2026-12-21\",\"amountMl\":250}", null, Browser.JSON).statusCode()).isEqualTo(403);
+
+        // Cria registros na conta alfa.
+        long alfaGoalId = createGoal(alfa, alfaToken, """
+                {"name":"Meta privada alfa","targetAmount":60,"unit":"minutos","frequency":"DAILY","startDate":"2026-12-21"}
+                """);
+        long alfaGoalEntryId = read(alfa.send("POST", "/api/goals/" + alfaGoalId + "/entries", """
+                {"entryDate":"2026-12-21","amount":20}
+                """, alfaToken, Browser.JSON)).path("id").asLong();
+        long alfaWaterId = read(alfa.send("POST", "/api/hydration/entries", """
+                {"date":"2026-12-21","amountMl":300}
+                """, alfaToken, Browser.JSON)).path("id").asLong();
+        long alfaExerciseId = read(alfa.send("POST", "/api/exercises", """
+                {"exerciseType":"Ciclismo","exerciseDate":"2026-12-21","durationMinutes":30,"linkedGoalIds":[%d]}
+                """.formatted(alfaGoalId), alfaToken, Browser.JSON)).path("id").asLong();
+
+        // Conta beta não enxerga, edita, exclui nem vincula nada da conta alfa (404).
+        assertThat(beta.get("/api/goals/" + alfaGoalId).statusCode()).isEqualTo(404);
+        assertThat(beta.get("/api/goals/" + alfaGoalId + "/history").statusCode()).isEqualTo(404);
+        assertThat(beta.send("POST", "/api/goals/" + alfaGoalId + "/entries",
+                "{\"entryDate\":\"2026-12-21\",\"amount\":5}", betaToken, Browser.JSON).statusCode()).isEqualTo(404);
+        assertThat(beta.send("PUT", "/api/goals/" + alfaGoalId + "/entries/" + alfaGoalEntryId,
+                "{\"entryDate\":\"2026-12-21\",\"amount\":5}", betaToken, Browser.JSON).statusCode()).isEqualTo(404);
+        assertThat(beta.send("DELETE", "/api/goals/" + alfaGoalId + "/entries/" + alfaGoalEntryId,
+                "", betaToken, Browser.JSON).statusCode()).isEqualTo(404);
+        assertThat(beta.send("PUT", "/api/hydration/entries/" + alfaWaterId,
+                "{\"date\":\"2026-12-21\",\"amountMl\":100}", betaToken, Browser.JSON).statusCode()).isEqualTo(404);
+        assertThat(beta.send("DELETE", "/api/hydration/entries/" + alfaWaterId,
+                "", betaToken, Browser.JSON).statusCode()).isEqualTo(404);
+        assertThat(beta.get("/api/exercises/" + alfaExerciseId).statusCode()).isEqualTo(404);
+        assertThat(beta.send("DELETE", "/api/exercises/" + alfaExerciseId,
+                "", betaToken, Browser.JSON).statusCode()).isEqualTo(404);
+        assertThat(beta.send("POST", "/api/exercises", """
+                {"exerciseType":"Invasão","exerciseDate":"2026-12-21","durationMinutes":20,"linkedGoalIds":[%d]}
+                """.formatted(alfaGoalId), betaToken, Browser.JSON).statusCode()).isEqualTo(404);
+
+        // Datas futuras rejeitadas (400) em todos os módulos.
+        assertThat(alfa.send("POST", "/api/goals/" + alfaGoalId + "/entries",
+                "{\"entryDate\":\"2026-12-22\",\"amount\":10}", alfaToken, Browser.JSON).statusCode()).isEqualTo(400);
+        assertThat(alfa.send("POST", "/api/hydration/entries",
+                "{\"date\":\"2026-12-22\",\"amountMl\":250}", alfaToken, Browser.JSON).statusCode()).isEqualTo(400);
+        assertThat(alfa.send("POST", "/api/exercises",
+                "{\"exerciseType\":\"Corrida\",\"exerciseDate\":\"2026-12-22\",\"durationMinutes\":30}",
+                alfaToken, Browser.JSON).statusCode()).isEqualTo(400);
+
+        // Valores inválidos (negativos, zero, fracionários em inteiros, NUL, campos desconhecidos) retornam 400.
+        assertThat(alfa.send("POST", "/api/goals",
+                "{\"name\":\"Meta\",\"targetAmount\":0,\"unit\":\"horas\",\"frequency\":\"DAILY\",\"startDate\":\"2026-12-21\"}",
+                alfaToken, Browser.JSON).statusCode()).isEqualTo(400);
+        assertThat(alfa.send("POST", "/api/goals",
+                "{\"name\":\"Meta\\u0000\",\"targetAmount\":5,\"unit\":\"horas\",\"frequency\":\"DAILY\",\"startDate\":\"2026-12-21\"}",
+                alfaToken, Browser.JSON).statusCode()).isEqualTo(400);
+        assertThat(alfa.send("POST", "/api/goals/" + alfaGoalId + "/entries",
+                "{\"entryDate\":\"2026-12-21\",\"amount\":-5}", alfaToken, Browser.JSON).statusCode()).isEqualTo(400);
+        assertThat(alfa.send("PUT", "/api/hydration/goal",
+                "{\"targetMl\":0}", alfaToken, Browser.JSON).statusCode()).isEqualTo(400);
+        assertThat(alfa.send("PUT", "/api/hydration/goal",
+                "{\"targetMl\":2000.5}", alfaToken, Browser.JSON).statusCode()).isEqualTo(400);
+        assertThat(alfa.send("POST", "/api/hydration/entries",
+                "{\"date\":\"2026-12-21\",\"amountMl\":-100}", alfaToken, Browser.JSON).statusCode()).isEqualTo(400);
+        assertThat(alfa.send("POST", "/api/hydration/entries",
+                "{\"date\":\"2026-12-21\",\"amountMl\":150.5}", alfaToken, Browser.JSON).statusCode()).isEqualTo(400);
+        assertThat(alfa.send("POST", "/api/exercises",
+                "{\"exerciseType\":\"Corrida\",\"exerciseDate\":\"2026-12-21\",\"durationMinutes\":0}",
+                alfaToken, Browser.JSON).statusCode()).isEqualTo(400);
+        assertThat(alfa.send("POST", "/api/exercises",
+                "{\"exerciseType\":\"Corrida\",\"exerciseDate\":\"2026-12-21\",\"durationMinutes\":30.5}",
+                alfaToken, Browser.JSON).statusCode()).isEqualTo(400);
+        assertThat(alfa.send("POST", "/api/exercises",
+                "{\"exerciseType\":\"Corrida\",\"exerciseDate\":\"2026-12-21\",\"durationMinutes\":30,\"ownerId\":99}",
+                alfaToken, Browser.JSON).statusCode()).isEqualTo(400);
+    }
+
+    private long createGoal(Browser browser, Token token, String payload) throws Exception {
+        var response = browser.send("POST", "/api/goals", payload, token, Browser.JSON);
+        assertThat(response.statusCode()).isEqualTo(201);
+        return read(response).path("id").asLong();
+    }
+
+    private Browser signedIn(String username) throws Exception {
+        Browser browser = new Browser();
+        assertThat(browser.login(username, PASSWORD, browser.token()).statusCode()).isEqualTo(204);
+        return browser;
+    }
+
+    private JsonNode read(HttpResponse<String> response) {
+        return json.readTree(response.body());
+    }
+
+    private class Browser {
+        private static final String FORM = "application/x-www-form-urlencoded";
+        private static final String JSON = "application/json";
+        private final CookieManager cookies = new CookieManager();
+        private final HttpClient client = HttpClient.newBuilder().cookieHandler(cookies)
+                .connectTimeout(Duration.ofSeconds(5)).build();
+
+        HttpResponse<String> get(String path) throws Exception {
+            return send("GET", path, "", null, null);
+        }
+
+        HttpResponse<String> login(String username, String password, Token token) throws Exception {
+            return send("POST", "/api/auth/login",
+                    "username=" + URLEncoder.encode(username, StandardCharsets.UTF_8)
+                            + "&password=" + URLEncoder.encode(password, StandardCharsets.UTF_8),
+                    token, FORM);
+        }
+
+        Token token() throws Exception {
+            var response = get("/api/auth/csrf");
+            assertThat(response.statusCode()).isEqualTo(200);
+            JsonNode body = read(response);
+            return new Token(body.path("headerName").asString(), body.path("token").asString());
+        }
+
+        HttpResponse<String> send(String method, String path, String body, Token token, String contentType)
+                throws Exception {
+            var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                    .timeout(Duration.ofSeconds(10)).header("Accept", "application/json, application/problem+json")
+                    .method(method, HttpRequest.BodyPublishers.ofString(body));
+            if (token != null) {
+                request.header(token.headerName(), token.value());
+            }
+            if (contentType != null) {
+                request.header("Content-Type", contentType);
+            }
+            return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        }
+    }
+
+    private record Token(String headerName, String value) {
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ClockConfig {
+        @Bean
+        @Primary
+        MutableClock testClock() {
+            return new MutableClock(Instant.parse("2026-12-21T15:00:00Z"), SAO_PAULO);
+        }
+    }
+
+    static final class MutableClock extends Clock {
+        private final AtomicReference<Instant> instant;
+        private final ZoneId zone;
+
+        MutableClock(Instant initial, ZoneId zone) {
+            this.instant = new AtomicReference<>(initial);
+            this.zone = zone;
+        }
+
+        void set(Instant value) {
+            instant.set(value);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return zone;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return new MutableClock(instant.get(), zone);
+        }
+
+        @Override
+        public Instant instant() {
+            return instant.get();
+        }
+    }
+}
