@@ -8,9 +8,9 @@
 | Desenvolvedor | Gustavo Amaral |
 | Última atualização | 21/12/2026 |
 | Fase atual | MVP web para uso pessoal |
-| Atividade atual | KR-012 — Dashboard, histórico, indicadores e anotações |
-| Etapa atual | Aceitação funcional inicial e validação da instância principal concluídas |
-| Situação | V4 aplicada à instância local após verificação de recuperação do backup privado. A simplificação dos indicadores segue para a KR-013. |
+| Atividade atual | KR-013.1 — [Design System e estrutura visual](DESIGN_SYSTEM.md) |
+| Etapa atual | Implementação validada em prévia local isolada |
+| Situação | Branch feat/kr013-ui-redesign. Instância pessoal permanece na KR-012. Refinamento dos módulos e indicadores previsto para KR-013.2. |
 
 ## 2. Ambiente de desenvolvimento
 

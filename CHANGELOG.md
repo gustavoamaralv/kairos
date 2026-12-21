@@ -4,6 +4,11 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-013.1 — Estrutura visual
+
+- Tema escuro, login renovado, navegação lateral recolhível e menu compacto.
+- Visão geral e Minha rotina compartilham o seletor de data. Contratos da API e persistência preservados.
+
 ### KR-012.2 — Sequências e anotações
 
 - Sequências atuais e recordes de hábitos, metas quantitativas e hidratação, atualizados após correções nos registros.

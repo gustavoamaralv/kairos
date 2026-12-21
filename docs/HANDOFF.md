@@ -133,3 +133,10 @@
 - O JAR isolado de `d85abe6` foi comparado ao código atual e ao hash do build aprovado. Substituiu o JAR inválido na instância principal, com preservação do artefato anterior e das configurações privadas.
 - Em `http://127.0.0.1:8080`, o Flyway validou as quatro migrações e aplicou a V4 no banco pessoal. O Hibernate validou o mapeamento do esquema na inicialização. Página inicial, CSS, JavaScript e CSRF responderam HTTP 200. Os endpoints protegidos consultados retornaram HTTP 401 sem sessão. O JavaScript servido coincidiu com a fonte por hash.
 - A aceitação funcional inicial e as evidências técnicas anteriores sustentam a finalização da KR-012. A simplificação dos indicadores permanece planejada na KR-013.
+
+## KR-013.1 — Design System e estrutura visual
+
+- Base local e remota eebf646, exclusividade confirmada. Branch feat/kr013-ui-redesign. Alterações restritas aos três arquivos estáticos e à documentação.
+- Prévia Spring Boot em http://localhost:18131/ com H2 volátil e conta fictícia. Usar localhost para separar os cookies da instância pessoal em 127.0.0.1. O processo e as capturas em target/kr13 são temporários e ficam fora do Git.
+- Validação local com Node e Chrome headless. Oito destinos em 1440, 768, 390 e 320 px sem estouro horizontal, login inválido e válido, saída, recolhimento no desktop, criação de tarefa e registro rápido de água. As setas mantêm o seletor de data compacto em 320 px.
+- Suíte Maven offline em H2 com 27 testes aprovados. Sem rodada PostgreSQL nesta etapa. Pendentes validação em dispositivos físicos, leitor de tela e refinamento dos módulos e indicadores na KR-013.2.

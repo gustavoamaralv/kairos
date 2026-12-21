@@ -66,7 +66,23 @@ const percentFormatter = new Intl.NumberFormat('pt-BR', {
 const integerFormatter = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 
 let csrf;
-let activeView = 'today';
+const header = document.querySelector('.topbar');
+const compact = matchMedia('(max-width: 960px)');
+const menu = find('menu');
+
+function expandMenu(expanded) {
+    menu.setAttribute('aria-expanded', String(expanded));
+    find('app-nav').hidden = compact.matches && !expanded;
+}
+
+menu.addEventListener('click', () => expandMenu(menu.getAttribute('aria-expanded') !== 'true'));
+compact.addEventListener('change', () => expandMenu(!compact.matches));
+header.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && compact.matches) {
+        expandMenu(false);
+        menu.focus();
+    }
+});
 let tasks = [];
 let habits = [];
 let routine = null;
@@ -264,7 +280,7 @@ function showLogin() {
     find('goals-summary').textContent = '';
     find('hydration-summary').textContent = '';
     find('exercises-summary').textContent = '';
-    find('app-nav').hidden = true;
+    header.hidden = true;
     find('account').hidden = true;
     ['today-view', 'progress-view', 'tasks-view', 'habits-view', 'goals-view', 'hydration-view', 'exercises-view']
         .forEach((id) => { find(id).hidden = true; });
@@ -272,7 +288,12 @@ function showLogin() {
 }
 
 function setActiveView(view, { focusHeading = false } = {}) {
-    activeView = view;
+    if (compact.matches) expandMenu(false);
+    const routineOnly = view === 'routine';
+    document.querySelector('.routine-section').hidden = !routineOnly;
+    document.querySelector('.today-sidebar').hidden = routineOnly;
+    find('today-title').textContent = routineOnly ? 'Minha rotina' : 'Visão geral';
+    const page = routineOnly ? 'today' : view;
     const views = {
         today: ['today-view', 'today-title'],
         progress: ['progress-view', 'progress-title'],
@@ -283,7 +304,7 @@ function setActiveView(view, { focusHeading = false } = {}) {
         exercises: ['exercises-view', 'exercises-title'],
     };
     Object.entries(views).forEach(([key, [sectionId]]) => {
-        find(sectionId).hidden = key !== view;
+        find(sectionId).hidden = key !== page;
     });
     navButtons.forEach((button) => {
         if (button.dataset.view === view) {
@@ -292,8 +313,8 @@ function setActiveView(view, { focusHeading = false } = {}) {
             button.removeAttribute('aria-current');
         }
     });
-    if (focusHeading && views[view]) {
-        find(views[view][1]).focus();
+    if (focusHeading && views[page]) {
+        find(views[page][1]).focus();
     }
 }
 
@@ -446,7 +467,8 @@ async function showApp(session) {
 
     find('username').textContent = session.username;
     find('login-view').hidden = true;
-    find('app-nav').hidden = false;
+    header.hidden = false;
+    expandMenu(!compact.matches);
     find('account').hidden = false;
     find('routine-date').value = selectedDate;
     find('hydration-date').value = hydrationDate;
@@ -492,7 +514,7 @@ async function run(control, action, { login = false } = {}) {
     if (busy) return;
     busy = true;
     if (control) control.disabled = true;
-    notice();
+    notice(login ? 'Entrando…' : '');
     try {
         await action();
     } catch (error) {
@@ -1780,6 +1802,7 @@ loginForm.addEventListener('submit', (event) => {
         });
         csrf = undefined;
         await showApp(await request('/api/auth/session'));
+        notice();
         find('today-title').focus();
     }, { login: true }).finally(() => { find('login-password').value = ''; });
 });

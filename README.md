@@ -6,6 +6,8 @@ Sistema de gestão de hábitos, tarefas, metas e rotina pessoal, desenvolvido pr
 
 ## Status do projeto
 
+[Design System e navegação da KR-013.1](docs/DESIGN_SYSTEM.md)
+
 MVP web local em evolução contínua: a KR-009 (autenticação e tarefas, `17a4fbd`) e a KR-010 (hábitos recorrentes, rotina diária e histórico individual) estão concluídas na `main`. O protótipo de console da fase de fundamentos de Java está em `src/br`. [Status e validações pendentes](docs/PROJECT_STATUS.md)
 
 ## Sobre o projeto
