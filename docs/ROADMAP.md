@@ -11,7 +11,7 @@ Cada fase deverá acrescentar conhecimentos técnicos e funcionalidades ao siste
 31/12/2026 é a data-alvo de consolidação do MVP web para uso pessoal. A KR-009 foi concluída e publicada na `main` (`17a4fbd`). O plano incremental até 31/12/2026 está organizado nas seguintes entregas:
 
 1. **KR-009 — Base web, autenticação e tarefas (concluída em `17a4fbd`).** Provisionamento local, sessão, CSRF, limitação de login, isolamento por conta, CRUD/conclusão/reabertura de tarefas e interface responsiva.
-2. **KR-010 — Hábitos e rotinas recorrentes (finalizada em `feat/kr010-habits-and-routines` após aceitação funcional inicial).** Cadastro, edição, pausa, retomada e arquivamento de hábitos diários ou semanais, preservação das ocorrências até o dia atual em alterações de recorrência, rotina diária integrada às tarefas, estados por data, histórico individual e fuso `America/Sao_Paulo`.
+2. **KR-010 — Hábitos e rotinas recorrentes (concluída após aceitação funcional inicial).** Cadastro, edição, pausa, retomada e arquivamento de hábitos diários ou semanais, preservação das ocorrências programadas ou registradas até o dia atual em alterações de recorrência, pausas e arquivamentos, rotina diária integrada às tarefas, estados por data, histórico individual e fuso `America/Sao_Paulo`.
 3. **KR-011 — Metas, hidratação e exercícios.** Metas quantitativas, acompanhamento de consumo de água e registro de exercícios físicos.
 4. **KR-012 — Dashboard, histórico e indicadores.** Visão consolidada de progresso, sequências e histórico comparativo.
 5. **KR-013 — Design e experiência do usuário.** Redesign com tema escuro de fundo preto, superfícies em tons escuros e roxos, identidade visual moderna e melhoria significativa da organização das informações e da experiência do usuário nos fluxos cotidianos, mantendo responsividade e acessibilidade (direcionamento definido por Gustavo após validação funcional da KR-010).
@@ -295,7 +295,7 @@ Durante todas as fases:
 | TK-008 | Renomeação integral do projeto TIKADO para KAIROS | Em consolidação final (código, pacotes, diretório local e repositório GitHub migrados; pendentes revisão final, sincronização ChatGPT, commit e push) |
 | KR-009 | Planejada originalmente para consolidar o console. Retomada para consolidar a entrega web da KR-009.1 | Concluída e publicada na `main` (`17a4fbd`) |
 | KR-009.1 | MVP web para uso pessoal | Concluída e consolidada na KR-009 (`17a4fbd`) |
-| KR-010 | Hábitos e rotinas recorrentes (no planejamento histórico inicial era a versão em terminal, sucedida pelo MVP web) | Concluída na branch `feat/kr010-habits-and-routines` após aceitação funcional inicial |
+| KR-010 | Hábitos e rotinas recorrentes (no planejamento histórico inicial era a versão em terminal, sucedida pelo MVP web) | Concluída e integrada à `main` após aceitação funcional inicial |
 | KR-011 | Metas, hidratação e exercícios | Planejada (MVP até 31/12/2026) |
 | KR-012 | Dashboard, histórico e indicadores | Planejada (MVP até 31/12/2026) |
 | KR-013 | Design e experiência do usuário (tema escuro com fundo preto, superfícies escuras e roxas, identidade moderna e reorganização da informação/UX) | Planejada (MVP até 31/12/2026) |

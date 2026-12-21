@@ -233,34 +233,39 @@ class HabitRoutineHttpTest {
                 """, token, Browser.JSON).statusCode()).isEqualTo(200);
         assertThat(itemState(read(owner.get("/api/routine?date=2026-12-16")), id)).isEqualTo("PENDING");
 
-        // Dia 5: sexta 2026-12-18 -> pausa o hábito (interrompe 18 em diante).
+        // Dia 5: sexta 2026-12-18 -> pausa o hábito: preserva a ocorrência programada de hoje (18/12) e interrompe de 19/12 em diante.
         clock.set(Instant.parse("2026-12-18T15:00:00Z"));
         assertThat(owner.send("POST", "/api/habits/" + id + "/pause", "", token, Browser.JSON).statusCode())
                 .isEqualTo(200);
-        assertThat(hasItem(read(owner.get("/api/routine?date=2026-12-18")), id)).isFalse();
+        assertThat(itemState(read(owner.get("/api/routine?date=2026-12-18")), id)).isEqualTo("PENDING");
+        assertThat(hasItem(read(owner.get("/api/routine?date=2026-12-25")), id)).isFalse();
 
         // Dia 8: segunda 2026-12-21 -> arquiva o hábito.
         clock.set(Instant.parse("2026-12-21T15:00:00Z"));
         assertThat(owner.send("POST", "/api/habits/" + id + "/archive", "", token, Browser.JSON).statusCode())
                 .isEqualTo(200);
 
-        // Histórico: 14 (DONE), 15 (MISSED) e 16 (MISSED, preservado no dia da mudança).
-        // Dia 17 (não programado) e 18..21 (pausado/arquivado) não contam como MISSED.
+        // Histórico: 14 (DONE), 15 (MISSED), 16 (MISSED, dia da mudança) e 18 (MISSED, dia da pausa).
+        // Dia 17 (não programado) e 19..21 (pausado/arquivado) não contam como MISSED.
         JsonNode history = read(owner.get("/api/habits/" + id + "/history?from=2026-12-14&to=2026-12-21"));
-        assertThat(history).hasSize(3);
-        assertThat(history.get(0).path("date").asString()).isEqualTo("2026-12-16");
+        assertThat(history).hasSize(4);
+        assertThat(history.get(0).path("date").asString()).isEqualTo("2026-12-18");
         assertThat(history.get(0).path("state").asString()).isEqualTo("MISSED");
-        assertThat(history.get(1).path("date").asString()).isEqualTo("2026-12-15");
+        assertThat(history.get(1).path("date").asString()).isEqualTo("2026-12-16");
         assertThat(history.get(1).path("state").asString()).isEqualTo("MISSED");
-        assertThat(history.get(2).path("date").asString()).isEqualTo("2026-12-14");
-        assertThat(history.get(2).path("state").asString()).isEqualTo("DONE");
+        assertThat(history.get(2).path("date").asString()).isEqualTo("2026-12-15");
+        assertThat(history.get(2).path("state").asString()).isEqualTo("MISSED");
+        assertThat(history.get(3).path("date").asString()).isEqualTo("2026-12-14");
+        assertThat(history.get(3).path("state").asString()).isEqualTo("DONE");
 
-        // Mesmo arquivado, permite corrigir as ocorrências passadas válidas (15/12 e 16/12).
+        // Mesmo arquivado, permite corrigir as ocorrências passadas válidas (15/12, 16/12 e 18/12).
         var fixed = owner.send("PATCH", "/api/habits/" + id + "/occurrences/2026-12-15",
                 "{\"completed\":true}", token, Browser.JSON);
         assertThat(fixed.statusCode()).isEqualTo(200);
         assertThat(read(fixed).path("state").asString()).isEqualTo("DONE");
         assertThat(owner.send("PATCH", "/api/habits/" + id + "/occurrences/2026-12-16",
+                "{\"completed\":true}", token, Browser.JSON).statusCode()).isEqualTo(200);
+        assertThat(owner.send("PATCH", "/api/habits/" + id + "/occurrences/2026-12-18",
                 "{\"completed\":true}", token, Browser.JSON).statusCode()).isEqualTo(200);
 
         // Mas rejeita concluir dia não programado (17/12) ou após arquivamento (21/12).
@@ -394,6 +399,37 @@ class HabitRoutineHttpTest {
                 "/api/habits/" + startedEarlier + "/history?from=2026-12-14&to=2026-12-22"));
         assertThat(historyEarlier.findValues("date").stream().map(JsonNode::asString).toList())
                 .containsExactly("2026-12-22", "2026-12-21", "2026-12-16", "2026-12-14");
+
+        // Em 22/12 (terça), pausa startedEarlier (pendente hoje) e arquiva startedToday (concluído hoje):
+        // ambos preservam as ocorrências de 22/12 e interrompem de 23/12 em diante.
+        assertThat(owner.send("POST", "/api/habits/" + startedEarlier + "/pause", "", token, Browser.JSON).statusCode())
+                .isEqualTo(200);
+        assertThat(itemState(read(owner.get("/api/routine?date=2026-12-22")), startedEarlier)).isEqualTo("PENDING");
+        assertThat(itemScheduled(read(owner.get("/api/routine?date=2026-12-22")), startedEarlier)).isTrue();
+        assertThat(hasItem(read(owner.get("/api/routine?date=2026-12-24")), startedEarlier)).isFalse();
+
+        // Retomada no mesmo dia cancela a pausa futura sem afetar hoje; nova pausa volta a interromper o futuro.
+        assertThat(owner.send("POST", "/api/habits/" + startedEarlier + "/resume", "", token, Browser.JSON).statusCode())
+                .isEqualTo(200);
+        assertThat(hasItem(read(owner.get("/api/routine?date=2026-12-24")), startedEarlier)).isTrue();
+        assertThat(owner.send("POST", "/api/habits/" + startedEarlier + "/pause", "", token, Browser.JSON).statusCode())
+                .isEqualTo(200);
+
+        assertThat(owner.send("PATCH", "/api/habits/" + startedToday + "/occurrences/2026-12-22",
+                "{\"completed\":true}", token, Browser.JSON).statusCode()).isEqualTo(200);
+        assertThat(owner.send("POST", "/api/habits/" + startedToday + "/archive", "", token, Browser.JSON).statusCode())
+                .isEqualTo(200);
+        JsonNode afterArchiveToday = read(owner.get("/api/routine?date=2026-12-22"));
+        assertThat(itemState(afterArchiveToday, startedToday)).isEqualTo("DONE");
+        assertThat(itemScheduled(afterArchiveToday, startedToday)).isTrue();
+        assertThat(hasItem(read(owner.get("/api/routine?date=2026-12-24")), startedToday)).isFalse();
+
+        // Em quinta 24/12, retomar hábito pausado em dia anterior reativa imediatamente na própria quinta 24/12.
+        clock.set(Instant.parse("2026-12-24T15:00:00Z"));
+        assertThat(hasItem(read(owner.get("/api/routine?date=2026-12-24")), startedEarlier)).isFalse();
+        assertThat(owner.send("POST", "/api/habits/" + startedEarlier + "/resume", "", token, Browser.JSON).statusCode())
+                .isEqualTo(200);
+        assertThat(itemState(read(owner.get("/api/routine?date=2026-12-24")), startedEarlier)).isEqualTo("PENDING");
     }
 
     @Test

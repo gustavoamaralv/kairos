@@ -9,8 +9,8 @@
 | Última atualização | 21/12/2026 |
 | Fase atual | MVP web para uso pessoal |
 | Atividade atual | KR-010 — Hábitos e rotinas recorrentes |
-| Etapa atual | Consolidação após aceitação funcional inicial concluída na branch `feat/kr010-habits-and-routines` |
-| Situação | KR-009 concluída e publicada na `main` (`17a4fbd`). KR-010 finalizada na branch `feat/kr010-habits-and-routines` após aceitação funcional inicial. Operação além do ambiente local planejada para a KR-015. |
+| Etapa atual | KR-010 concluída e integrada à `main` após aceitação funcional inicial |
+| Situação | KR-009 (`17a4fbd`) e KR-010 concluídas na `main`. Próxima entrega funcional: KR-011. Operação além do ambiente local planejada para a KR-015. |
 
 ## 2. Ambiente de desenvolvimento
 
@@ -36,8 +36,8 @@
 - Retomada na branch `feat/kr010-habits-and-routines` a partir da KR-009 publicada na `main` (`17a4fbd`), aproveitando integralmente o backend inicial criado anteriormente e corrigindo regras de hábitos com início futuro e o contrato da frequência `DAILY` (`weekdays: []`).
 - Implementação da migração Flyway aditiva `V2__habits_and_routines.sql` (`habit`, `habit_schedule`, `habit_occurrence`), módulo `br.com.kairos.habit`, relógio `America/Sao_Paulo` em `TimeConfig` e tratamento de conflito de integridade (`409`) em `ApiErrors`.
 - Interface web responsiva com navegação **Hoje**, **Tarefas** e **Hábitos**, consulta de rotina em datas anteriores, estados pendente/realizado/não realizado, histórico individual (com correção de ocorrências passadas válidas, inclusive após arquivamento) e integração visual com tarefas pendentes, preservando a KR-009.
-- Aceitação funcional inicial informada por Gustavo. Na consolidação final, `HabitService.update` foi ajustado para que alterações de recorrência em hábitos já iniciados entrem em vigor no dia seguinte (`today + 1`) e o avanço de `startDate` bloqueie datas posteriores a qualquer ocorrência programada ou realizada até hoje, preservando integralmente as ocorrências até o dia atual.
-- Validação automatizada concluída com 16 testes (unitários, integração HTTP e regressão com dados fictícios) aprovados via `mvnw verify` em H2 e empacotamento do JAR em Java 21 (além da validação prévia de 14 testes em PostgreSQL 17.9 descartável), sem falhas, erros ou ignorados.
+- Aceitação funcional inicial informada por Gustavo. Na consolidação final, `HabitService` foi ajustado para que alterações de recorrência, pausas e arquivamentos em hábitos já iniciados entrem em vigor no dia seguinte (`today + 1`), a retomada ative imediatamente quando o dia atual estava pausado e o avanço de `startDate` bloqueie datas posteriores a qualquer ocorrência programada ou realizada até hoje, preservando integralmente as ocorrências até o dia atual.
+- Validação automatizada concluída com 16 testes (unitários, integração HTTP e regressão com dados fictícios) aprovados tanto em H2 (`mvnw verify`, com empacotamento do JAR em Java 21) quanto em PostgreSQL 17.9 descartável (`mvnw test`), sem falhas, erros ou ignorados.
 - Feedback de produto e UX de Gustavo registrado no planejamento da **KR-013** (tema escuro com fundo preto, superfícies em tons escuros e roxos, identidade moderna e melhoria significativa da organização das informações e da experiência do usuário), sem implementação do redesign nesta etapa.
 - Desenvolvimento assistido por agentes de IA, com direção de requisitos, regras de negócio e aceitação funcional por Gustavo Amaral.
 
@@ -412,7 +412,7 @@ Não foi necessário modificar a codificação desse arquivo.
 
 ## 11. Próxima atividade
 
-Integração da branch `feat/kr010-habits-and-routines` na `main` (quando autorizada por Gustavo) e sequência do plano do MVP até 31/12/2026: **KR-011** (metas, hidratação e exercícios), **KR-012** (dashboard, histórico e indicadores), **KR-013** (design e UX: tema escuro com fundo preto, superfícies em tons escuros e roxos, identidade moderna e melhoria significativa da organização das informações e da experiência do usuário), **KR-014** (qualidade e segurança) e **KR-015** (hospedagem, HTTPS, backup/restauração e monitoramento). As atividades de console permanecem no histórico.
+Iniciar a **KR-011** (metas, hidratação e exercícios) na sequência do plano do MVP até 31/12/2026, seguida por **KR-012** (dashboard, histórico e indicadores), **KR-013** (design e UX: tema escuro com fundo preto, superfícies em tons escuros e roxos, identidade moderna e melhoria significativa da organização das informações e da experiência do usuário), **KR-014** (qualidade e segurança) e **KR-015** (hospedagem, HTTPS, backup/restauração e monitoramento). As atividades de console permanecem no histórico.
 
 ## 12. Manutenção deste documento
 

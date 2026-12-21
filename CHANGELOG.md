@@ -8,10 +8,10 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 - Migração Flyway `V2__habits_and_routines.sql` aditiva com tabelas `habit`, `habit_schedule` e `habit_occurrence` (restrição única por hábito e data), sem alterar `V1`.
 - Pacote `br.com.kairos.habit` com CRUD de hábitos (nome, descrição, categoria personalizável, horário, duração, data de início, frequência diária ou semanal), pausa, retomada, arquivamento, rotina diária, histórico individual e conclusão/reabertura de ocorrências.
-- Linha do tempo de recorrência que preserva as ocorrências até o dia atual em alterações de recorrência (vigência a partir do dia seguinte para hábitos já iniciados e proteção contra avanço de `startDate` sobre ocorrências anteriores até hoje), além de preservar o histórico passado em pausas e arquivamentos, tratar hábitos com início futuro e padronizar o contrato `DAILY` (`weekdays: []`).
+- Linha do tempo de recorrência que preserva as ocorrências programadas ou registradas até o dia atual em alterações de recorrência, pausas e arquivamentos (vigência a partir do dia seguinte para hábitos já iniciados, retomada imediata quando o dia atual estava inativo e proteção contra avanço de `startDate` sobre ocorrências anteriores até hoje), além de tratar hábitos com início futuro e padronizar o contrato `DAILY` (`weekdays: []`).
 - Fuso horário padrão `America/Sao_Paulo` em `TimeConfig` (configurável por `kairos.timezone`) e tratamento HTTP 409 para conflitos de integridade em `ApiErrors`.
 - Interface web responsiva com navegação entre **Hoje**, **Tarefas** e **Hábitos**, consulta a datas anteriores, painel de histórico individual com correção de ocorrências passadas válidas e integração visual com tarefas pendentes, preservando todos os fluxos da KR-009.
-- Consolidação após aceitação funcional inicial informada por Gustavo, com suíte ampliada para 16 testes automatizados (incluindo regressão para preservação de ocorrências até o dia atual).
+- Consolidação após aceitação funcional inicial informada por Gustavo, com suíte ampliada para 16 testes automatizados aprovados em H2 e PostgreSQL 17.9 dedicado a testes.
 
 ### KR-009.1 — MVP web
 

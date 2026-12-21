@@ -14,9 +14,9 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Cadastro e ciclo de vida dos hábitos. Mudanças de recorrência valem a partir do dia seguinte ao dia atual
- * (preservando as ocorrências até hoje); pausas, retomadas e arquivamentos valem a partir de hoje e nunca reescrevem
- * o passado.
+ * Cadastro e ciclo de vida dos hábitos. Mudanças de recorrência, pausas e arquivamentos preservam as ocorrências
+ * programadas ou registradas até o dia atual (entrando em vigor no dia seguinte para hábitos já iniciados) e nunca
+ * reescrevem o passado.
  */
 @Service
 class HabitService {
@@ -91,8 +91,7 @@ class HabitService {
             return viewOf(habit, List.of(reset));
         }
         if (mask != ScheduleRule.latest(timeline).weekdaysMask()) {
-            LocalDate effectiveFrom = habit.startDate().isAfter(today) ? habit.startDate() : today.plusDays(1);
-            timeline = withChange(habit, timeline, effectiveFrom, mask, active);
+            timeline = withChange(habit, timeline, afterTodayOrStart(habit, today), mask, active);
         }
         return viewOf(habit, timeline);
     }
@@ -126,10 +125,22 @@ class HabitService {
         List<HabitSchedule> timeline = schedules.findAllByHabitId(habit.id());
         habit.status(status);
         LocalDate today = LocalDate.now(clock);
-        LocalDate effectiveFrom = today.isBefore(habit.startDate()) ? habit.startDate() : today;
-        timeline = withChange(habit, timeline, effectiveFrom, ScheduleRule.latest(timeline).weekdaysMask(),
-                status == HabitStatus.ACTIVE);
+        boolean active = status == HabitStatus.ACTIVE;
+        LocalDate effectiveFrom = active ? resumeFrom(habit, timeline, today) : afterTodayOrStart(habit, today);
+        timeline = withChange(habit, timeline, effectiveFrom, ScheduleRule.latest(timeline).weekdaysMask(), active);
         return viewOf(habit, timeline);
+    }
+
+    private static LocalDate afterTodayOrStart(Habit habit, LocalDate today) {
+        return habit.startDate().isAfter(today) ? habit.startDate() : today.plusDays(1);
+    }
+
+    private static LocalDate resumeFrom(Habit habit, List<HabitSchedule> timeline, LocalDate today) {
+        if (habit.startDate().isAfter(today)) {
+            return habit.startDate();
+        }
+        HabitSchedule current = ScheduleRule.applicable(today, timeline);
+        return current != null && current.active() ? today.plusDays(1) : today;
     }
 
     /**
