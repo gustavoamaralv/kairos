@@ -10,6 +10,7 @@ record GoalHistoryView(
         GoalFrequency frequency,
         GoalStatus status,
         LocalDate startDate,
+        LocalDate archivedAt,
         LocalDate today,
         List<GoalPeriodSummary> periods,
         List<GoalEntryView> entries

@@ -102,3 +102,19 @@
 - A falha de empacotamento padrão foi reproduzida no diretório `target` do projeto. O Windows retornou erro de compartilhamento 32 para o JAR, e o Restart Manager identificou um processo OpenJDK usando o arquivo. O processo foi preservado.
 - Empacotamento padrão offline com o POM original em diretório isolado concluído com sucesso. JAR executável em `target/kr012-stock-b72da8d8-328e-4a19-9bd4-3e7f2a98a246/target/kairos-0.1.0-SNAPSHOT.jar`, verificado pelo carregador do Spring Boot e pela correspondência dos arquivos estáticos. A prévia em `127.0.0.1:8081` voltou a responder HTTP 200 na retomada.
 - Validação técnica concluída. O candidato à gravação local contém código, testes fictícios e documentação. Revisão do diff sem segredos ou dados pessoais identificados.
+
+## KR-012.2 — Sequências e anotações
+
+- Início na branch `feat/kr012-dashboard-and-progress`, a partir de `310364d`, com árvore limpa e exclusividade de escrita confirmada por Gustavo.
+
+### Checkpoint de implementação
+
+- Sequências derivadas da recorrência dos hábitos, da periodicidade e dos alvos vigentes das metas, e das metas diárias de hidratação. A API recalcula a cada consulta após mudanças nos registros.
+- V4 aditiva para anotações com motivo e detalhes opcionais. O vínculo usa a conta, atividade e data ou início de período. Anotações existentes continuam consultáveis após correções. Tarefas seguem sem histórico de realização.
+- Indicadores e anotações incorporados aos históricos existentes. O feedback sobre a complexidade dos indicadores foi incorporado ao planejamento da KR-013.
+
+### Evidências da entrega
+
+- H2 em memória e PostgreSQL portátil 17.9 descartável com 27 testes aprovados em cada ambiente, sem falhas, erros ou ignorados. A V4 foi aplicada nos ambientes isolados, e o cluster PostgreSQL de teste foi encerrado.
+- JAR executável em `target/kr0122-h2/target/kairos-0.1.0-SNAPSHOT.jar`. Prévia em `http://127.0.0.1:8082` com banco H2 exclusivo e dados fictícios. HTTP 200 para a interface, 401 sem sessão e validação autenticada de criação, consulta, edição, exclusão e recálculo após correção. Sintaxe JavaScript e referências estáticas da interface conferidas.
+- Banco pessoal preservado. A revisão visual e a simplificação dos indicadores permanecem no escopo da KR-013.

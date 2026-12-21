@@ -4,6 +4,12 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-012.2 — Sequências e anotações
+
+- Sequências atuais e recordes de hábitos, metas quantitativas e hidratação, atualizados após correções nos registros.
+- Anotações de dificuldades com motivo predefinido e detalhes opcionais, consultáveis no histórico da atividade.
+- Migração aditiva V4 para armazenar anotações por conta, atividade e período.
+
 ### KR-012.1 — Dashboard, histórico e indicadores
 
 - Hoje com resumo de tarefas por estado, realização dos hábitos, exercícios da semana e próximas atividades.

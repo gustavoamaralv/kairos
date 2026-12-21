@@ -1,5 +1,6 @@
 package br.com.kairos.habit;
 
+import br.com.kairos.progress.Streaks;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -155,6 +156,33 @@ public class RoutineService {
             }
         }
         return entries;
+    }
+
+    @Transactional(readOnly = true)
+    public Streaks.Summary streaks(long ownerId, long habitId) {
+        Habit habit = ownedHabit(ownerId, habitId);
+        LocalDate today = LocalDate.now(clock);
+        Streaks streaks = new Streaks();
+        if (habit.startDate().isAfter(today)) {
+            return streaks.summary();
+        }
+        List<HabitSchedule> timeline = schedules.findAllByHabitId(habitId);
+        Set<LocalDate> done = occurrences.findAllByHabitIdAndOccurrenceDateBetween(habitId, habit.startDate(), today)
+                .stream().map(HabitOccurrence::occurrenceDate).collect(Collectors.toSet());
+        for (LocalDate date = habit.startDate(); !date.isAfter(today); date = date.plusDays(1)) {
+            if (ScheduleRule.isScheduled(date, habit.startDate(), timeline)) {
+                streaks.record(done.contains(date), date.isBefore(today));
+            }
+        }
+        return streaks.summary();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean canReflect(long ownerId, long habitId, LocalDate date) {
+        Habit habit = ownedHabit(ownerId, habitId);
+        return date.isBefore(LocalDate.now(clock))
+                && ScheduleRule.isScheduled(date, habit.startDate(), schedules.findAllByHabitId(habitId))
+                && !occurrences.existsByHabitIdAndOccurrenceDate(habitId, date);
     }
 
     @Transactional

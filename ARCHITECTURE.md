@@ -60,6 +60,14 @@ Registros inexistentes ou de outra conta retornam 404. Autenticação ausente re
 
 O Progresso carrega ocorrências, registros e metas em lotes limitados por intervalo e pela conta da sessão. Os períodos de meta acumulam desde o início do período até a data final solicitada. O histórico por data de conclusão das tarefas permanece indisponível, pois o modelo de tarefas registra apenas o estado atual.
 
+### Sequências e anotações
+
+O endpoint autenticado `GET /api/activity-insights/{kind}/{subjectId}` retorna a sequência atual, a maior sequência e as anotações da atividade. Use `HABIT` ou `GOAL` com o identificador da atividade e `HYDRATION/0` para a hidratação da conta. `PUT` e `DELETE` em `/notes/{date}` salvam ou removem uma anotação pela data local da ocorrência ou do início do período de meta.
+
+As sequências são calculadas dos registros e vigências existentes. Um período aberto pode somar quando atingido e só interrompe a sequência após encerrar sem realização. Dias não programados ou pausados ficam fora da sequência de hábitos. A hidratação começa na primeira vigência configurada e metas arquivadas consideram os períodos até o arquivamento.
+
+A migração V4 cria uma anotação por conta, atividade e período. A criação exige uma ocorrência programada que deixou de ser realizada ou um período de meta encerrado abaixo do alvo. Anotações existentes permanecem disponíveis após correções retroativas. Alterações na frequência ou no início de metas preservam os períodos já anotados.
+
 ## Referência técnica
 
 | Origem versionada no FinanceControl Web | Uso no KAIROS |

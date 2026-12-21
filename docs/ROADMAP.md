@@ -206,6 +206,8 @@ Entrega esperada: interface web responsiva e intuitiva.
 
 A utilização de frameworks frontend será avaliada nesta fase.
 
+Gustavo sinalizou a complexidade dos indicadores para tratamento na **KR-013**. Revisar a organização e a apresentação dos indicadores para facilitar a leitura no uso cotidiano.
+
 ### Fase 10 — Integrações e funcionalidades avançadas
 
 Status: Pendente.
@@ -297,7 +299,7 @@ Durante todas as fases:
 | KR-009.1 | MVP web para uso pessoal | Concluída e consolidada na KR-009 (`17a4fbd`) |
 | KR-010 | Hábitos e rotinas recorrentes (no planejamento histórico inicial era a versão em terminal, sucedida pelo MVP web) | Concluída e integrada à `main` após aceitação funcional inicial |
 | KR-011 | Metas, hidratação e exercícios | Concluída e publicada na `main` (`07c818a`) |
-| KR-012 | Dashboard, histórico e indicadores | KR-012.1 implementada e validada tecnicamente na branch da entrega |
+| KR-012 | Dashboard, histórico e indicadores | KR-012.1 e KR-012.2 implementadas e validadas tecnicamente na branch da entrega |
 | KR-013 | Design e experiência do usuário (tema escuro com fundo preto, superfícies escuras e roxas, identidade moderna e reorganização da informação/UX) | Planejada (MVP até 31/12/2026) |
 | KR-014 | Qualidade e segurança | Planejada (MVP até 31/12/2026) |
 | KR-015 | Hospedagem | Planejada (MVP até 31/12/2026) |

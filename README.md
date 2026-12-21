@@ -34,7 +34,7 @@ O projeto também possui caráter educacional, acompanhando a evolução do dese
 - [x] Gerenciamento de tarefas e rotina diária.
 - [x] Gerenciamento de hábitos recorrentes e histórico individual.
 - [x] Metas quantitativas, hidratação e exercícios físicos (KR-011, na branch da entrega).
-- [ ] Dashboard, histórico consolidado e indicadores de progresso (KR-012).
+- [x] Dashboard, histórico consolidado, sequências e anotações de dificuldades (KR-012).
 - [ ] Redesign em tema escuro, identidade moderna e reorganização da experiência do usuário (KR-013).
 - [ ] Qualidade, auditoria e segurança para operação ampliada (KR-014).
 - [ ] Hospedagem, HTTPS e operação fora do ambiente local (KR-015).

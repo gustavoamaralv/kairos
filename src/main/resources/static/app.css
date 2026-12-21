@@ -161,6 +161,14 @@ button:hover:not(:disabled) { background: #e8eee2; }
 }
 .calendar-active { background: var(--lime); font-weight: 700; }
 
+.activity-insights { margin-block: 12px; }
+.activity-insights details { margin-top: 8px; }
+.activity-insights summary { cursor: pointer; }
+.activity-insights li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.reflection-dialog { width: min(440px, calc(100% - 32px)); color: var(--ink); }
+.reflection-dialog::backdrop { background: rgb(21 45 39 / .55); }
+#reflection-error { color: var(--missed-ink); }
+
 @media (max-width: 780px) {
     .shell { width: calc(100% - 32px); }
     .header-content { min-height: 62px; }

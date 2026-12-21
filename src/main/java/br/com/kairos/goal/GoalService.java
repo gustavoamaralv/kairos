@@ -1,5 +1,8 @@
 package br.com.kairos.goal;
 
+import br.com.kairos.progress.ReflectionKind;
+import br.com.kairos.progress.ReflectionRepository;
+import br.com.kairos.progress.Streaks;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,12 +33,15 @@ public class GoalService {
     private final GoalRepository goals;
     private final GoalTargetRepository targets;
     private final GoalEntryRepository entries;
+    private final ReflectionRepository reflections;
     private final Clock clock;
 
-    GoalService(GoalRepository goals, GoalTargetRepository targets, GoalEntryRepository entries, Clock clock) {
+    GoalService(GoalRepository goals, GoalTargetRepository targets, GoalEntryRepository entries,
+                ReflectionRepository reflections, Clock clock) {
         this.goals = goals;
         this.targets = targets;
         this.entries = entries;
+        this.reflections = reflections;
         this.clock = clock;
     }
 
@@ -94,7 +100,7 @@ public class GoalService {
 
     @Transactional
     GoalView update(long ownerId, long id, GoalInput input) {
-        Goal goal = ownedGoal(ownerId, id);
+        Goal goal = ownedGoalForUpdate(ownerId, id);
         requireActive(goal);
         LocalDate today = LocalDate.now(clock);
         boolean hasEntries = entries.existsByGoalId(id);
@@ -110,10 +116,21 @@ public class GoalService {
                     "Não é possível alterar a frequência de uma meta que já possui registros de progresso.");
         }
 
+        if (frequencyChanged && reflections.existsByOwnerIdAndKindAndSubjectId(ownerId, ReflectionKind.GOAL, id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A frequência não pode mudar enquanto a meta tiver anotações de períodos anteriores.");
+        }
+
         LocalDate previousStart = goal.startDate();
         boolean startChanged = !input.startDate().equals(previousStart);
         if (startChanged) {
             validateStartDate(input.startDate(), today);
+            LocalDate nextPeriod = GoalPeriod.startOf(input.startDate(), goal.frequency());
+            if (input.startDate().isAfter(previousStart) && reflections
+                    .existsByOwnerIdAndKindAndSubjectIdAndPeriodStartLessThan(ownerId, ReflectionKind.GOAL, id, nextPeriod)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Há anotações anteriores ao novo período de início da meta.");
+            }
             if (hasEntries) {
                 GoalEntry earliest = entries.findFirstByGoalIdOrderByEntryDateAsc(id).orElse(null);
                 if (earliest != null && input.startDate().isAfter(earliest.entryDate())) {
@@ -268,7 +285,7 @@ public class GoalService {
 
         if (fromPeriodStart.isAfter(toPeriodStart)) {
             return new GoalHistoryView(goal.id(), goal.name(), goal.unit(), goal.frequency(), goal.status(),
-                    goal.startDate(), today, List.of(), List.of());
+                    goal.startDate(), goal.archivedAt(), today, List.of(), List.of());
         }
 
         LocalDate queryFrom = fromPeriodStart;
@@ -289,7 +306,50 @@ public class GoalService {
 
         List<GoalEntryView> entryViews = rangeEntries.stream().map(GoalEntryView::from).toList();
         return new GoalHistoryView(goal.id(), goal.name(), goal.unit(), goal.frequency(), goal.status(),
-                goal.startDate(), today, periods, entryViews);
+                goal.startDate(), goal.archivedAt(), today, periods, entryViews);
+    }
+
+    @Transactional(readOnly = true)
+    public Streaks.Summary streaks(long ownerId, long goalId) {
+        Goal goal = ownedGoal(ownerId, goalId);
+        LocalDate today = LocalDate.now(clock);
+        LocalDate last = goal.archivedAt() == null ? today : goal.archivedAt();
+        Streaks streaks = new Streaks();
+        if (goal.startDate().isAfter(last)) {
+            return streaks.summary();
+        }
+
+        GoalFrequency frequency = goal.frequency();
+        LocalDate initial = GoalPeriod.startOf(goal.startDate(), frequency);
+        List<GoalTarget> timeline = targets.findAllByGoalIdOrderByEffectiveFromAsc(goalId);
+        Map<LocalDate, List<GoalEntry>> periods = entries
+                .findAllByGoalIdAndEntryDateBetweenOrderByEntryDateDescIdDesc(goalId, initial, last)
+                .stream().collect(Collectors.groupingBy(entry -> GoalPeriod.startOf(entry.entryDate(), frequency)));
+        for (LocalDate date = initial; !date.isAfter(last); date = GoalPeriod.nextStart(date, frequency)) {
+            LocalDate end = GoalPeriod.endOf(date, frequency);
+            boolean closed = end.isBefore(today) && !end.isAfter(last);
+            boolean achieved = summarizePeriod(date, end, timeline, periods.getOrDefault(date, List.of())).completed();
+            streaks.record(achieved, closed);
+        }
+        return streaks.summary();
+    }
+
+    @Transactional
+    public boolean canReflect(long ownerId, long goalId, LocalDate periodStart) {
+        Goal goal = ownedGoalForUpdate(ownerId, goalId);
+        GoalFrequency frequency = goal.frequency();
+        LocalDate today = LocalDate.now(clock);
+        if (!periodStart.isBefore(today) || !periodStart.equals(GoalPeriod.startOf(periodStart, frequency))
+                || periodStart.isBefore(GoalPeriod.startOf(goal.startDate(), frequency))) {
+            return false;
+        }
+        LocalDate end = GoalPeriod.endOf(periodStart, frequency);
+        if (!end.isBefore(today) || (goal.archivedAt() != null && end.isAfter(goal.archivedAt()))) {
+            return false;
+        }
+        return !summarizePeriod(periodStart, end, targets.findAllByGoalIdOrderByEffectiveFromAsc(goalId),
+                entries.findAllByGoalIdAndEntryDateBetweenOrderByEntryDateDescIdDesc(goalId, periodStart, end))
+                .completed();
     }
 
     public record GoalTrend(long id, String name, String unit, List<GoalPeriodSummary> periods) {
@@ -367,6 +427,11 @@ public class GoalService {
         return Stream.concat(kept.stream(), Stream.of(created))
                 .sorted(Comparator.comparing(GoalTarget::effectiveFrom))
                 .toList();
+    }
+
+    private Goal ownedGoalForUpdate(long ownerId, long goalId) {
+        return goals.findForUpdateByIdAndOwnerId(goalId, ownerId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Meta não encontrada."));
     }
 
     private GoalView loadView(Goal goal, LocalDate referenceDate, LocalDate today) {

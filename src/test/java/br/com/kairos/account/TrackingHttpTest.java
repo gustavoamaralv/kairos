@@ -60,6 +60,7 @@ class TrackingHttpTest {
         accounts.provision("track.beta", PASSWORD);
         accounts.provision("progress.owner", PASSWORD);
         accounts.provision("progress.empty", PASSWORD);
+        accounts.provision("reflection.owner", PASSWORD);
     }
 
     @BeforeEach
@@ -536,6 +537,18 @@ class TrackingHttpTest {
         assertThat(alfa.send("POST", "/api/exercises",
                 "{\"exerciseType\":\"Corrida\",\"exerciseDate\":\"2026-12-21\",\"durationMinutes\":30,\"ownerId\":99}",
                 alfaToken, Browser.JSON).statusCode()).isEqualTo(400);
+
+        clock.set(Instant.parse("2026-12-22T15:00:00Z"));
+        String insight = "/api/activity-insights/GOAL/" + alfaGoalId;
+        String note = insight + "/notes/2026-12-21";
+        assertThat(alfa.send("PUT", note, "{\"reason\":\"SEM_TEMPO\"}", alfaToken, Browser.JSON)
+                .statusCode()).isEqualTo(200);
+        assertThat(guest.get(insight).statusCode()).isEqualTo(401);
+        assertThat(beta.get(insight).statusCode()).isEqualTo(404);
+        assertThat(beta.send("PUT", note, "{\"reason\":\"OUTRO\"}", betaToken, Browser.JSON)
+                .statusCode()).isEqualTo(404);
+        assertThat(beta.send("DELETE", note, "", betaToken, Browser.JSON).statusCode()).isEqualTo(404);
+        assertThat(read(alfa.get(insight)).path("notes")).hasSize(1);
     }
 
     private long createGoal(Browser browser, Token token, String payload) throws Exception {
@@ -640,6 +653,155 @@ class TrackingHttpTest {
         }) {
             assertThat(owner.get("/api/progress?" + query).statusCode()).as(query).isEqualTo(400);
         }
+    }
+
+    @Test
+    void sequenciasEAnotacoesRespeitamPeriodosECorrecoes() throws Exception {
+        Browser owner = signedIn("reflection.owner");
+        Token token = owner.token();
+        checkHabitReflections(owner, token);
+        resetClock();
+        checkGoalReflections(owner, token);
+        resetClock();
+        checkHydrationReflections(owner, token);
+    }
+
+    private void checkHabitReflections(Browser owner, Token token) throws Exception {
+        var daily = owner.send("POST", "/api/habits", """
+                {"name":"Diário","frequency":"DAILY","startDate":"2026-12-21"}
+                """, token, Browser.JSON);
+        assertThat(daily.statusCode()).isEqualTo(201);
+        long dailyId = read(daily).path("id").asLong();
+        String habitPath = "/api/habits/" + dailyId;
+        String insight = "/api/activity-insights/HABIT/" + dailyId;
+        completeHabit(owner, token, habitPath, "2026-12-21");
+        assertThat(owner.send("POST", habitPath + "/pause", "", token, Browser.JSON).statusCode()).isEqualTo(200);
+
+        var weekly = owner.send("POST", "/api/habits", """
+                {"name":"Segunda e sexta","frequency":"WEEKLY","weekdays":[1,5],"startDate":"2026-12-18"}
+                """, token, Browser.JSON);
+        assertThat(weekly.statusCode()).isEqualTo(201);
+        long weeklyId = read(weekly).path("id").asLong();
+        completeHabit(owner, token, "/api/habits/" + weeklyId, "2026-12-18");
+        completeHabit(owner, token, "/api/habits/" + weeklyId, "2026-12-21");
+        assertStreaks(owner, "/api/activity-insights/HABIT/" + weeklyId, 2, 2);
+
+        clock.set(Instant.parse("2026-12-23T15:00:00Z"));
+        assertThat(owner.send("PUT", insight + "/notes/2026-12-22", "{\"reason\":\"OUTRO\"}", token, Browser.JSON)
+                .statusCode()).isEqualTo(409);
+        assertThat(owner.send("POST", habitPath + "/resume", "", token, Browser.JSON).statusCode()).isEqualTo(200);
+        completeHabit(owner, token, habitPath, "2026-12-23");
+        assertStreaks(owner, insight, 2, 2);
+
+        clock.set(Instant.parse("2026-12-25T15:00:00Z"));
+        assertStreaks(owner, insight, 0, 2);
+        String note = insight + "/notes/2026-12-24";
+        assertThat(owner.send("PUT", note, "{\"reason\":\"ESQUECIMENTO\",\"details\":\"  Rotina diferente  \"}",
+                token, Browser.JSON).statusCode()).isEqualTo(200);
+        assertThat(read(owner.get(insight)).path("notes").get(0).path("details").asString()).isEqualTo("Rotina diferente");
+        assertThat(owner.send("PUT", insight + "/notes/2026-12-25", "{\"reason\":\"OUTRO\"}", token, Browser.JSON)
+                .statusCode()).isEqualTo(409);
+        assertThat(owner.send("PUT", note, "{\"reason\":\"INVALIDO\"}", token, Browser.JSON).statusCode()).isEqualTo(400);
+        assertThat(owner.send("PUT", note, "{\"reason\":\"OUTRO\",\"details\":\"" + "x".repeat(501) + "\"}",
+                token, Browser.JSON).statusCode()).isEqualTo(400);
+
+        completeHabit(owner, token, habitPath, "2026-12-24");
+        assertStreaks(owner, insight, 3, 3);
+        assertThat(owner.send("PUT", note, "{\"reason\":\"IMPREVISTO\"}", token, Browser.JSON).statusCode()).isEqualTo(200);
+        JsonNode notes = read(owner.get(insight)).path("notes");
+        assertThat(notes).hasSize(1);
+        assertThat(notes.get(0).path("reason").asString()).isEqualTo("IMPREVISTO");
+        assertThat(owner.send("DELETE", note, "", token, Browser.JSON).statusCode()).isEqualTo(204);
+        assertThat(read(owner.get(insight)).path("notes")).isEmpty();
+        assertThat(owner.send("PUT", note, "{\"reason\":\"OUTRO\"}", token, Browser.JSON).statusCode()).isEqualTo(409);
+    }
+
+    private void checkGoalReflections(Browser owner, Token token) throws Exception {
+        long weekly = createGoal(owner, token, """
+                {"name":"Treino semanal","targetAmount":30,"unit":"minutos","frequency":"WEEKLY","startDate":"2026-12-07"}
+                """);
+        String weeklyPath = "/api/goals/" + weekly;
+        String insight = "/api/activity-insights/GOAL/" + weekly;
+        assertThat(owner.send("PUT", insight + "/notes/2026-12-07", "{\"reason\":\"CANSACO\"}", token, Browser.JSON)
+                .statusCode()).isEqualTo(200);
+        assertThat(owner.send("PUT", weeklyPath, """
+                {"name":"Treino semanal","targetAmount":30,"unit":"minutos","frequency":"MONTHLY","startDate":"2026-12-07"}
+                """, token, Browser.JSON).statusCode()).isEqualTo(409);
+        assertThat(owner.send("PUT", insight + "/notes/2026-12-08", "{\"reason\":\"OUTRO\"}", token, Browser.JSON)
+                .statusCode()).isEqualTo(409);
+        assertThat(owner.send("PUT", insight + "/notes/2026-12-21", "{\"reason\":\"OUTRO\"}", token, Browser.JSON)
+                .statusCode()).isEqualTo(409);
+
+        addGoalAmount(owner, token, weeklyPath, "2026-12-14", 30);
+        addGoalAmount(owner, token, weeklyPath, "2026-12-21", 30);
+        assertStreaks(owner, insight, 2, 2);
+        assertThat(owner.send("PUT", weeklyPath, """
+                {"name":"Treino semanal","targetAmount":60,"unit":"minutos","frequency":"WEEKLY","startDate":"2026-12-07"}
+                """, token, Browser.JSON).statusCode()).isEqualTo(200);
+        long monthly = createGoal(owner, token, """
+                {"name":"Leitura mensal","targetAmount":20,"unit":"páginas","frequency":"MONTHLY","startDate":"2026-11-01"}
+                """);
+        addGoalAmount(owner, token, "/api/goals/" + monthly, "2026-11-20", 20);
+        assertStreaks(owner, "/api/activity-insights/GOAL/" + monthly, 1, 1);
+
+        clock.set(Instant.parse("2026-12-28T15:00:00Z"));
+        addGoalAmount(owner, token, weeklyPath, "2026-12-28", 35);
+        assertStreaks(owner, insight, 2, 2);
+        clock.set(Instant.parse("2027-01-04T15:00:00Z"));
+        assertStreaks(owner, insight, 0, 2);
+        assertStreaks(owner, "/api/activity-insights/GOAL/" + monthly, 0, 1);
+        addGoalAmount(owner, token, weeklyPath, "2026-12-28", 25);
+        assertStreaks(owner, insight, 3, 3);
+    }
+
+    private void checkHydrationReflections(Browser owner, Token token) throws Exception {
+        String insight = "/api/activity-insights/HYDRATION/0";
+        assertStreaks(owner, insight, 0, 0);
+        assertThat(owner.send("PUT", insight + "/notes/2026-12-20", "{\"reason\":\"OUTRO\"}", token, Browser.JSON)
+                .statusCode()).isEqualTo(409);
+        assertThat(owner.send("PUT", "/api/hydration/goal", "{\"targetMl\":1000}", token, Browser.JSON)
+                .statusCode()).isEqualTo(200);
+        assertThat(owner.send("POST", "/api/hydration/entries", """
+                {"date":"2026-12-21","amountMl":1000}
+                """, token, Browser.JSON).statusCode()).isEqualTo(201);
+        assertThat(owner.send("PUT", "/api/hydration/goal", "{\"targetMl\":2000}", token, Browser.JSON)
+                .statusCode()).isEqualTo(200);
+        assertStreaks(owner, insight, 1, 1);
+
+        clock.set(Instant.parse("2026-12-22T15:00:00Z"));
+        var entry = owner.send("POST", "/api/hydration/entries", """
+                {"date":"2026-12-22","amountMl":1500}
+                """, token, Browser.JSON);
+        assertThat(entry.statusCode()).isEqualTo(201);
+        assertStreaks(owner, insight, 1, 1);
+        clock.set(Instant.parse("2026-12-23T15:00:00Z"));
+        assertStreaks(owner, insight, 0, 1);
+        assertThat(owner.send("PUT", insight + "/notes/2026-12-22", "{\"reason\":\"SEM_TEMPO\"}", token, Browser.JSON)
+                .statusCode()).isEqualTo(200);
+        assertThat(owner.send("PUT", "/api/hydration/entries/" + read(entry).path("id").asLong(), """
+                {"date":"2026-12-22","amountMl":2000}
+                """, token, Browser.JSON).statusCode()).isEqualTo(200);
+        assertStreaks(owner, insight, 2, 2);
+        assertThat(read(owner.get(insight)).path("notes")).hasSize(1);
+    }
+
+    private void completeHabit(Browser owner, Token token, String habit, String date) throws Exception {
+        assertThat(owner.send("PATCH", habit + "/occurrences/" + date, "{\"completed\":true}", token, Browser.JSON)
+                .statusCode()).isEqualTo(200);
+    }
+
+    private void addGoalAmount(Browser owner, Token token, String goal, String date, int amount) throws Exception {
+        assertThat(owner.send("POST", goal + "/entries", """
+                {"entryDate":"%s","amount":%d}
+                """.formatted(date, amount), token, Browser.JSON).statusCode()).isEqualTo(201);
+    }
+
+    private void assertStreaks(Browser owner, String path, int current, int longest) throws Exception {
+        var response = owner.get(path);
+        assertThat(response.statusCode()).isEqualTo(200);
+        JsonNode streaks = read(response).path("streaks");
+        assertThat(streaks.path("current").asInt()).as(path + " current").isEqualTo(current);
+        assertThat(streaks.path("longest").asInt()).as(path + " longest").isEqualTo(longest);
     }
 
     private Browser signedIn(String username) throws Exception {

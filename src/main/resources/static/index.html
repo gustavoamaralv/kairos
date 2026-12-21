@@ -214,6 +214,7 @@
                             </div>
                             <button id="close-history" type="button" class="quiet">Fechar</button>
                         </div>
+                        <div id="habit-insights" class="activity-insights"></div>
                         <form id="history-filter-form" class="history-controls">
                             <div>
                                 <label for="history-from">De</label>
@@ -312,6 +313,7 @@
                             <button id="close-goal-detail" type="button" class="quiet">Fechar</button>
                         </div>
 
+                        <div id="goal-insights" class="activity-insights"></div>
                         <form id="goal-entry-form" class="subpanel">
                             <h3 id="goal-entry-form-title">Registrar progresso</h3>
                             <div class="field-pair">
@@ -461,6 +463,7 @@
                                 <p class="panel-meta">Contagem diária independente em mililitros.</p>
                             </div>
                         </div>
+                        <div id="hydration-insights" class="activity-insights"></div>
                         <form id="hydration-history-form" class="history-controls">
                             <div>
                                 <label for="hydration-history-from">De</label>
@@ -619,13 +622,41 @@
         </li>
     </template>
 
+    <dialog id="reflection-dialog" class="panel reflection-dialog" aria-labelledby="reflection-title">
+        <form id="reflection-form">
+            <h2 id="reflection-title">Anotação</h2>
+            <p id="reflection-context" class="panel-meta"></p>
+            <label for="reflection-reason">Motivo</label>
+            <select id="reflection-reason" required>
+                <option value="">Selecione</option>
+                <option value="SEM_TEMPO">Falta de tempo</option>
+                <option value="ESQUECIMENTO">Esquecimento</option>
+                <option value="CANSACO">Cansaço</option>
+                <option value="SAUDE">Saúde</option>
+                <option value="IMPREVISTO">Imprevisto</option>
+                <option value="OUTRO">Outro</option>
+            </select>
+            <label for="reflection-details">Detalhes <small>opcional</small></label>
+            <textarea id="reflection-details" rows="3" maxlength="500"></textarea>
+            <p id="reflection-error" role="alert" hidden></p>
+            <div class="inline-actions">
+                <button type="submit" class="primary">Salvar</button>
+                <button id="reflection-delete" type="button" class="quiet" hidden>Excluir</button>
+                <button id="reflection-close" type="button" class="quiet">Cancelar</button>
+            </div>
+        </form>
+    </dialog>
+
     <template id="history-template">
         <li class="history-item">
             <div class="history-info">
                 <strong class="history-date"></strong>
                 <span class="badge history-state"></span>
             </div>
-            <button type="button" class="toggle history-toggle"></button>
+            <div class="inline-actions">
+                <button type="button" class="quiet reflection-action" hidden></button>
+                <button type="button" class="toggle history-toggle"></button>
+            </div>
         </li>
     </template>
 
@@ -691,6 +722,7 @@
                 <div class="progress-fill"></div>
             </div>
             <span class="compact-meta period-meta"></span>
+            <button type="button" class="quiet reflection-action" hidden></button>
         </li>
     </template>
 
@@ -735,7 +767,10 @@
                     <div class="progress-fill"></div>
                 </div>
             </div>
-            <button type="button" class="quiet hydration-open-day">Abrir</button>
+            <div class="inline-actions">
+                <button type="button" class="quiet reflection-action" hidden></button>
+                <button type="button" class="quiet hydration-open-day">Abrir</button>
+            </div>
         </li>
     </template>
 

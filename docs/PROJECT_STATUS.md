@@ -8,7 +8,7 @@
 | Desenvolvedor | Gustavo Amaral |
 | Última atualização | 21/12/2026 |
 | Fase atual | MVP web para uso pessoal |
-| Atividade atual | KR-012.1 — Dashboard, histórico e indicadores |
+| Atividade atual | KR-012.2 — Sequências e anotações |
 | Etapa atual | Validação técnica concluída na branch `feat/kr012-dashboard-and-progress` |
 | Situação | KR-011 publicada na `main` (`07c818a`). Operação além do ambiente local planejada para a KR-015. |
 
@@ -30,6 +30,12 @@
 | Codificação do PROJECT_STATUS.md | UTF-8 verificada |
 
 ## 3. Histórico de atividades
+
+### KR-012.2 — Sequências e anotações
+
+- Sequência atual e recorde no histórico de hábitos, metas quantitativas e hidratação. Anotações de dificuldades vinculadas a ocorrências ou períodos válidos, com inclusão, consulta, edição e exclusão.
+- 27 testes aprovados em cada banco de testes, H2 e PostgreSQL 17.9 descartável. V4 validada em banco isolado, JAR gerado e prévia fictícia verificada por HTTP. [Evidências e continuidade](HANDOFF.md)
+- Gustavo sinalizou a complexidade dos indicadores. O ponto foi registrado para revisão na KR-013.
 
 ### KR-012.1 — Dashboard, histórico e indicadores
 

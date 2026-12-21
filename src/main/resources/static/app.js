@@ -96,6 +96,10 @@ let historyHabitId = null;
 let historyEntries = [];
 let detailGoalId = null;
 let goalHistory = null;
+let habitInsights = null;
+let goalInsights = null;
+let hydrationInsights = null;
+let reflectionContext = null;
 let busy = false;
 
 class ApiError extends Error {
@@ -211,6 +215,9 @@ function applyProgress(track, fill, percentage) {
 
 function showLogin() {
     csrf = undefined;
+    closeReflection();
+    hydrationInsights = null;
+    find('hydration-insights').replaceChildren();
     tasks = [];
     habits = [];
     routine = null;
@@ -304,7 +311,7 @@ async function loadExerciseWeek(date) {
 async function loadTodayContext(date = selectedDate) {
     const query = date ? `?date=${encodeURIComponent(date)}` : '';
     const sameWeek = date && selectedDate && exerciseWeek(date)[0] === exerciseWeek(selectedDate)[0];
-    const [loadedRoutine, loadedHydration, loadedGoals, loadedExercises, loadedUpcoming] = await Promise.all([
+    const [loadedRoutine, loadedHydration, loadedGoals, loadedExercises, loadedUpcoming, loadedHydrationInsights] = await Promise.all([
         request(`/api/routine${query}`),
         request(`/api/hydration${query}`),
         request(`/api/goals${query}`),
@@ -372,7 +379,10 @@ async function loadHydrationHistory(from = find('hydration-history-from').value,
     if (from) params.set('from', from);
     if (to) params.set('to', to);
     const query = params.toString() ? `?${params.toString()}` : '';
-    hydrationHistory = await request(`/api/hydration/history${query}`);
+    [hydrationHistory, hydrationInsights] = await Promise.all([
+        request(`/api/hydration/history${query}`),
+        request(insightsPath('HYDRATION', 0)),
+    ]);
     renderHydrationHistory();
 }
 
@@ -398,7 +408,7 @@ async function loadExercisesData() {
 }
 
 async function showApp(session) {
-    const [loadedTasks, loadedHabits, loadedRoutine, loadedGoals, loadedHydration, loadedHydrationHistory, loadedExercises, loadedUpcoming] =
+    const [loadedTasks, loadedHabits, loadedRoutine, loadedGoals, loadedHydration, loadedHydrationHistory, loadedExercises, loadedUpcoming, loadedHydrationInsights] =
         await Promise.all([
             request('/api/tasks'),
             request('/api/habits'),
@@ -408,6 +418,7 @@ async function showApp(session) {
             request('/api/hydration/history'),
             request('/api/exercises'),
             request('/api/routine/upcoming'),
+            request(insightsPath('HYDRATION', 0)),
         ]);
     tasks = loadedTasks;
     habits = loadedHabits;
@@ -417,6 +428,7 @@ async function showApp(session) {
     todayHydration = loadedHydration;
     hydrationDay = loadedHydration;
     hydrationHistory = loadedHydrationHistory;
+    hydrationInsights = loadedHydrationInsights;
     exercises = loadedExercises;
     serverToday = routine.today;
     selectedDate = routine.date;
@@ -1121,6 +1133,8 @@ function renderHabits() {
 function closeHistoryPanel() {
     historyHabitId = null;
     historyEntries = [];
+    habitInsights = null;
+    find('habit-insights').replaceChildren();
     find('history-panel').hidden = true;
     historyList.replaceChildren();
 }
@@ -1143,7 +1157,10 @@ async function loadHistory(habitId, from = find('history-from').value, to = find
     if (from) params.set('from', from);
     if (to) params.set('to', to);
     const query = params.toString() ? `?${params.toString()}` : '';
-    historyEntries = await request(`/api/habits/${habitId}/history${query}`);
+    [historyEntries, habitInsights] = await Promise.all([
+        request(`/api/habits/${habitId}/history${query}`),
+        request(insightsPath('HABIT', habitId)),
+    ]);
     renderHistory();
 }
 
@@ -1160,6 +1177,7 @@ function renderHistory() {
     find('history-summary').textContent =
         `${plural(done, 'realizado', 'realizados')} · ${plural(missed, 'não realizado', 'não realizados')} · ${plural(pending, 'pendente', 'pendentes')}`;
 
+    renderActivityInsights('habit-insights', 'HABIT', habit.id, habitInsights, 'ocorrência', 'ocorrências');
     historyList.replaceChildren(...historyEntries.map((entry) => {
         const row = find('history-template').content.firstElementChild.cloneNode(true);
         row.querySelector('.history-date').textContent = formatShortDate(entry.date);
@@ -1167,6 +1185,8 @@ function renderHistory() {
         badge.textContent = STATE_LABELS[entry.state] ?? entry.state;
         badge.classList.add(STATE_CLASSES[entry.state] ?? 'badge-pending');
 
+        reflectionAction(row, 'HABIT', habit.id, entry.date, habitInsights,
+            entry.scheduled && entry.state === 'MISSED');
         const toggle = row.querySelector('.history-toggle');
         const isDone = entry.state === 'DONE';
         toggle.textContent = isDone ? 'Reabrir' : 'Marcar realizado';
@@ -1231,6 +1251,8 @@ function resetGoalEntryEditor() {
 function closeGoalDetailPanel() {
     detailGoalId = null;
     goalHistory = null;
+    goalInsights = null;
+    find('goal-insights').replaceChildren();
     resetGoalEntryEditor();
     find('goal-detail-panel').hidden = true;
     goalPeriodsList.replaceChildren();
@@ -1250,7 +1272,10 @@ async function openGoalDetail(goalId, { focusEntry = false } = {}) {
 }
 
 async function loadGoalHistory(goalId) {
-    goalHistory = await request(`/api/goals/${goalId}/history`);
+    [goalHistory, goalInsights] = await Promise.all([
+        request(`/api/goals/${goalId}/history`),
+        request(insightsPath('GOAL', goalId)),
+    ]);
     renderGoalDetail();
 }
 
@@ -1355,6 +1380,7 @@ function renderGoalDetail() {
 
     goalEntryForm.hidden = isArchived && editingGoalEntryId === null;
 
+    renderActivityInsights('goal-insights', 'GOAL', goalHistory.goalId, goalInsights, 'período', 'períodos');
     goalPeriodsList.replaceChildren(...goalHistory.periods.map((period) => {
         const row = find('goal-period-template').content.firstElementChild.cloneNode(true);
         row.querySelector('.period-range').textContent = formatPeriodRange(period.periodStart, period.periodEnd);
@@ -1364,6 +1390,9 @@ function renderGoalDetail() {
         applyProgress(row.querySelector('.progress-track'), row.querySelector('.progress-fill'), period.percentage);
         row.querySelector('.period-meta').textContent =
             `${formatDecimal(period.achievedAmount)} / ${formatDecimal(period.targetAmount)} ${goalHistory.unit} · ${plural(period.entryCount, 'registro', 'registros')}`;
+        const closed = period.periodEnd < goalHistory.today
+            && (!goalHistory.archivedAt || period.periodEnd <= goalHistory.archivedAt);
+        reflectionAction(row, 'GOAL', goalHistory.goalId, period.periodStart, goalInsights, closed && !period.completed);
         return row;
     }));
     find('goal-periods-empty').hidden = goalHistory.periods.length > 0;
@@ -1513,6 +1542,7 @@ function renderHydration() {
 }
 
 function renderHydrationHistory() {
+    renderActivityInsights('hydration-insights', 'HYDRATION', 0, hydrationInsights, 'dia', 'dias');
     hydrationHistoryList.replaceChildren(...hydrationHistory.map((day) => {
         const row = find('hydration-history-template').content.firstElementChild.cloneNode(true);
         row.querySelector('.history-date').textContent = formatShortDate(day.date);
@@ -1520,6 +1550,8 @@ function renderHydrationHistory() {
             ? `${formatMl(day.consumedMl)} / ${formatMl(day.targetMl)} (${formatPercent(day.percentage)})`
             : `${formatMl(day.consumedMl)} · Sem meta`;
         applyProgress(row.querySelector('.progress-track'), row.querySelector('.progress-fill'), day.percentage ?? 0);
+        reflectionAction(row, 'HYDRATION', 0, day.date, hydrationInsights,
+            day.date < serverToday && day.targetMl != null && day.consumedMl < day.targetMl);
         const openBtn = row.querySelector('.hydration-open-day');
         openBtn.setAttribute('aria-label', `Abrir hidratação de ${formatCompactDate(day.date)}`);
         openBtn.addEventListener('click', () => run(openBtn, async () => {
@@ -1529,6 +1561,99 @@ function renderHydrationHistory() {
         }));
         return row;
     }));
+}
+
+function insightsPath(kind, id) {
+    return `/api/activity-insights/${kind}/${id}`;
+}
+
+function renderActivityInsights(containerId, kind, id, data, singular, pluralName) {
+    const container = find(containerId);
+    container.replaceChildren();
+    if (!data) return;
+    const { current, longest } = data.streaks;
+    container.append(progressElement('p',
+        `Sequência atual: ${plural(current, singular, pluralName)} · Recorde: ${plural(longest, singular, pluralName)}`,
+        'panel-meta'));
+    if (!data.notes.length) return;
+
+    const archive = progressElement('details');
+    archive.append(progressElement('summary', plural(data.notes.length, 'anotação', 'anotações')));
+    const list = progressElement('ul', null, 'compact-list');
+    const select = find('reflection-reason');
+    const labels = new Map([...select.options].map((option) => [option.value, option.textContent]));
+    for (const note of data.notes) {
+        const row = progressElement('li', null, 'compact-item');
+        row.append(progressElement('span', `${formatCompactDate(note.periodStart)} · ${labels.get(note.reason)}`));
+        const button = progressElement('button', 'Abrir', 'quiet');
+        button.type = 'button';
+        button.setAttribute('aria-label', `Abrir anotação de ${formatCompactDate(note.periodStart)}`);
+        button.addEventListener('click', () => openReflection(kind, id, note.periodStart, note));
+        row.append(button);
+        list.append(row);
+    }
+    archive.append(list);
+    container.append(archive);
+}
+
+function reflectionAction(row, kind, id, date, data, eligible) {
+    const button = row.querySelector('.reflection-action');
+    const note = data?.notes.find((entry) => entry.periodStart === date);
+    if (!eligible && !note) return;
+    button.hidden = false;
+    button.textContent = note ? 'Anotação' : 'Anotar motivo';
+    button.setAttribute('aria-label', `${button.textContent} em ${formatCompactDate(date)}`);
+    button.addEventListener('click', () => openReflection(kind, id, date, note));
+}
+
+function openReflection(kind, id, date, note) {
+    if (busy) return;
+    reflectionContext = { kind, id, date };
+    find('reflection-title').textContent = note ? 'Editar anotação' : 'Anotar dificuldade';
+    const scopes = { HABIT: 'Hábito', GOAL: 'Início do período da meta', HYDRATION: 'Hidratação' };
+    find('reflection-context').textContent = `${scopes[kind]} · ${formatFullDate(date)}`;
+    find('reflection-reason').value = note?.reason ?? '';
+    find('reflection-details').value = note?.details ?? '';
+    find('reflection-error').hidden = true;
+    find('reflection-delete').hidden = !note;
+    find('reflection-dialog').showModal();
+}
+
+function closeReflection() {
+    const dialog = find('reflection-dialog');
+    if (dialog.open) dialog.close();
+    reflectionContext = null;
+    find('reflection-form').reset();
+    find('reflection-error').replaceChildren();
+    find('reflection-error').hidden = true;
+}
+
+async function changeReflection(method, body) {
+    const { kind, id, date } = reflectionContext;
+    const path = insightsPath(kind, id);
+    find('reflection-error').hidden = true;
+    try {
+        await request(`${path}/notes/${date}`, { method, body });
+    } catch (error) {
+        if (error.status === 401) throw error;
+        find('reflection-error').textContent = error instanceof ApiError
+            ? error.message : 'Não foi possível salvar a alteração.';
+        find('reflection-error').hidden = false;
+        return;
+    }
+    closeReflection();
+    const data = await request(path);
+    if (kind === 'HABIT') {
+        habitInsights = data;
+        renderHistory();
+    } else if (kind === 'GOAL') {
+        goalInsights = data;
+        renderGoalDetail();
+    } else {
+        hydrationInsights = data;
+        renderHydrationHistory();
+    }
+    notice(method === 'DELETE' ? 'Anotação excluída.' : 'Anotação salva.');
 }
 
 /* ---------- Exercícios Físicos (KR-011) ---------- */
@@ -1657,6 +1782,24 @@ loginForm.addEventListener('submit', (event) => {
         await showApp(await request('/api/auth/session'));
         find('today-title').focus();
     }, { login: true }).finally(() => { find('login-password').value = ''; });
+});
+
+find('reflection-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    run(event.submitter, () => changeReflection('PUT', {
+        reason: find('reflection-reason').value,
+        details: find('reflection-details').value,
+    }));
+});
+find('reflection-delete').addEventListener('click', () => {
+    if (!busy && window.confirm('Excluir esta anotação?')) {
+        run(find('reflection-delete'), () => changeReflection('DELETE'));
+    }
+});
+find('reflection-close').addEventListener('click', () => { if (!busy) closeReflection(); });
+find('reflection-dialog').addEventListener('cancel', (event) => {
+    event.preventDefault();
+    if (!busy) closeReflection();
 });
 
 const logout = find('logout');

@@ -1,5 +1,6 @@
 package br.com.kairos.hydration;
 
+import br.com.kairos.progress.Streaks;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -158,6 +159,39 @@ public class HydrationService {
             days.add(new HydrationHistoryDay(day, consumed, target, percentage(consumed, target), dayEntries.size()));
         }
         return days;
+    }
+
+    @Transactional(readOnly = true)
+    public Streaks.Summary streaks(long ownerId) {
+        LocalDate today = LocalDate.now(clock);
+        List<HydrationGoal> timeline = goals.findAllByOwnerIdOrderByEffectiveFromAsc(ownerId);
+        Streaks streaks = new Streaks();
+        if (timeline.isEmpty() || timeline.getFirst().effectiveFrom().isAfter(today)) {
+            return streaks.summary();
+        }
+        LocalDate first = timeline.getFirst().effectiveFrom();
+        Map<LocalDate, Long> consumed = entries.findAllByOwnerIdAndEntryDateBetweenOrderByEntryDateDescIdDesc(
+                        ownerId, first, today).stream()
+                .collect(Collectors.groupingBy(HydrationEntry::entryDate, Collectors.summingLong(HydrationEntry::amountMl)));
+        int targetIndex = 0;
+        for (LocalDate date = first; !date.isAfter(today); date = date.plusDays(1)) {
+            if (targetIndex + 1 < timeline.size() && timeline.get(targetIndex + 1).effectiveFrom().equals(date)) {
+                targetIndex++;
+            }
+            boolean reached = consumed.getOrDefault(date, 0L) >= timeline.get(targetIndex).targetMl();
+            streaks.record(reached, date.isBefore(today));
+        }
+        return streaks.summary();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean canReflect(long ownerId, LocalDate date) {
+        if (!date.isBefore(LocalDate.now(clock))) {
+            return false;
+        }
+        HydrationGoal goal = applicableGoal(date, goals.findAllByOwnerIdOrderByEffectiveFromAsc(ownerId));
+        return goal != null && entries.findAllByOwnerIdAndEntryDateOrderByIdAsc(ownerId, date).stream()
+                .mapToLong(HydrationEntry::amountMl).sum() < goal.targetMl();
     }
 
     private HydrationDayView buildDayView(LocalDate date, LocalDate today, List<HydrationGoal> timeline,
