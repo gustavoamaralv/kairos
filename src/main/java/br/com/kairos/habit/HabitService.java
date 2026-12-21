@@ -14,8 +14,9 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Cadastro e ciclo de vida dos hábitos. Mudanças de recorrência, pausa e arquivamento criam um novo trecho na
- * linha do tempo a partir de hoje e nunca reescrevem o passado.
+ * Cadastro e ciclo de vida dos hábitos. Mudanças de recorrência valem a partir do dia seguinte ao dia atual
+ * (preservando as ocorrências até hoje); pausas, retomadas e arquivamentos valem a partir de hoje e nunca reescrevem
+ * o passado.
  */
 @Service
 class HabitService {
@@ -69,28 +70,29 @@ class HabitService {
         requireNotArchived(habit);
         LocalDate today = LocalDate.now(clock);
         LocalDate previousStart = habit.startDate();
+        List<HabitSchedule> timeline = schedules.findAllByHabitId(id);
         boolean startChanged = !input.startDate().equals(previousStart);
         if (startChanged) {
             validateStartDate(input.startDate());
-            if (occurrences.existsByHabitIdAndOccurrenceDateBefore(id, input.startDate())) {
+            if (input.startDate().isAfter(previousStart)
+                    && hasOccurrenceBefore(id, previousStart, timeline, input.startDate(), today)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Há registros anteriores à nova data de início. Escolha uma data até o primeiro registro.");
+                        "Há ocorrências anteriores à nova data de início. Escolha uma data até a primeira ocorrência.");
             }
             habit.startDate(input.startDate());
         }
         habit.update(input);
-        List<HabitSchedule> timeline = schedules.findAllByHabitId(id);
         int mask = input.weekdaysMask();
         boolean active = habit.status() == HabitStatus.ACTIVE;
-        if (startChanged && previousStart.isAfter(today)) {
+        if (startChanged && (previousStart.isAfter(today) || habit.startDate().isAfter(today))) {
             schedules.deleteAll(timeline);
             schedules.flush();
             HabitSchedule reset = schedules.save(new HabitSchedule(habit.id(), habit.startDate(), mask, active));
             return viewOf(habit, List.of(reset));
         }
-        if ((startChanged && habit.startDate().isAfter(today))
-                || mask != ScheduleRule.latest(timeline).weekdaysMask()) {
-            timeline = withChange(habit, timeline, mask, active);
+        if (mask != ScheduleRule.latest(timeline).weekdaysMask()) {
+            LocalDate effectiveFrom = habit.startDate().isAfter(today) ? habit.startDate() : today.plusDays(1);
+            timeline = withChange(habit, timeline, effectiveFrom, mask, active);
         }
         return viewOf(habit, timeline);
     }
@@ -123,18 +125,19 @@ class HabitService {
     private HabitView transition(Habit habit, HabitStatus status) {
         List<HabitSchedule> timeline = schedules.findAllByHabitId(habit.id());
         habit.status(status);
-        timeline = withChange(habit, timeline, ScheduleRule.latest(timeline).weekdaysMask(),
+        LocalDate today = LocalDate.now(clock);
+        LocalDate effectiveFrom = today.isBefore(habit.startDate()) ? habit.startDate() : today;
+        timeline = withChange(habit, timeline, effectiveFrom, ScheduleRule.latest(timeline).weekdaysMask(),
                 status == HabitStatus.ACTIVE);
         return viewOf(habit, timeline);
     }
 
     /**
-     * Registra a mudança a partir de hoje ou da data de início do hábito, o que for posterior.
-     * Se já existir um trecho nessa data, ele é substituído; trechos posteriores são removidos.
+     * Registra uma mudança a partir de {@code effectiveFrom}. Se já existir um trecho nessa data, ele é substituído
+     * (ou removido caso seja redundante em relação ao trecho imediatamente anterior); trechos posteriores são removidos.
      */
-    private List<HabitSchedule> withChange(Habit habit, List<HabitSchedule> timeline, int mask, boolean active) {
-        LocalDate today = LocalDate.now(clock);
-        LocalDate effectiveFrom = today.isBefore(habit.startDate()) ? habit.startDate() : today;
+    private List<HabitSchedule> withChange(Habit habit, List<HabitSchedule> timeline, LocalDate effectiveFrom,
+                                           int mask, boolean active) {
         List<HabitSchedule> obsolete = timeline.stream()
                 .filter(entry -> entry.effectiveFrom().isAfter(effectiveFrom))
                 .toList();
@@ -150,12 +153,42 @@ class HabitService {
                 .filter(entry -> entry.effectiveFrom().equals(effectiveFrom))
                 .findFirst()
                 .orElse(null);
+        List<HabitSchedule> prior = kept.stream()
+                .filter(entry -> entry.effectiveFrom().isBefore(effectiveFrom))
+                .toList();
+        if (!prior.isEmpty()) {
+            HabitSchedule previous = ScheduleRule.latest(prior);
+            if (previous.weekdaysMask() == mask && previous.active() == active) {
+                if (existing != null) {
+                    schedules.delete(existing);
+                    schedules.flush();
+                }
+                return prior;
+            }
+        }
         if (existing != null) {
             existing.change(mask, active);
             return kept;
         }
         HabitSchedule created = schedules.save(new HabitSchedule(habit.id(), effectiveFrom, mask, active));
         return Stream.concat(kept.stream(), Stream.of(created)).toList();
+    }
+
+    private boolean hasOccurrenceBefore(long habitId, LocalDate previousStart, List<HabitSchedule> timeline,
+                                        LocalDate newStart, LocalDate today) {
+        if (occurrences.existsByHabitIdAndOccurrenceDateBefore(habitId, newStart)) {
+            return true;
+        }
+        LocalDate lastToCheck = newStart.minusDays(1);
+        if (lastToCheck.isAfter(today)) {
+            lastToCheck = today;
+        }
+        for (LocalDate day = previousStart; !day.isAfter(lastToCheck); day = day.plusDays(1)) {
+            if (ScheduleRule.isScheduled(day, previousStart, timeline)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private HabitView viewOf(Habit habit, Collection<HabitSchedule> timeline) {

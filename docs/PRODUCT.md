@@ -151,7 +151,7 @@ O MVP web foi projetado para execução local com PostgreSQL dedicado. A adminis
 ## 11. Decisões pendentes
 
 - Definição do nome definitivo do produto (`KAIROS` adotado como nome provisório na `TK-008`).
-- Identidade visual definitiva.
+- Identidade visual definitiva (diretriz registrada para a KR-013: tema escuro com fundo preto, superfícies em tons escuros e roxos, estética moderna e reorganização significativa das informações e da experiência do usuário).
 - Regras de negócio detalhadas.
 - Validação do MVP no uso pessoal e revisão das prioridades a partir desse uso.
 - Modelo de inteligência artificial.

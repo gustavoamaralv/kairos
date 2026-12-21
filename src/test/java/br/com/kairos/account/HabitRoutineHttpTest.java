@@ -225,11 +225,13 @@ class HabitRoutineHttpTest {
         assertThat(owner.send("PATCH", "/api/habits/" + id + "/occurrences/2026-12-14",
                 "{\"completed\":true}", token, Browser.JSON).statusCode()).isEqualTo(200);
 
-        // Dia 3: quarta 2026-12-16 -> muda frequência para sexta-feira apenas ([5]). Dia 15 ficou MISSED.
+        // Dia 3: quarta 2026-12-16 -> muda frequência para sexta-feira apenas ([5]).
+        // A ocorrência do dia atual (16/12) deve ser preservada; a nova frequência vale a partir de 17/12.
         clock.set(Instant.parse("2026-12-16T15:00:00Z"));
         assertThat(owner.send("PUT", "/api/habits/" + id, """
                 {"name":"Escrever diário","startDate":"2026-12-14","frequency":"WEEKLY","weekdays":[5]}
                 """, token, Browser.JSON).statusCode()).isEqualTo(200);
+        assertThat(itemState(read(owner.get("/api/routine?date=2026-12-16")), id)).isEqualTo("PENDING");
 
         // Dia 5: sexta 2026-12-18 -> pausa o hábito (interrompe 18 em diante).
         clock.set(Instant.parse("2026-12-18T15:00:00Z"));
@@ -242,19 +244,24 @@ class HabitRoutineHttpTest {
         assertThat(owner.send("POST", "/api/habits/" + id + "/archive", "", token, Browser.JSON).statusCode())
                 .isEqualTo(200);
 
-        // Histórico: apenas 14 (DONE) e 15 (MISSED). Dias 16, 17 (não programados) e 18..21 (pausado/arquivado) não contam como MISSED.
+        // Histórico: 14 (DONE), 15 (MISSED) e 16 (MISSED, preservado no dia da mudança).
+        // Dia 17 (não programado) e 18..21 (pausado/arquivado) não contam como MISSED.
         JsonNode history = read(owner.get("/api/habits/" + id + "/history?from=2026-12-14&to=2026-12-21"));
-        assertThat(history).hasSize(2);
-        assertThat(history.get(0).path("date").asString()).isEqualTo("2026-12-15");
+        assertThat(history).hasSize(3);
+        assertThat(history.get(0).path("date").asString()).isEqualTo("2026-12-16");
         assertThat(history.get(0).path("state").asString()).isEqualTo("MISSED");
-        assertThat(history.get(1).path("date").asString()).isEqualTo("2026-12-14");
-        assertThat(history.get(1).path("state").asString()).isEqualTo("DONE");
+        assertThat(history.get(1).path("date").asString()).isEqualTo("2026-12-15");
+        assertThat(history.get(1).path("state").asString()).isEqualTo("MISSED");
+        assertThat(history.get(2).path("date").asString()).isEqualTo("2026-12-14");
+        assertThat(history.get(2).path("state").asString()).isEqualTo("DONE");
 
-        // Mesmo arquivado, permite corrigir a ocorrência passada válida de 15/12.
+        // Mesmo arquivado, permite corrigir as ocorrências passadas válidas (15/12 e 16/12).
         var fixed = owner.send("PATCH", "/api/habits/" + id + "/occurrences/2026-12-15",
                 "{\"completed\":true}", token, Browser.JSON);
         assertThat(fixed.statusCode()).isEqualTo(200);
         assertThat(read(fixed).path("state").asString()).isEqualTo("DONE");
+        assertThat(owner.send("PATCH", "/api/habits/" + id + "/occurrences/2026-12-16",
+                "{\"completed\":true}", token, Browser.JSON).statusCode()).isEqualTo(200);
 
         // Mas rejeita concluir dia não programado (17/12) ou após arquivamento (21/12).
         assertThat(owner.send("PATCH", "/api/habits/" + id + "/occurrences/2026-12-17",
@@ -307,6 +314,86 @@ class HabitRoutineHttpTest {
                 .isEqualTo(200);
         assertThat(hasItem(read(owner.get("/api/routine?date=2026-12-22")), id)).isFalse();
         assertThat(hasItem(read(owner.get("/api/routine?date=2026-12-29")), id)).isFalse();
+    }
+
+    @Test
+    void alteracaoDeRecorrenciaPreservaOcorrenciasAteODiaAtual() throws Exception {
+        Browser owner = signedIn("habito.alfa");
+        var token = owner.token();
+
+        // Hábito iniciado na semana anterior (segunda 14/12) e hábito iniciado hoje (segunda 21/12).
+        clock.set(Instant.parse("2026-12-21T15:00:00Z"));
+        long startedEarlier = createHabit(owner, token, """
+                {"name":"Revisar metas","startDate":"2026-12-14","frequency":"WEEKLY","weekdays":[1, 3]}
+                """);
+        long startedToday = createHabit(owner, token, """
+                {"name":"Beber chá","startDate":"2026-12-21","frequency":"DAILY"}
+                """);
+
+        // Hoje (segunda 21/12), altera ambos para terça e quinta ([2, 4]).
+        var updatedEarlier = owner.send("PUT", "/api/habits/" + startedEarlier, """
+                {"name":"Revisar metas","startDate":"2026-12-14","frequency":"WEEKLY","weekdays":[2, 4]}
+                """, token, Browser.JSON);
+        assertThat(updatedEarlier.statusCode()).isEqualTo(200);
+        assertThat(read(updatedEarlier).path("weekdays").toString()).isEqualTo("[2,4]");
+
+        // Múltiplas alterações no mesmo dia (inclusive ida e volta para DAILY) não apagam a ocorrência de hoje.
+        assertThat(owner.send("PUT", "/api/habits/" + startedToday, """
+                {"name":"Beber chá","startDate":"2026-12-21","frequency":"WEEKLY","weekdays":[5]}
+                """, token, Browser.JSON).statusCode()).isEqualTo(200);
+        assertThat(owner.send("PUT", "/api/habits/" + startedToday, """
+                {"name":"Beber chá","startDate":"2026-12-21","frequency":"DAILY","weekdays":[]}
+                """, token, Browser.JSON).statusCode()).isEqualTo(200);
+        assertThat(owner.send("PUT", "/api/habits/" + startedToday, """
+                {"name":"Beber chá","startDate":"2026-12-21","frequency":"WEEKLY","weekdays":[2, 4]}
+                """, token, Browser.JSON).statusCode()).isEqualTo(200);
+        assertThat(database.queryForObject(
+                "SELECT COUNT(*) FROM habit_schedule WHERE habit_id = ?", Integer.class, startedToday)).isEqualTo(2);
+
+        // Na rotina de hoje (21/12), as ocorrências continuam programadas e pendentes.
+        JsonNode routineToday = read(owner.get("/api/routine?date=2026-12-21"));
+        assertThat(itemState(routineToday, startedEarlier)).isEqualTo("PENDING");
+        assertThat(itemScheduled(routineToday, startedEarlier)).isTrue();
+        assertThat(itemState(routineToday, startedToday)).isEqualTo("PENDING");
+        assertThat(itemScheduled(routineToday, startedToday)).isTrue();
+
+        // Concluir e reabrir hoje preserva a ocorrência programada de hoje.
+        var doneToday = owner.send("PATCH", "/api/habits/" + startedToday + "/occurrences/2026-12-21",
+                "{\"completed\":true}", token, Browser.JSON);
+        assertThat(doneToday.statusCode()).isEqualTo(200);
+        assertThat(read(doneToday).path("scheduled").asBoolean()).isTrue();
+        var reopenedToday = owner.send("PATCH", "/api/habits/" + startedToday + "/occurrences/2026-12-21",
+                "{\"completed\":false}", token, Browser.JSON);
+        assertThat(reopenedToday.statusCode()).isEqualTo(200);
+        assertThat(read(reopenedToday).path("state").asString()).isEqualTo("PENDING");
+        assertThat(read(reopenedToday).path("scheduled").asBoolean()).isTrue();
+
+        // Não permite avançar startDate apagando ocorrências não realizadas (14/12, 16/12) ou pendentes de hoje (21/12).
+        assertThat(owner.send("PUT", "/api/habits/" + startedEarlier, """
+                {"name":"Revisar metas","startDate":"2026-12-15","frequency":"WEEKLY","weekdays":[2, 4]}
+                """, token, Browser.JSON).statusCode()).isEqualTo(409);
+        assertThat(owner.send("PUT", "/api/habits/" + startedToday, """
+                {"name":"Beber chá","startDate":"2026-12-22","frequency":"WEEKLY","weekdays":[2, 4]}
+                """, token, Browser.JSON).statusCode()).isEqualTo(409);
+
+        // Hábito criado hoje sem ocorrência até hoje (apenas sexta [5]) pode ter início adiado para o futuro.
+        long noOccurrenceYet = createHabit(owner, token, """
+                {"name":"Resumo semanal","startDate":"2026-12-21","frequency":"WEEKLY","weekdays":[5]}
+                """);
+        assertThat(owner.send("PUT", "/api/habits/" + noOccurrenceYet, """
+                {"name":"Resumo semanal","startDate":"2026-12-28","frequency":"WEEKLY","weekdays":[5]}
+                """, token, Browser.JSON).statusCode()).isEqualTo(200);
+
+        // Avança para terça 22/12: nova recorrência [2, 4] entra em vigor e ocorrências até 21/12 seguem no histórico.
+        clock.set(Instant.parse("2026-12-22T15:00:00Z"));
+        JsonNode routineTuesday = read(owner.get("/api/routine?date=2026-12-22"));
+        assertThat(itemState(routineTuesday, startedEarlier)).isEqualTo("PENDING");
+        assertThat(itemState(routineTuesday, startedToday)).isEqualTo("PENDING");
+
+        JsonNode historyEarlier = read(owner.get(
+                "/api/habits/" + startedEarlier + "/history?from=2026-12-14&to=2026-12-22"));
+        assertThat(historyEarlier.findValues("date").stream().map(JsonNode::asString).toList())
+                .containsExactly("2026-12-22", "2026-12-21", "2026-12-16", "2026-12-14");
     }
 
     @Test
@@ -386,6 +473,15 @@ class HabitRoutineHttpTest {
         for (JsonNode item : routineView.path("items")) {
             if (item.path("habitId").asLong() == habitId) {
                 return item.path("state").asString();
+            }
+        }
+        throw new AssertionError("Hábito " + habitId + " não encontrado na rotina: " + routineView);
+    }
+
+    private boolean itemScheduled(JsonNode routineView, long habitId) {
+        for (JsonNode item : routineView.path("items")) {
+            if (item.path("habitId").asLong() == habitId) {
+                return item.path("scheduled").asBoolean();
             }
         }
         throw new AssertionError("Hábito " + habitId + " não encontrado na rotina: " + routineView);

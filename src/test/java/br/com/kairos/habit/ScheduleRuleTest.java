@@ -41,4 +41,19 @@ class ScheduleRuleTest {
         assertThat(ScheduleRule.isScheduled(LocalDate.of(2026, 12, 21), start, timeline)).isTrue();
         assertThat(ScheduleRule.latest(timeline).effectiveFrom()).isEqualTo(LocalDate.of(2026, 12, 21));
     }
+
+    @Test
+    void mudancaFuturaPreservaProgramacaoAteODiaAtualERefleteNovaRecorrenciaEmLatest() {
+        LocalDate today = LocalDate.of(2026, 12, 21); // segunda
+        int tueThu = Weekdays.mask(List.of(2, 4));
+        List<HabitSchedule> timeline = List.of(
+                new HabitSchedule(1L, today, Weekdays.ALL, true),
+                new HabitSchedule(1L, today.plusDays(1), tueThu, true)
+        );
+
+        assertThat(ScheduleRule.isScheduled(today, today, timeline)).isTrue();
+        assertThat(ScheduleRule.isScheduled(LocalDate.of(2026, 12, 22), today, timeline)).isTrue();
+        assertThat(ScheduleRule.isScheduled(LocalDate.of(2026, 12, 23), today, timeline)).isFalse();
+        assertThat(ScheduleRule.latest(timeline).weekdaysMask()).isEqualTo(tueThu);
+    }
 }

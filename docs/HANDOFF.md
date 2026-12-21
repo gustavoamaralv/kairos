@@ -53,3 +53,14 @@
   - Aplicação atualizada iniciada em `http://127.0.0.1:8080` via `.\data\kairos-local\kairos.cmd`; Flyway aplicou a migração `V2__habits_and_routines.sql` em `kairos_local` preservando contas e tarefas existentes. Endpoints públicos retornaram HTTP 200 e rotas protegidas (`/api/tasks`, `/api/habits`, `/api/routine`) retornaram HTTP 401 sem sessão.
 - Observação operacional: o arquivo residual `.git/next-index-18172.lock` (de `18/12/2026 03:15`) foi preservado sem remoção por não interferir nas operações do Git.
 - Próxima etapa recomendada: validação funcional por Gustavo em `http://127.0.0.1:8080`, revisão da branch `feat/kr010-habits-and-routines` para posterior merge na `main` (quando autorizado) e preparação da **KR-011** (metas, hidratação e exercícios).
+
+## Finalização da KR-010
+
+- Gustavo informou a aceitação funcional inicial da KR-010. Consolidação executada na branch `feat/kr010-habits-and-routines` a partir de `99b7c96`, com árvore limpa e ausência de edição concorrente confirmada.
+- Verificação da preservação de ocorrências até o dia atual em alterações de recorrência identificou e corrigiu duas divergências em `HabitService.update`:
+  - Alterações de recorrência (`PUT /api/habits/{id}`) em hábitos já iniciados (`startDate <= today`) passaram a entrar em vigor em `today.plusDays(1)` (com remoção de trecho redundante caso a edição retorne à mesma recorrência anterior), preservando integralmente a ocorrência programada ou realizada do dia atual (`today`), enquanto hábitos com início futuro mantêm vigência desde `startDate` e transições de pausa/retomada/arquivamento mantêm efeito imediato em `max(today, startDate)`.
+  - O avanço de `startDate` passou a bloquear (`409 Conflict`) datas posteriores a qualquer ocorrência programada ou realizada até `today` (protegendo também ocorrências `MISSED` e `PENDING`, e não apenas `DONE`).
+- Testes de regressão adicionados em `HabitRoutineHttpTest` (`alteracaoDeRecorrenciaPreservaOcorrenciasAteODiaAtual` e atualização da linha do tempo em `preservaHistoricoEmMudancasDeFrequenciaPausaEArquivamentoEPermiteCorrecaoPassada`) e `ScheduleRuleTest` (`mudancaFuturaPreservaProgramacaoAteODiaAtualERefleteNovaRecorrenciaEmLatest`).
+- `.\mvnw.cmd verify` executou 16 testes com 0 falhas, 0 erros e 0 ignorados, reempacotando `target/kairos-0.1.0-SNAPSHOT.jar`.
+- Feedback de Gustavo registrado no planejamento da **KR-013** (`docs/ROADMAP.md`, `docs/PRODUCT.md`, `docs/PROJECT_STATUS.md` e `README.md`): tema escuro com fundo preto, superfícies em tons escuros e roxos, identidade moderna e melhoria significativa da organização das informações e da experiência do usuário. Nenhum redesign foi implementado nesta etapa.
+- Próxima etapa recomendada: merge autorizado da branch `feat/kr010-habits-and-routines` na `main` (e atualização do processo local `target/kairos-0.1.0-SNAPSHOT.jar` quando Gustavo desejar) seguido do início da **KR-011** (metas, hidratação e exercícios).
