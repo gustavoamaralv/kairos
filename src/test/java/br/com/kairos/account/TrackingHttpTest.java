@@ -12,6 +12,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -27,8 +29,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -49,6 +54,9 @@ class TrackingHttpTest {
     JdbcTemplate database;
 
     @Autowired
+    PlatformTransactionManager transactions;
+
+    @Autowired
     ObjectMapper json;
 
     @Autowired
@@ -61,12 +69,106 @@ class TrackingHttpTest {
         accounts.provision("progress.owner", PASSWORD);
         accounts.provision("progress.empty", PASSWORD);
         accounts.provision("reflection.owner", PASSWORD);
+        accounts.provision("quality.owner", PASSWORD);
     }
 
     @BeforeEach
     void resetClock() {
         // 2026-12-21 12:00 em America/Sao_Paulo (segunda-feira)
         clock.set(Instant.parse("2026-12-21T15:00:00Z"));
+    }
+
+    @Test
+    void historicoRespeitaDatasEBordaDe366Dias() throws Exception {
+        Browser owner = signedIn("quality.owner");
+        Token token = owner.token();
+        long daily = createGoal(owner, token, """
+                {"name":"Leitura diária","targetAmount":1,"unit":"páginas","frequency":"DAILY","startDate":"2025-12-21"}
+                """);
+        var full = read(owner.get("/api/goals/" + daily + "/history?from=2025-12-21&to=2026-12-21"));
+        assertThat(full.path("periods").size()).isEqualTo(366);
+        assertThat(full.path("periods").get(365).path("periodStart").asString()).isEqualTo("2025-12-21");
+        assertThat(owner.get("/api/goals/" + daily + "/history?from=2025-12-20&to=2026-12-21").statusCode())
+                .isEqualTo(400);
+        assertThat(owner.get("/api/goals/" + daily + "/history?periods=61").statusCode()).isEqualTo(400);
+
+        long weekly = createGoal(owner, token, """
+                {"name":"Leitura semanal","targetAmount":3,"unit":"páginas","frequency":"WEEKLY","startDate":"2026-12-14"}
+                """);
+        for (String date : new String[]{"2026-12-14", "2026-12-16", "2026-12-20"}) {
+            assertThat(owner.send("POST", "/api/goals/" + weekly + "/entries",
+                    """
+                    {"entryDate":"%s","amount":1}
+                    """.formatted(date), token, Browser.JSON).statusCode()).isEqualTo(201);
+        }
+        var partial = read(owner.get("/api/goals/" + weekly + "/history?from=2026-12-16&to=2026-12-19"));
+        assertThat(partial.path("entries").size()).isEqualTo(1);
+        assertThat(partial.path("periods").size()).isEqualTo(1);
+        assertThat(partial.path("periods").get(0).path("periodStart").asString()).isEqualTo("2026-12-14");
+        assertThat(partial.path("periods").get(0).path("achievedAmount").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void horasComparamMinutosExatosMesmoQuandoExibicaoArredonda() throws Exception {
+        Browser owner = signedIn("quality.owner");
+        Token token = owner.token();
+        long exact = createGoal(owner, token, """
+                {"name":"Uma hora","targetAmount":1,"unit":"horas","frequency":"DAILY","startDate":"2026-12-21"}
+                """);
+        long above = createGoal(owner, token, """
+                {"name":"Mais que uma hora","targetAmount":1.67,"unit":"horas","frequency":"DAILY","startDate":"2026-12-21"}
+                """);
+        for (int duration : new int[]{20, 20, 20, 40}) {
+            String links = duration == 20 ? exact + "," + above : Long.toString(above);
+            assertThat(owner.send("POST", "/api/exercises", """
+                    {"exerciseType":"Treino fictício","exerciseDate":"2026-12-21","durationMinutes":%d,"linkedGoalIds":[%s]}
+                    """.formatted(duration, links), token, Browser.JSON).statusCode()).isEqualTo(201);
+        }
+        assertThat(read(owner.get("/api/goals/" + exact)).path("currentPeriod").path("completed").asBoolean()).isTrue();
+        var period = read(owner.get("/api/goals/" + above)).path("currentPeriod");
+        assertThat(period.path("achievedAmount").asDouble()).isEqualTo(1.67);
+        assertThat(period.path("completed").asBoolean()).isFalse();
+        assertThatThrownBy(() -> database.update("""
+                INSERT INTO goal_entry (goal_id, entry_date, amount, source, recorded_at, version)
+                VALUES (?, ?, 1, 'EXERCISE', CURRENT_TIMESTAMP, 0)
+                """, above, LocalDate.of(2026, 12, 21))).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void vinculoAguardaEdicaoEmTransacaoPostgres() throws Exception {
+        assumeTrue(database.execute((org.springframework.jdbc.core.ConnectionCallback<Boolean>)
+                connection -> connection.getMetaData().getDatabaseProductName().equals("PostgreSQL")));
+        Browser owner = signedIn("quality.owner");
+        Token token = owner.token();
+        long goal = createGoal(owner, token, """
+                {"name":"Concorrência fictícia","targetAmount":1,"unit":"minutos","frequency":"DAILY","startDate":"2026-12-21"}
+                """);
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var pending = new TransactionTemplate(transactions).execute(status -> {
+                database.queryForObject("SELECT id FROM goal WHERE id = ? FOR UPDATE", Long.class, goal);
+                var exercise = executor.submit(() -> owner.send("POST", "/api/exercises", """
+                        {"exerciseType":"Vínculo concorrente fictício","exerciseDate":"2026-12-21",
+                         "durationMinutes":10,"linkedGoalIds":[%d]}
+                        """.formatted(goal), token, Browser.JSON));
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                boolean waiting = false;
+                while (!exercise.isDone() && System.nanoTime() < deadline && !waiting) {
+                    waiting = Boolean.TRUE.equals(database.queryForObject("""
+                            SELECT EXISTS (SELECT 1 FROM pg_locks
+                            WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))
+                            """, Boolean.class));
+                    if (!waiting) java.util.concurrent.locks.LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(25));
+                }
+                assertThat(waiting).isTrue();
+                database.update("UPDATE goal SET unit = 'páginas' WHERE id = ?", goal);
+                return exercise;
+            });
+            assertThat(pending.get(10, TimeUnit.SECONDS).statusCode()).isEqualTo(400);
+        }
+        assertThat(database.queryForObject("SELECT count(*) FROM goal_entry WHERE goal_id = ?", Long.class, goal))
+                .isZero();
+        assertThat(database.queryForObject("SELECT count(*) FROM exercise_entry WHERE exercise_type = ?",
+                Long.class, "Vínculo concorrente fictício")).isZero();
     }
 
     @Test

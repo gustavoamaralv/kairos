@@ -24,5 +24,4 @@ interface GoalEntryRepository extends JpaRepository<GoalEntry, Long> {
 
     List<GoalEntry> findAllByExerciseIdIn(Collection<Long> exerciseIds);
 
-    void deleteAllByExerciseId(long exerciseId);
 }

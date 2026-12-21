@@ -213,7 +213,7 @@ public class RoutineService {
     private static RoutineItem item(Habit habit, LocalDate date, LocalDate today, boolean scheduled,
                                     boolean completed) {
         return new RoutineItem(habit.id(), habit.name(), habit.description(), habit.category(),
-                habit.scheduledTime(), habit.durationMinutes(), state(date, today, completed), scheduled);
+                habit.scheduledTime(), habit.durationMinutes(), state(date, today, completed), scheduled, habit.status());
     }
 
     private static OccurrenceState state(LocalDate date, LocalDate today, boolean completed) {

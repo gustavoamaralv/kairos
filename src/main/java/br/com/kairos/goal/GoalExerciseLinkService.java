@@ -52,6 +52,13 @@ public class GoalExerciseLinkService {
         List<GoalEntry> existing = entries.findAllByExerciseId(exerciseId);
         Map<Long, GoalEntry> existingByGoal = existing.stream()
                 .collect(Collectors.toMap(GoalEntry::goalId, Function.identity()));
+        Set<Long> affectedIds = new LinkedHashSet<>(desiredIds);
+        affectedIds.addAll(existingByGoal.keySet());
+        if (affectedIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Goal> lockedGoals = goals.findAllForUpdateByOwnerIdAndIdInOrderByIdAsc(ownerId, affectedIds).stream()
+                .collect(Collectors.toMap(Goal::id, Function.identity()));
 
         List<GoalEntry> toDelete = existing.stream()
                 .filter(entry -> !desiredIds.contains(entry.goalId()))
@@ -68,8 +75,10 @@ public class GoalExerciseLinkService {
         String trimmedLabel = trimLabel(exerciseLabel);
         List<LinkedGoalSummary> linked = new ArrayList<>();
         for (Long goalId : desiredIds) {
-            Goal goal = goals.findByIdAndOwnerId(goalId, ownerId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Meta vinculada não encontrada."));
+            Goal goal = lockedGoals.get(goalId);
+            if (goal == null) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Meta vinculada não encontrada.");
+            }
             ExerciseGoalMetric metric = ExerciseGoalMetric.classify(goal.unit());
             if (!metric.isExerciseCompatible()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -103,12 +112,6 @@ public class GoalExerciseLinkService {
                     goal.id(), goal.name(), goal.unit(), metric, GoalPeriod.displayAmount(amount)));
         }
         return linked;
-    }
-
-    @Transactional
-    public void removeExerciseLinks(long exerciseId) {
-        entries.deleteAllByExerciseId(exerciseId);
-        entries.flush();
     }
 
     @Transactional(readOnly = true)

@@ -325,7 +325,7 @@ function setActiveView(view, { focusHeading = false } = {}) {
 }
 
 function exerciseWeek(date) {
-    const start = shiftIsoDate(date, -((parseIsoDate(date).getDay() + 6) % 7));
+    const start = shiftIsoDate(date, -((parseIsoDate(date).getUTCDay() + 6) % 7));
     const end = shiftIsoDate(start, 6);
     return [start, end < serverToday ? end : serverToday];
 }
@@ -337,45 +337,54 @@ async function loadExerciseWeek(date) {
 
 async function loadTodayContext(date = selectedDate) {
     const query = date ? `?date=${encodeURIComponent(date)}` : '';
-    const sameWeek = date && selectedDate && exerciseWeek(date)[0] === exerciseWeek(selectedDate)[0];
-    const [loadedRoutine, loadedHydration, loadedGoals, loadedExercises, loadedUpcoming, loadedHydrationInsights] = await Promise.all([
-        request(`/api/routine${query}`),
-        request(`/api/hydration${query}`),
-        request(`/api/goals${query}`),
-        sameWeek ? Promise.resolve(weeklyExercises) : loadExerciseWeek(date),
-        request('/api/routine/upcoming'),
-    ]);
-    routine = loadedRoutine;
-    upcoming = loadedUpcoming;
-    todayHydration = loadedHydration;
-    todayGoals = loadedGoals;
-    const dayChanged = serverToday !== routine.today;
+    routine = await request(`/api/routine${query}`);
     serverToday = routine.today;
     selectedDate = routine.date;
-    weeklyExercises = dayChanged ? await loadExerciseWeek(selectedDate) : loadedExercises;
-    todayExercises = weeklyExercises.filter((item) => item.exerciseDate === selectedDate);
     find('routine-date').value = selectedDate;
-    if (hydrationDate === selectedDate) {
-        hydrationDay = loadedHydration;
-        renderHydration();
-    }
-    if (!editingHabitId && !find('habit-start').value) {
-        find('habit-start').value = serverToday;
-    }
     renderRoutine();
+    if (find('day-extras').open && !find('day-extras').hidden) await loadDayExtras();
 }
 
-async function loadGoalsData() {
-    const [currentGoals, dateGoals] = await Promise.all([
-        request('/api/goals'),
-        selectedDate && selectedDate !== serverToday
-            ? request(`/api/goals?date=${encodeURIComponent(selectedDate)}`)
-            : Promise.resolve(null),
+async function loadDayExtras() {
+    const query = `?date=${encodeURIComponent(selectedDate)}`;
+    [todayHydration, todayGoals, weeklyExercises, upcoming] = await Promise.all([
+        request(`/api/hydration${query}`),
+        request(`/api/goals${query}`),
+        loadExerciseWeek(selectedDate),
+        request('/api/routine/upcoming'),
     ]);
-    goals = currentGoals;
-    todayGoals = dateGoals ?? currentGoals;
-    renderGoals();
+    todayExercises = weeklyExercises.filter((item) => item.exerciseDate === selectedDate);
+    renderDayExtras();
+}
+
+function renderDayExtras() {
+    renderTodayHydration();
     renderTodayGoals();
+    renderTodayExercises();
+    renderTodayTasks({ agenda: false });
+}
+
+async function openView(view) {
+    setActiveView(view, { focusHeading: true });
+    if (view === 'habits') {
+        habits = await request('/api/habits');
+        renderHabits();
+        refreshSuggestionLists();
+    } else if (view === 'goals') {
+        await loadGoalsData();
+    } else if (view === 'hydration') {
+        await loadHydrationData(hydrationDate, { reloadHistory: true });
+    } else if (view === 'exercises') {
+        await Promise.all([loadExercisesData(), loadGoalsData()]);
+    } else if (view === 'progress') {
+        await loadProgress();
+    } else if (view === 'today' && find('day-extras').open) {
+        await loadDayExtras();
+    }
+}
+async function loadGoalsData() {
+    goals = await request('/api/goals');
+    renderGoals();
     renderExerciseGoalOptions();
     refreshSuggestionLists();
     if (detailGoalId !== null) {
@@ -420,50 +429,17 @@ async function loadExercisesData() {
     if (from) params.set('from', from);
     if (to) params.set('to', to);
     const query = params.toString() ? `?${params.toString()}` : '';
-    const [weekFrom, weekTo] = exerciseWeek(selectedDate);
-    const coversWeek = (!from && !to) || (from && from <= weekFrom && (!to || to >= weekTo));
-    const [loadedExercises, week] = await Promise.all([
-        request(`/api/exercises${query}`),
-        coversWeek ? Promise.resolve(null) : loadExerciseWeek(selectedDate),
-    ]);
-    exercises = loadedExercises;
-    weeklyExercises = week ?? exercises.filter((item) => item.exerciseDate >= weekFrom && item.exerciseDate <= weekTo);
-    todayExercises = weeklyExercises.filter((item) => item.exerciseDate === selectedDate);
+    exercises = await request(`/api/exercises${query}`);
     renderExercises();
-    renderTodayExercises();
     refreshSuggestionLists();
 }
 
 async function showApp(session) {
-    const [loadedTasks, loadedHabits, loadedRoutine, loadedGoals, loadedHydration, loadedHydrationHistory, loadedExercises, loadedUpcoming, loadedHydrationInsights] =
-        await Promise.all([
-            request('/api/tasks'),
-            request('/api/habits'),
-            request('/api/routine'),
-            request('/api/goals'),
-            request('/api/hydration'),
-            request('/api/hydration/history'),
-            request('/api/exercises'),
-            request('/api/routine/upcoming'),
-            request(insightsPath('HYDRATION', 0)),
-        ]);
-    tasks = loadedTasks;
-    habits = loadedHabits;
-    routine = loadedRoutine;
-    goals = loadedGoals;
-    todayGoals = loadedGoals;
-    todayHydration = loadedHydration;
-    hydrationDay = loadedHydration;
-    hydrationHistory = loadedHydrationHistory;
-    hydrationInsights = loadedHydrationInsights;
-    exercises = loadedExercises;
+    [tasks, routine] = await Promise.all([request('/api/tasks'), request('/api/routine')]);
     serverToday = routine.today;
     selectedDate = routine.date;
-    hydrationDate = hydrationDay.date;
-    const [weekFrom, weekTo] = exerciseWeek(selectedDate);
-    weeklyExercises = exercises.filter((item) => item.exerciseDate >= weekFrom && item.exerciseDate <= weekTo);
-    todayExercises = weeklyExercises.filter((item) => item.exerciseDate === selectedDate);
-    upcoming = loadedUpcoming;
+    hydrationDate = serverToday;
+    find('day-extras').open = false;
     find('progress-filter').reset();
     find('progress-from').value = shiftIsoDate(serverToday, -6);
     find('progress-to').value = serverToday;
@@ -501,19 +477,8 @@ async function showApp(session) {
     setHabitFilter('ACTIVE');
     setGoalFilter('ACTIVE');
     setActiveView('today');
-    renderAll();
-}
-
-function renderAll() {
     renderRoutine();
     renderTasks();
-    renderHabits();
-    renderGoals();
-    renderHydration();
-    renderHydrationHistory();
-    renderExercises();
-    renderExerciseGoalOptions();
-    refreshSuggestionLists();
 }
 
 async function run(control, action, { login = false } = {}) {
@@ -575,13 +540,7 @@ function renderRoutine() {
     routineList.replaceChildren(...routine.items.map((item) => renderRoutineItem(item, isFuture)));
     const emptyBox = find('routine-empty');
     emptyBox.hidden = routine.items.length > 0;
-    find('routine-empty-text').textContent = habits.length
-        ? 'Nenhum hábito programado para esta data.'
-        : 'Você ainda não cadastrou hábitos recorrentes.';
-
-    renderTodayHydration();
-    renderTodayGoals();
-    renderTodayExercises();
+    find('routine-empty-text').textContent = 'Nenhum hábito programado para esta data.';
     renderTodayTasks();
 }
 
@@ -626,7 +585,7 @@ function renderRoutineItem(item, isFuture) {
     const historyBtn = row.querySelector('.routine-history');
     historyBtn.setAttribute('aria-label', `Ver histórico de ${item.name}`);
     historyBtn.addEventListener('click', () => run(historyBtn, async () => {
-        setActiveView('habits');
+        await openView('habits');
         await openHistory(item.habitId);
     }));
 
@@ -656,7 +615,7 @@ function renderTodayGoals() {
         ? `${completed} de ${plural(active.length, 'meta atingida', 'metas atingidas')} no período`
         : 'Acompanhe suas metas diárias, semanais e mensais.';
 
-    const visible = active.slice(0, 5);
+    const visible = active;
     todayGoalsList.replaceChildren(...visible.map((goal) => {
         const row = find('today-goal-template').content.firstElementChild.cloneNode(true);
         const period = goal.currentPeriod;
@@ -678,7 +637,7 @@ function renderTodayExercises() {
     find('today-exercises-summary').textContent = todayExercises.length
         ? `Na data selecionada · ${plural(todayExercises.length, 'atividade', 'atividades')} · ${totalMinutes} min`
         : 'Sem atividades registradas nesta data.';
-    const visible = todayExercises.slice(0, 4);
+    const visible = todayExercises;
     todayExercisesList.replaceChildren(...visible.map((item) => {
         const row = find('today-exercise-template').content.firstElementChild.cloneNode(true);
         row.querySelector('.compact-title').textContent = item.exerciseType;
@@ -751,16 +710,15 @@ function agendaRow(item) {
     const meta = row.querySelector('.task-meta');
     meta.textContent = (habit ? 'Hábito' : 'Tarefa') + (meta.textContent ? ' · ' + meta.textContent : '');
     if (habit) {
-        const source = habits.find(h => h.id === item.habitId);
-        if (source && source.status !== 'ARCHIVED') {
+        if (item.habitStatus !== 'ARCHIVED') {
             const edit = progressElement('button', 'Editar', 'quiet');
             edit.type = 'button';
             edit.setAttribute('aria-label', 'Editar hábito ' + item.name);
-            edit.addEventListener('click', () => {
-                if (busy) return;
-                setActiveView('habits');
-                editHabit(source);
-            });
+            edit.addEventListener('click', () => run(edit, async () => {
+                await openView('habits');
+                const source = habits.find(h => h.id === item.habitId);
+                if (source && source.status !== 'ARCHIVED') editHabit(source);
+            }));
             row.querySelector('.task-actions').append(edit);
         }
     }
@@ -810,14 +768,17 @@ function renderAgenda() {
     }
 }
 
-function renderTodayTasks() {
-    if (!find('today-view').hidden && !find('agenda').hidden) renderAgenda();
-    else delete find('hours').dataset.date;
+function renderTodayTasks({ agenda = true } = {}) {
+    if (agenda) {
+        if (!find('today-view').hidden && !find('agenda').hidden) renderAgenda();
+        else delete find('hours').dataset.date;
+    }
+    if (!find('day-extras').open || find('day-extras').hidden) return;
     const openTasks = tasks.filter((task) => !task.completed);
     const completed = tasks.filter((task) => task.completed);
     find('today-tasks-summary').textContent =
         `${plural(openTasks.length, 'pendente', 'pendentes')} · ${plural(completed.length, 'concluída', 'concluídas')}`;
-    const visible = [...openTasks.slice(0, 6), ...completed.slice(0, 3)];
+    const visible = [...openTasks, ...completed];
     todayTasksList.replaceChildren(...visible.map((task) => {
         const row = find('today-task-template').content.firstElementChild.cloneNode(true);
         row.querySelector('.compact-title').textContent = task.title;
@@ -850,8 +811,8 @@ function renderUpcoming(openTasks) {
         .sort((a, b) => (a.scheduledDate ?? 'z').localeCompare(b.scheduledDate ?? 'z') || a.scheduledTime.localeCompare(b.scheduledTime));
     const rows = [
         ...upcoming.flatMap((day) => day.items.map((habit) =>
-            `${formatShortDate(day.date)} · ${habit.scheduledTime?.slice(0, 5) ?? 'Sem horário'} · ${habit.name}`)).slice(0, 6),
-        ...timedTasks.slice(0, 4).map((task) => `${task.scheduledTime.slice(0, 5)} · ${task.title} (${task.scheduledDate ? formatCompactDate(task.scheduledDate) : 'sem data'})`),
+            `${formatShortDate(day.date)} · ${habit.scheduledTime?.slice(0, 5) ?? 'Sem horário'} · ${habit.name}`)),
+        ...timedTasks.map((task) => `${task.scheduledTime.slice(0, 5)} · ${task.title} (${task.scheduledDate ? formatCompactDate(task.scheduledDate) : 'sem data'})`),
     ];
     find('upcoming-list').replaceChildren(...rows.map((text) => progressElement('li', text)));
     find('upcoming-empty').hidden = rows.length > 0;
@@ -928,7 +889,7 @@ function renderActivityCalendar(days) {
         calendar.append(progressElement('h3', formatter.format(first)));
         ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].forEach((day) =>
             grid.append(progressElement('li', day, 'calendar-weekday')));
-        for (let index = 0; index < (first.getDay() + 6) % 7; index++) {
+        for (let index = 0; index < (first.getUTCDay() + 6) % 7; index++) {
             const spacer = progressElement('li');
             spacer.setAttribute('aria-hidden', 'true');
             grid.append(spacer);
@@ -1972,9 +1933,15 @@ logout.addEventListener('click', () => run(logout, async () => {
 
 navButtons.forEach((button) => button.addEventListener('click', () => {
     if (busy) return;
-    setActiveView(button.dataset.view, { focusHeading: true });
-    if (button.dataset.view === 'progress') run(null, loadProgress);
+    run(null, () => openView(button.dataset.view));
 }));
+
+find('day-extras').addEventListener('toggle', () => {
+    if (find('day-extras').open && !busy) run(null, loadDayExtras);
+});
+find('day-extras').querySelector('summary').addEventListener('click', (event) => {
+    if (busy) event.preventDefault();
+});
 
 find('progress-period').addEventListener('change', syncProgressFilter);
 find('progress-filter').addEventListener('submit', (event) => {
@@ -1990,18 +1957,17 @@ find('routine-date').addEventListener('change', (event) => {
     event.target.value = selectedDate;
     if (value) run(event.target, () => loadTodayContext(value));
 });
-find('go-create-habit').addEventListener('click', () => { if (!busy) setActiveView('habits', { focusHeading: true }); });
-find('open-tasks').addEventListener('click', () => { if (!busy) setActiveView('tasks', { focusHeading: true }); });
-find('open-goals').addEventListener('click', () => { if (!busy) setActiveView('goals', { focusHeading: true }); });
-find('open-hydration').addEventListener('click', () => { if (!busy) setActiveView('hydration', { focusHeading: true }); });
-find('open-exercises').addEventListener('click', () => { if (!busy) setActiveView('exercises', { focusHeading: true }); });
+find('go-create-habit').addEventListener('click', () => { if (!busy) run(null, () => openView('habits')); });
+find('open-tasks').addEventListener('click', () => { if (!busy) run(null, () => openView('tasks')); });
+find('open-goals').addEventListener('click', () => { if (!busy) run(null, () => openView('goals')); });
+find('open-hydration').addEventListener('click', () => { if (!busy) run(null, () => openView('hydration')); });
+find('open-exercises').addEventListener('click', () => { if (!busy) run(null, () => openView('exercises')); });
 
 todayWaterButtons.forEach((button) => button.addEventListener('click', () => run(button, async () => {
     const amountMl = Number(button.dataset.todayWater);
     await request('/api/hydration/entries', { method: 'POST', body: { date: selectedDate, amountMl } });
     todayHydration = await request(`/api/hydration?date=${encodeURIComponent(selectedDate)}`);
     renderTodayHydration();
-    await loadHydrationData(hydrationDate, { reloadHistory: true });
     notice(`${formatMl(amountMl)} adicionados.`);
 })));
 

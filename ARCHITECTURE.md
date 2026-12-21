@@ -60,6 +60,10 @@ Registros inexistentes ou de outra conta retornam 404. Autenticação ausente re
 
 O Progresso carrega ocorrências, registros e metas em lotes limitados por intervalo e pela conta da sessão. Os períodos de meta acumulam desde o início do período até a data final solicitada. O histórico por data de conclusão das tarefas permanece indisponível, pois o modelo de tarefas registra apenas o estado atual.
 
+O histórico de metas aceita até 60 períodos por contagem ou até 366 datas inclusivas por intervalo explícito. Por intervalo, devolve os períodos de calendário que o interceptam e acumula somente os registros dentro das datas pedidas. Os limites canônicos do período preservam a referência das anotações. A conclusão usa valores exatos, com minutos inteiros nos registros de exercícios associados a metas em horas. A API arredonda os valores de exibição após determinar o atingimento.
+
+Edição e arquivamento de metas, mudanças de progresso manual e sincronização de exercícios usam o mesmo bloqueio por meta. Vínculos múltiplos são bloqueados por ordem crescente de ID. Atualizações do mesmo exercício são serializadas por seu ID. A V6 mantém as chaves estrangeiras e a unicidade do vínculo e exige correspondência entre origem do registro e presença do exercício. A titularidade e a compatibilidade de unidade são validadas na aplicação durante a transação.
+
 ### Sequências e anotações
 
 O endpoint autenticado `GET /api/activity-insights/{kind}/{subjectId}` retorna a sequência atual, a maior sequência e as anotações da atividade. Use `HABIT` ou `GOAL` com o identificador da atividade e `HYDRATION/0` para a hidratação da conta. `PUT` e `DELETE` em `/notes/{date}` salvam ou removem uma anotação pela data local da ocorrência ou do início do período de meta.
@@ -82,6 +86,8 @@ A leitura do FinanceControl foi limitada aos arquivos versionados acessíveis pe
 O FinanceControl referencia Java 25. O KAIROS usa Spring Boot 4.2.1 com `--release 21`. Os scripts Maven Wrapper vêm da distribuição Apache 3.3.4, com Maven 3.10.3 e checksum fixado. [Requisitos do Spring Boot](https://docs.spring.io/spring-boot/system-requirements.html) · [Apache Maven Wrapper](https://maven.apache.org/tools/wrapper/)
 
 ## Agenda diária — KR-013.2
+
+A agenda abre com as tarefas e a rotina da data de referência. Os resumos e históricos secundários carregam sob demanda. A semana de exercícios começa na segunda-feira e usa datas de calendário delimitadas pelo dia informado pelo servidor, em `America/Sao_Paulo` na configuração padrão.
 
 A V5 adiciona task.scheduled_date como DATE opcional, sem valor padrão. O campo scheduledDate do JSON usa o formato AAAA-MM-DD. POST e PUT aceitam ausência ou null para uma tarefa sem data. PUT substitui os campos editáveis. PATCH de conclusão não altera a programação. A data de conclusão real continua indisponível.
 

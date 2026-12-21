@@ -1,5 +1,15 @@
 # Continuidade do KAIROS
 
+## KR-014.2B — Qualidade e desempenho
+
+- Início na branch `fix/kr014-security-and-quality`, com árvore limpa em `419bab1` e exclusividade confirmada nesta sessão. Escopo M1 a M5 e B1 a B2. Testes e medições usam somente dados fictícios.
+- Checkpoint de implementação. Semana calculada em datas de calendário. Histórico explícito sem corte em 60 períodos, com registros restritos ao intervalo. Conclusão de metas compara valores exatos. O PostgreSQL observou o vínculo concorrente aguardando a edição e rejeitou a nova unidade incompatível sem gravar exercício ou progresso.
+- A agenda passou de 9 para 2 chamadas de dados iniciais. Ensaio com dois JARs em loopback, mesmo PostgreSQL descartável com 200 tarefas e 500 exercícios adicionados, três aquecimentos e cinco medições por versão. Os corpos passaram de 342.361 para 92.642 bytes e a mediana HTTP passou de 61,0 para 22,7 ms. Os dois JARs retornaram as mesmas 200 tarefas. A medição cobre as chamadas em paralelo, sem tempo de login, rede externa ou renderização do navegador. Saída local em `target/kr014b-build/http-benchmark.txt`.
+- Índices V6. Em PostgreSQL com 8.000 linhas fictícias por tabela de vigência, o catálogo confirmou as mesmas chaves e 270.336 bytes para cada índice duplicado. `EXPLAIN (ANALYZE, BUFFERS)` confirmou que as consultas de última vigência continuaram com varredura regressiva, usando os índices das restrições únicas após a remoção. As restrições originais de identidade do vínculo permanecem, e a V6 rejeita incoerência entre origem e presença do exercício. Impor titularidade no banco exigiria redundância ou gatilho. A validação transacional por titular permanece na aplicação.
+- Validação técnica. H2 aprovou 35 testes e pulou o teste exclusivo de PostgreSQL. PostgreSQL 17.9 descartável aprovou 36 testes. Sem falhas ou erros em ambas as suítes. Dois testes Node passaram em cada fuso testado (`America/Sao_Paulo` e `Pacific/Auckland`). A passagem V5–V6 preservou os dois registros fictícios de teste em um esquema isolado. Os processos descartáveis foram encerrados.
+- JAR em `target/kr014b-build/target/kairos-0.1.0-SNAPSHOT.jar`, SHA-256 `99b53c6a9a66bf9f398432aeda50993b35b01d742b33c439aa97e448c624478c`. As correções de segurança da KR-014.2A foram preservadas e sua suíte integrou a regressão.
+- A V6 deve ser precedida por verificação de vínculos existentes e janela de manutenção antes de atingir um ambiente persistente. A agenda ainda transfere a lista completa de tarefas. O ensaio não mediu perfis muito maiores nem renderização visual.
+
 ## KR-014.2A — Correções de segurança
 
 - Início em 21/12/2026. Gustavo confirmou a exclusividade de escrita. A árvore estava limpa, a `main` local coincidia com a referência consultada no GitHub (`c7d86bf`) e a branch `fix/kr014-security-and-quality` foi criada dessa base.

@@ -97,7 +97,7 @@ public class ExerciseService {
 
     @Transactional
     ExerciseView update(long ownerId, long id, ExerciseInput input) {
-        ExerciseEntry entry = ownedExercise(ownerId, id);
+        ExerciseEntry entry = ownedExerciseForUpdate(ownerId, id);
         LocalDate today = LocalDate.now(clock);
         validateExerciseDate(input.exerciseDate(), today);
         entry.update(input);
@@ -109,9 +109,14 @@ public class ExerciseService {
 
     @Transactional
     void delete(long ownerId, long id) {
-        ExerciseEntry entry = ownedExercise(ownerId, id);
-        goalLinks.removeExerciseLinks(entry.id());
+        ExerciseEntry entry = ownedExerciseForUpdate(ownerId, id);
+        goalLinks.syncExerciseLinks(ownerId, id, entry.exerciseDate(), entry.durationMinutes(), null, List.of());
         exercises.delete(entry);
+    }
+
+    private ExerciseEntry ownedExerciseForUpdate(long ownerId, long id) {
+        return exercises.findForUpdateByIdAndOwnerId(id, ownerId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercício não encontrado."));
     }
 
     private ExerciseEntry ownedExercise(long ownerId, long id) {

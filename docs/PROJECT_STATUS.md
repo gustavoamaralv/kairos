@@ -8,9 +8,9 @@
 | Desenvolvedor | Gustavo Amaral |
 | Última atualização | 21/12/2026 |
 | Fase atual | MVP web para uso pessoal |
-| Atividade atual | KR-014.2A — Correções de segurança |
+| Atividade atual | KR-014.2B — Qualidade e desempenho |
 | Etapa atual | Validação técnica local concluída |
-| Situação | Suítes H2 e PostgreSQL descartável aprovadas. Validação da futura hospedagem pendente. [Evidências](HANDOFF.md) |
+| Situação | Correções verificadas em H2 e PostgreSQL descartável, com concorrência no PostgreSQL. V6 validada no ambiente de teste. [Evidências](HANDOFF.md) |
 
 ## 2. Ambiente de desenvolvimento
 
@@ -433,7 +433,7 @@ Não foi necessário modificar a codificação desse arquivo.
 
 ## 11. Próxima atividade
 
-A KR-014.2A tem validação técnica local. A futura hospedagem requer verificação da topologia, dos limites na borda e de backup e restauração. [Operação segura](SECURITY_OPERATIONS.md)
+A KR-014.2B tem validação técnica local. Antes de aplicar a V6 em um ambiente persistente, verifique a integridade dos vínculos existentes e a janela de manutenção. A futura hospedagem requer verificação da topologia, dos limites na borda e de backup e restauração. [Operação segura](SECURITY_OPERATIONS.md)
 
 ## 12. Manutenção deste documento
 

@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -190,7 +191,7 @@ public class GoalService {
 
     @Transactional
     GoalView archive(long ownerId, long id) {
-        Goal goal = ownedGoal(ownerId, id);
+        Goal goal = ownedGoalForUpdate(ownerId, id);
         requireActive(goal);
         LocalDate today = LocalDate.now(clock);
         goal.archive(today);
@@ -199,7 +200,7 @@ public class GoalService {
 
     @Transactional
     GoalEntryView addManualEntry(long ownerId, long goalId, GoalEntryInput input) {
-        Goal goal = ownedGoal(ownerId, goalId);
+        Goal goal = ownedGoalForUpdate(ownerId, goalId);
         requireActive(goal);
         LocalDate today = LocalDate.now(clock);
         validateEntryDate(goal, input.entryDate(), today);
@@ -210,7 +211,7 @@ public class GoalService {
 
     @Transactional
     GoalEntryView updateManualEntry(long ownerId, long goalId, long entryId, GoalEntryInput input) {
-        Goal goal = ownedGoal(ownerId, goalId);
+        Goal goal = ownedGoalForUpdate(ownerId, goalId);
         GoalEntry entry = entries.findByIdAndGoalId(entryId, goal.id())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Registro de progresso não encontrado."));
         if (entry.source() == GoalEntrySource.EXERCISE) {
@@ -231,7 +232,7 @@ public class GoalService {
 
     @Transactional
     void deleteManualEntry(long ownerId, long goalId, long entryId) {
-        Goal goal = ownedGoal(ownerId, goalId);
+        Goal goal = ownedGoalForUpdate(ownerId, goalId);
         GoalEntry entry = entries.findByIdAndGoalId(entryId, goal.id())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Registro de progresso não encontrado."));
         if (entry.source() == GoalEntrySource.EXERCISE) {
@@ -252,6 +253,8 @@ public class GoalService {
 
         LocalDate fromPeriodStart;
         LocalDate toPeriodStart;
+        LocalDate rangeFrom = goal.startDate();
+        LocalDate rangeTo = today;
         if (requestedFrom != null || requestedTo != null) {
             LocalDate to = requestedTo == null ? today : requestedTo;
             LocalDate from = requestedFrom == null ? to.minusDays(29) : requestedFrom;
@@ -259,6 +262,8 @@ public class GoalService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "Informe um período até hoje, com no máximo 366 dias.");
             }
+            rangeFrom = from.isAfter(rangeFrom) ? from : rangeFrom;
+            rangeTo = to;
             fromPeriodStart = GoalPeriod.startOf(from, goal.frequency());
             toPeriodStart = GoalPeriod.startOf(to, goal.frequency());
         } else {
@@ -283,25 +288,24 @@ public class GoalService {
             toPeriodStart = currentPeriodStart;
         }
 
-        if (fromPeriodStart.isAfter(toPeriodStart)) {
+        if (rangeFrom.isAfter(rangeTo) || fromPeriodStart.isAfter(toPeriodStart)) {
             return new GoalHistoryView(goal.id(), goal.name(), goal.unit(), goal.frequency(), goal.status(),
                     goal.startDate(), goal.archivedAt(), today, List.of(), List.of());
         }
 
-        LocalDate queryFrom = fromPeriodStart;
-        LocalDate queryTo = GoalPeriod.endOf(toPeriodStart, goal.frequency());
+        LocalDate queryFrom = fromPeriodStart.isAfter(rangeFrom) ? fromPeriodStart : rangeFrom;
         List<GoalEntry> rangeEntries = entries.findAllByGoalIdAndEntryDateBetweenOrderByEntryDateDescIdDesc(
-                goalId, queryFrom, queryTo);
+                goalId, queryFrom, rangeTo);
+        Map<LocalDate, List<GoalEntry>> byPeriod = rangeEntries.stream()
+                .collect(Collectors.groupingBy(entry -> GoalPeriod.startOf(entry.entryDate(), goal.frequency())));
 
         List<GoalPeriodSummary> periods = new ArrayList<>();
         LocalDate cursor = toPeriodStart;
-        int guard = 0;
-        while (!cursor.isBefore(fromPeriodStart) && guard < HISTORY_MAX_PERIODS) {
+        while (!cursor.isBefore(fromPeriodStart)) {
             LocalDate pStart = cursor;
             LocalDate pEnd = GoalPeriod.endOf(pStart, goal.frequency());
-            periods.add(summarizePeriod(pStart, pEnd, timeline, rangeEntries));
+            periods.add(summarizePeriod(goal, pStart, pEnd, timeline, byPeriod.getOrDefault(pStart, List.of())));
             cursor = GoalPeriod.previousStart(cursor, goal.frequency());
-            guard++;
         }
 
         List<GoalEntryView> entryViews = rangeEntries.stream().map(GoalEntryView::from).toList();
@@ -328,7 +332,7 @@ public class GoalService {
         for (LocalDate date = initial; !date.isAfter(last); date = GoalPeriod.nextStart(date, frequency)) {
             LocalDate end = GoalPeriod.endOf(date, frequency);
             boolean closed = end.isBefore(today) && !end.isAfter(last);
-            boolean achieved = summarizePeriod(date, end, timeline, periods.getOrDefault(date, List.of())).completed();
+            boolean achieved = summarizePeriod(goal, date, end, timeline, periods.getOrDefault(date, List.of())).completed();
             streaks.record(achieved, closed);
         }
         return streaks.summary();
@@ -347,7 +351,7 @@ public class GoalService {
         if (!end.isBefore(today) || (goal.archivedAt() != null && end.isAfter(goal.archivedAt()))) {
             return false;
         }
-        return !summarizePeriod(periodStart, end, targets.findAllByGoalIdOrderByEffectiveFromAsc(goalId),
+        return !summarizePeriod(goal, periodStart, end, targets.findAllByGoalIdOrderByEffectiveFromAsc(goalId),
                 entries.findAllByGoalIdAndEntryDateBetweenOrderByEntryDateDescIdDesc(goalId, periodStart, end))
                 .completed();
     }
@@ -382,7 +386,7 @@ public class GoalService {
             for (LocalDate start = GoalPeriod.startOf(first, goal.frequency()); !start.isAfter(last);
                  start = GoalPeriod.nextStart(start, goal.frequency())) {
                 LocalDate end = GoalPeriod.endOf(start, goal.frequency());
-                periods.add(summarizePeriod(start, end, timelines.get(goal.id()),
+                periods.add(summarizePeriod(goal, start, end, timelines.get(goal.id()),
                         byPeriod.getOrDefault(start, List.of())));
             }
             return new GoalTrend(goal.id(), goal.name(), goal.unit(), periods);
@@ -448,7 +452,7 @@ public class GoalService {
         LocalDate periodStart = GoalPeriod.startOf(referenceDate, goal.frequency());
         LocalDate periodEnd = GoalPeriod.endOf(periodStart, goal.frequency());
         boolean startedInPeriod = !goal.startDate().isAfter(periodEnd);
-        GoalPeriodSummary summary = summarizePeriod(periodStart, periodEnd, timeline, candidateEntries);
+        GoalPeriodSummary summary = summarizePeriod(goal, periodStart, periodEnd, timeline, candidateEntries);
 
         GoalTarget latest = GoalPeriod.latestTarget(timeline);
         BigDecimal nextTargetAmount = null;
@@ -479,21 +483,34 @@ public class GoalService {
         );
     }
 
-    private GoalPeriodSummary summarizePeriod(LocalDate periodStart, LocalDate periodEnd,
+    private GoalPeriodSummary summarizePeriod(Goal goal, LocalDate periodStart, LocalDate periodEnd,
                                               List<GoalTarget> timeline, List<GoalEntry> allEntries) {
         GoalTarget applicable = GoalPeriod.applicableTarget(periodStart, timeline);
+        boolean hours = ExerciseGoalMetric.classify(goal.unit()) == ExerciseGoalMetric.HOURS;
+        BigDecimal minutesPerHour = BigDecimal.valueOf(60);
         BigDecimal achievedRaw = BigDecimal.ZERO;
         int count = 0;
         for (GoalEntry entry : allEntries) {
             if (!entry.entryDate().isBefore(periodStart) && !entry.entryDate().isAfter(periodEnd)) {
-                achievedRaw = achievedRaw.add(entry.amount());
+                BigDecimal amount = entry.amount();
+                if (hours) {
+                    amount = amount.multiply(minutesPerHour);
+                    if (entry.source() == GoalEntrySource.EXERCISE) {
+                        // Four decimal places in stored hours still uniquely identify the original whole minute.
+                        amount = amount.setScale(0, RoundingMode.HALF_UP);
+                    }
+                }
+                achievedRaw = achievedRaw.add(amount);
                 count++;
             }
         }
         BigDecimal targetDisplay = GoalPeriod.displayAmount(applicable.targetAmount());
-        BigDecimal achievedDisplay = GoalPeriod.displayAmount(achievedRaw);
-        BigDecimal percentage = GoalPeriod.percentage(achievedRaw, applicable.targetAmount());
-        boolean completed = achievedDisplay.compareTo(targetDisplay) >= 0;
+        BigDecimal targetRaw = hours ? applicable.targetAmount().multiply(minutesPerHour) : applicable.targetAmount();
+        BigDecimal achievedDisplay = hours
+                ? achievedRaw.divide(minutesPerHour, 2, RoundingMode.HALF_UP)
+                : GoalPeriod.displayAmount(achievedRaw);
+        BigDecimal percentage = GoalPeriod.percentage(achievedRaw, targetRaw);
+        boolean completed = achievedRaw.compareTo(targetRaw) >= 0;
         return new GoalPeriodSummary(
                 periodStart, periodEnd, targetDisplay, achievedDisplay, percentage, completed, count);
     }

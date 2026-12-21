@@ -17,4 +17,7 @@ interface GoalRepository extends JpaRepository<Goal, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Goal> findForUpdateByIdAndOwnerId(long id, long ownerId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<Goal> findAllForUpdateByOwnerIdAndIdInOrderByIdAsc(long ownerId, Collection<Long> ids);
 }

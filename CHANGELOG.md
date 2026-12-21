@@ -4,6 +4,12 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-014.2B — Qualidade e desempenho
+
+- Semana de exercícios calculada por datas de calendário. Histórico de metas respeita o intervalo solicitado e compara valores exatos para determinar conclusão.
+- Edição de metas e sincronização de exercícios usam bloqueios transacionais. A V6 reforça a integridade do vínculo e remove dois índices duplicados.
+- A agenda abre com tarefas e rotina. Resumos e módulos secundários carregam sob demanda, com listas completas.
+
 ### KR-014.2A — Correções de segurança
 
 - Perfil de hospedagem com TLS, cookie seguro e cabeçalhos de proxy ignorados. HTTP mantido no loopback.
