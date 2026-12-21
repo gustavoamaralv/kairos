@@ -4,6 +4,21 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-009.1 — MVP web
+
+- Aplicação web em Java 21, Spring Boot e Maven Wrapper, com PostgreSQL separado e migração inicial Flyway.
+- Contas provisionadas pelo terminal, autenticação e logout por sessão, CSRF e limitação de tentativas de login.
+- CRUD de tarefas por conta, conclusão e reabertura, validação e tratamento de erros.
+- Interface responsiva, testes HTTP e unitários e documentação de arquitetura.
+- Planejamento orientado ao MVP para uso pessoal com implementação predominantemente assistida por agentes de IA. O protótipo de console e os registros TIKADO foram preservados.
+
+### KR-009 — Consolidação
+
+- Aceitação funcional inicial do MVP local registrada a partir da validação informada por Gustavo.
+- Envio do formulário de login explicitamente por POST, com validação de usuário e limite de senha em bytes.
+- Validação de duração inteira e dos caracteres aceitos pelo PostgreSQL nos textos de tarefas.
+- Exclusão preventiva de arquivos de credenciais e backups adicionais pelo Git.
+
 ### Adicionado
 
 - Definição da visão e dos objetivos do produto.

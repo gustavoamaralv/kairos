@@ -138,36 +138,22 @@ O KAIROS deverá ajudar o usuário a compreender não apenas o que realizou, mas
 
 ## 9. Evolução do produto
 
-O desenvolvimento será incremental:
+O projeto começou como TIKADO em Java console. Desde a KR-009.1, o foco é o MVP web para uso pessoal, com contas provisionadas localmente e tarefas persistentes e isoladas por conta. A pessoa pode criar, consultar, editar, excluir, concluir e reabrir tarefas pela interface responsiva.
 
-1. Aplicação Java executada pelo terminal.
-2. Organização do sistema com programação orientada a objetos.
-3. Implementação de regras de negócio.
-4. Persistência de dados.
-5. Desenvolvimento de APIs REST.
-6. Segurança e autenticação.
-7. Interface web responsiva.
-8. Integração de funcionalidades avançadas.
-9. Assistente inteligente.
-10. Publicação e avaliação comercial.
+Gustavo Amaral conduz prioridades, requisitos e regras, toma decisões arquiteturais com apoio de IA e valida as entregas. Agentes implementam e testam as mudanças autorizadas.
 
-A evolução técnica detalhada estará disponível no ROADMAP.md.
+Hábitos, metas, notificações, assistente inteligente e eventual oferta comercial pertencem às etapas posteriores do [roadmap](ROADMAP.md).
 
 ## 10. Limitações atuais
 
-O projeto encontra-se na Fase 01 (Fundamentos de Java) e dispõe de uma aplicação Java inicial executável pelo terminal (`br.com.kairos.Main`), em evolução com menu básico em console e estrutura inicial em memória (`Tarefa` e `GerenciadorTarefas`).
-
-Ainda não há persistência permanente, validações completas de negócio, interface gráfica ou autenticação implementadas.
-
-As funcionalidades descritas neste documento representam o planejamento do produto, não funcionalidades disponíveis.
+O MVP web foi projetado para execução local com PostgreSQL dedicado. A administração da conta é feita pelo terminal no provisionamento. Cadastro público, recuperação automática de senha e publicação ficam fora desta entrega. O protótipo em memória integra o histórico de aprendizado.
 
 ## 11. Decisões pendentes
 
 - Definição do nome definitivo do produto (`KAIROS` adotado como nome provisório na `TK-008`).
 - Identidade visual definitiva.
 - Regras de negócio detalhadas.
-- Definição do produto mínimo viável.
-- Tecnologia definitiva do frontend.
+- Validação do MVP no uso pessoal e revisão das prioridades a partir desse uso.
 - Modelo de inteligência artificial.
 - Infraestrutura e hospedagem.
 - Licenciamento definitivo para distribuição ou comercialização.

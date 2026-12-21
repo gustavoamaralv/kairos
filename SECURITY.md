@@ -8,18 +8,11 @@ A segurança deve ser considerada durante todas as fases do projeto, desde sua c
 
 ## 2. Estado atual
 
-O KAIROS (anteriormente denominado TIKADO) encontra-se em desenvolvimento inicial.
+O MVP web local usa contas provisionadas no terminal, BCrypt com custo 12, sessões HTTP de 30 minutos de inatividade, rotação do identificador no login e invalidação no logout. O cookie de sessão tem atributos `HttpOnly` e `SameSite=Strict`. Os dados ficam em PostgreSQL dedicado, e o serviço escuta em `127.0.0.1` por padrão.
 
-Atualmente:
+O Spring Security valida CSRF em métodos de alteração. A API identifica a conta pela sessão, e consultas de tarefas filtram pelo identificador dessa conta. A limitação de login permite dez requisições por endereço em cinco minutos e usa memória limitada do processo. O endereço considerado é o da conexão direta.
 
-- Possui uma aplicação Java inicial executável em console (`br.com.kairos.Main`), com menu interativo em evolução e gerenciamento básico de tarefas em memória (`Tarefa` e `GerenciadorTarefas`), sem autenticação, persistência em disco/banco ou serviços externos.
-- Não possui autenticação.
-- Não possui banco de dados.
-- Não possui serviços publicados.
-- Não processa dados reais de usuários.
-- Não possui integração com serviços externos.
-
-O projeto ainda não está preparado para utilização em produção.
+O uso autorizado nesta etapa é local. Antes de produção, validar TLS e cookie `Secure`, modelo de implantação, operação do banco, backups e recuperação, dependências e monitoramento. O histórico do protótipo de console permanece no repositório.
 
 ## 3. Princípios de segurança
 
@@ -52,11 +45,13 @@ O arquivo .gitignore deverá ser mantido atualizado.
 
 A exclusão de arquivos pelo .gitignore não substitui a revisão dos arquivos e alterações antes de commits e pushes.
 
+Mantenha clusters locais, dumps SQL sem compactação, credenciais de conexão e dados de uso pessoal nos diretórios locais excluídos pelo Git. O repositório versiona as migrações SQL do Flyway junto com o código.
+
 ## 5. Separação de ambientes e dados
 
 A estratégia prevista consiste em:
 
-### Repositório público — kairos 
+### Repositório público — kairos
 
 - Código-fonte.
 - Documentação.

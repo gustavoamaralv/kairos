@@ -7,11 +7,10 @@
 | Projeto | KAIROS (nome provisório; anteriormente denominado TIKADO) |
 | Desenvolvedor | Gustavo Amaral |
 | Última atualização | 21/12/2026 |
-| Fase atual | 01 — Fundamentos de Java |
-| Atividade atual | TK-008 (em consolidação final) / Retomada da TK-007 |
-| Etapa atual | Migração local, diretório raiz e repositório remoto concluídos na TK-008 (pendente de revisão final, sincronização ChatGPT, commit e push); TK-007 pronta para retomada |
-| Situação | TK-003 encerrada (`d83de75` em `origin/main`); migração de TIKADO para KAIROS (`TK-008`, pacote `br.com.kairos`, slogan `"Faça o tempo ter propósito."`, diretório `kairos/` e remoto `gustavoamaralv/kairos`) executada e validada na IDE, restando revisão final, sincronização das fontes do ChatGPT, commit e push; código não commitado da `TK-007` (`Main`, `Tarefa` e `GerenciadorTarefas`) preservado para retomada; prefixo `KR` adotado para atividades futuras |
-| Fases concluídas | 0 de 12 |
+| Fase atual | MVP web para uso pessoal |
+| Atividade atual | KR-009 — Consolidação do MVP web implementado na KR-009.1 |
+| Etapa atual | MVP local com aceitação funcional inicial de Gustavo |
+| Situação | Branch `feat/kr009-web-mvp`. Protótipo e documentação de transição preservados no checkpoint `2df61aa`. Operação além do ambiente local segue em avaliação. |
 
 ## 2. Ambiente de desenvolvimento
 
@@ -21,16 +20,32 @@
 | IDE | IntelliJ IDEA |
 | Linguagem | Java |
 | JDK | Eclipse Temurin 21.0.13.1 |
-| Build system | IntelliJ |
+| Build system | Maven 3.10.3 via Wrapper 3.3.4 |
 | Git | 2.56.1.windows.2 |
 | Branch principal | main |
-| Frameworks | Nenhum |
-| Banco de dados | Não configurado |
+| Frameworks | Spring Boot 4.2.1, Spring Security, Spring Data JPA e Flyway |
+| Banco de dados | PostgreSQL dedicado. H2 somente na suíte de testes. |
 | Repositório local | Inicializado |
 | Repositório remoto | https://github.com/gustavoamaralv/kairos.git (`origin/main`) |
 | Codificação do PROJECT_STATUS.md | UTF-8 verificada |
 
 ## 3. Histórico de atividades
+
+### KR-009.1 — MVP web para uso pessoal
+
+- Gustavo autorizou o novo modelo de entrega. Ele conduz requisitos, arquitetura colaborativa, gestão dos agentes e validação. Agentes executam a maior parte da implementação e dos testes autorizados.
+- A implementação inclui provisionamento de contas pelo terminal, login e logout com sessão, CSRF, controle de tentativas, tarefas persistentes e interface web de mesma origem.
+- A arquitetura e a origem dos padrões adaptados estão em [ARCHITECTURE.md](../ARCHITECTURE.md). Os checkpoints e as verificações da sessão estão em [HANDOFF.md](HANDOFF.md).
+- A validação técnica inicial compilou o JAR em Java 21 e aprovou 7 de 7 testes em H2 e 7 de 7 em PostgreSQL 17.9, com migração V1 aplicada. Chrome headless verificou o fluxo de tarefas em quatro larguras e a persistência após reiniciar o JAR.
+
+### KR-009 — Consolidação após aceitação inicial
+
+- Aceitação funcional inicial informada por Gustavo, responsável pelo produto. O registro refere-se ao MVP local da KR-009.1.
+- A revisão consolidou os controles de sessão, CSRF, isolamento de tarefas e proteção de configurações e dados locais. As correções ficaram restritas ao formulário de login, à validação de entrada e às regras de exclusão do Git.
+- Na revisão, Maven offline executou 7 testes com H2 e os mesmos 7 com PostgreSQL 17.9 descartável. As duas rodadas passaram sem falhas, erros ou testes ignorados. Flyway aplicou a V1, e a compilação e o empacotamento passaram com Java 21.
+- Agentes implementaram, revisaram e testaram as alterações. Gustavo conduz visão, requisitos, regras de negócio, decisões arquiteturais em colaboração com IA e validação da entrega.
+
+Os registros TK a seguir descrevem o projeto nas datas das atividades.
 
 ### TK-000 — Definição do projeto
 
@@ -152,7 +167,7 @@ Entregas realizadas:
 - [ ] Sincronização das fontes atualizadas no projeto ChatGPT.
 - [ ] Realização de commit e push no GitHub.
 
-## 4. Estrutura atual
+## 4. Estrutura ao final da TK-008
 
 ```text
 kairos/
@@ -184,7 +199,7 @@ Os arquivos de configuração local do IntelliJ (`.idea/` e `*.iml`) e os artefa
 
 A pasta `src/` contém o pacote base `br.com.kairos` com o ponto de entrada `Main.java` e os subpacotes `br.com.kairos.model` (`Tarefa.java`) e `br.com.kairos.service` (`GerenciadorTarefas.java`), referentes à atividade `TK-007` em andamento.
 
-## 5. Funcionalidades implementadas
+## 5. Funcionalidades do protótipo de console
 
 O projeto dispõe de uma aplicação inicial executável em console (`br.com.kairos.Main`), em desenvolvimento na `TK-007`, contendo:
 
@@ -216,8 +231,10 @@ Ainda não há persistência permanente de dados, autenticação ou versão ofic
 | DT-014 | Adotar `"Faça o tempo ter propósito."` como slogan principal do produto (`TK-008`). |
 | DT-015 | Migrar o pacote raiz Java de `br.com.tikado` para `br.com.kairos` e seus subpacotes (`TK-008`). |
 | DT-016 | Preservar os identificadores históricos `TK-000` a `TK-008` e adotar o prefixo `KR` para todas as atividades futuras (`TK-008`). |
+| DT-017 | Priorizar o MVP web local em Java 21 e monólito modular, com agentes responsáveis predominantemente pela implementação autorizada (KR-009.1). |
+| DT-018 | Usar PostgreSQL dedicado com Flyway, sessão de servidor e provisionamento de contas pelo terminal (KR-009.1). |
 
-## 7. Segurança e privacidade
+## 7. Segurança e privacidade no protótipo de console
 
 Medidas iniciais:
 
@@ -235,7 +252,7 @@ A estratégia de segurança ainda é preliminar e não representa uma auditoria 
 
 ## 8. Testes e qualidade
 
-### Aplicação
+### Aplicação de console
 
 - Aplicação executável: aplicação inicial em console (`br.com.kairos.Main`), com modelo `Tarefa` e serviço em memória `GerenciadorTarefas` (`TK-007` em andamento).
 - Testes manuais realizados (TK-003): compilação e execução da classe `Main` original confirmadas pelo desenvolvedor e publicadas no commit `d83de75`.
@@ -363,7 +380,7 @@ Get-Content docs/PROJECT_STATUS.md -Encoding UTF8
 
 Não foi necessário modificar a codificação desse arquivo.
 
-## 10. Riscos e pendências
+## 10. Riscos e pendências registrados na TK-008
 
 | Item | Situação |
 |---|---|
@@ -384,13 +401,7 @@ Não foi necessário modificar a codificação desse arquivo.
 
 ## 11. Próxima atividade
 
-Finalizar o encerramento operacional da `TK-008` (revisão final, sincronização das fontes do ChatGPT, commit e push), retomar e concluir a `TK-007 — Menu interativo e estrutura inicial de tarefas` e, nas atividades subsequentes, utilizar o prefixo `KR` (iniciando em `KR-009`).
-
-Sequência prevista:
-
-1. Realizar a revisão final das alterações da `TK-008`, definir a estratégia de staging/commit em relação ao trabalho em andamento da `TK-007` e executar commit e push para `origin/main` (`https://github.com/gustavoamaralv/kairos.git`).
-2. Sincronizar os documentos atualizados nas fontes do projeto ChatGPT.
-3. Retomar a `TK-007` em `br.com.kairos`, tratando as pendências técnicas preservadas (limpeza do buffer do `Scanner` após `nextInt()`, impressão da quantidade de tarefas na opção `3`, laço contínuo do menu e validações), e seguir para a `KR-009`.
+Após a aceitação inicial, acompanhar o uso pessoal e registrar regressões encontradas. HTTPS, operação fora do loopback, monitoramento, backup e restauração do PostgreSQL seguem pendentes de validação. As atividades de console permanecem no histórico.
 
 ## 12. Manutenção deste documento
 

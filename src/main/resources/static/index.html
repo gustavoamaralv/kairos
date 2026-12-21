@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>KAIROS · Faça o tempo ter propósito.</title>
+    <link rel="stylesheet" href="/app.css">
+    <script type="module" src="/app.js"></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="shell header-content">
+            <a class="brand" href="/" aria-label="KAIROS, início">
+                <span class="brand-mark" aria-hidden="true">K</span><span>KAIROS</span>
+            </a>
+            <div id="account" class="account" hidden>
+                <span id="username"></span>
+                <button id="logout" type="button" class="quiet">Sair</button>
+            </div>
+        </div>
+    </header>
+    <main class="shell">
+        <p id="notice" role="status" aria-live="polite">Carregando…</p>
+        <section id="login-view" class="login-layout" hidden aria-labelledby="login-title">
+            <div class="hero">
+                <span class="hero-line" aria-hidden="true"></span>
+                <h1 id="login-title">Faça o tempo<br>ter propósito.</h1>
+                <p>Organize suas tarefas em um espaço pessoal.</p>
+            </div>
+            <form id="login-form" class="panel" method="post" action="/api/auth/login">
+                <h2>Entrar</h2>
+                <label for="login-username">Usuário</label>
+                <input id="login-username" name="username" autocomplete="username" maxlength="40" required>
+                <label for="login-password">Senha</label>
+                <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+                <button class="primary full" type="submit">Entrar</button>
+            </form>
+        </section>
+        <section id="tasks-view" hidden aria-labelledby="tasks-title">
+            <div class="workspace-heading">
+                <h1 id="tasks-title" tabindex="-1">Minhas tarefas</h1>
+                <p id="summary"></p>
+            </div>
+            <div class="workspace">
+                <section class="task-section" aria-label="Lista de tarefas">
+                    <div class="filters" role="group" aria-label="Filtrar tarefas">
+                        <button type="button" data-filter="all" aria-pressed="true">Todas</button>
+                        <button type="button" data-filter="open" aria-pressed="false">Pendentes</button>
+                        <button type="button" data-filter="done" aria-pressed="false">Concluídas</button>
+                    </div>
+                    <ul id="task-list" class="task-list"></ul>
+                    <p id="empty" class="empty" hidden></p>
+                </section>
+                <form id="task-form" class="panel">
+                    <h2 id="form-title">Nova tarefa</h2>
+                    <label for="task-title">Nome</label>
+                    <input id="task-title" maxlength="120" required>
+                    <label for="task-notes">Anotações <small>opcional</small></label>
+                    <textarea id="task-notes" rows="3" maxlength="1000"></textarea>
+                    <div class="field-pair">
+                        <div>
+                            <label for="task-time">Horário</label>
+                            <input id="task-time" type="time">
+                        </div>
+                        <div>
+                            <label for="task-duration">Duração (min)</label>
+                            <input id="task-duration" type="number" min="1" max="1440" step="1">
+                        </div>
+                    </div>
+                    <button id="save-task" type="submit" class="primary full">Adicionar tarefa</button>
+                    <button id="cancel-edit" type="button" class="quiet full" hidden>Cancelar edição</button>
+                </form>
+            </div>
+        </section>
+    </main>
+    <template id="task-template">
+        <li class="task">
+            <div class="task-content">
+                <h3></h3>
+                <p class="task-meta"></p>
+                <p class="task-notes" hidden></p>
+            </div>
+            <div class="task-actions">
+                <button type="button" class="toggle"></button>
+                <button type="button" class="quiet edit">Editar</button>
+                <button type="button" class="quiet delete">Excluir</button>
+            </div>
+        </li>
+    </template>
+</body>
+</html>

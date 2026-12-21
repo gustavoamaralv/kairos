@@ -6,13 +6,17 @@ Orientar o desenvolvimento progressivo do KAIROS (anteriormente denominado TIKAD
 
 Cada fase deverá acrescentar conhecimentos técnicos e funcionalidades ao sistema, respeitando o nível de aprendizado do desenvolvedor.
 
-## 2. Progresso geral
+## 2. Prioridade até 31/12/2026
 
-- Fases concluídas: 0 de 12.
-- Fase atual: 01 — Fundamentos de Java.
-- Situação: migração de identidade de `TIKADO` para `KAIROS` (`TK-008`: pacote `br.com.kairos`, slogan `"Faça o tempo ter propósito."`, diretório `kairos/`, repositório remoto `gustavoamaralv/kairos` e prefixo `KR` para atividades futuras) em consolidação final (pendente de revisão final, sincronização das fontes do ChatGPT, commit e push); `TK-007` preservada no diretório de trabalho como atividade a ser retomada com suas pendências técnicas.
+31/12/2026 foi definido como data-alvo de validação inicial do MVP web para uso pessoal. Gustavo informou a aceitação funcional inicial na consolidação da KR-009. A validação operacional continua em aberto.
 
-## 3. Fases de desenvolvimento
+1. **KR-009.1 — Base web e tarefas.** Entregar autenticação, logout, armazenamento de contas e tarefas, isolamento por conta, CRUD, conclusão e reabertura, interface responsiva e testes com dados fictícios.
+2. **Validação de uso pessoal.** Aceitação funcional inicial registrada. Gustavo acompanha a rotina com banco dedicado e registra as lacunas que afetam o uso cotidiano.
+3. **Após o MVP.** Priorizar manutenção e segurança para o ambiente escolhido antes de ampliar acesso. Reavaliar hábitos, metas, lembretes e integrações a partir do uso.
+
+## 3. Fases do planejamento original
+
+As 12 fases abaixo registram o plano de aprendizado iniciado como TIKADO. A execução do produto segue a prioridade da seção 2.
 
 ### Fase 01 — Fundamentos de Java
 
@@ -269,7 +273,7 @@ Durante todas as fases:
 - Considerar segurança e privacidade.
 - Registrar decisões técnicas.
 - Avaliar o aprendizado.
-- Utilizar agentes de IA seletivamente.
+- Utilizar agentes de IA para a maior parte da implementação autorizada, com revisão e validação do desenvolvedor.
 - Preservar a autoria e autonomia do desenvolvedor.
 
 ## 5. Atividades iniciais
@@ -285,8 +289,9 @@ Durante todas as fases:
 | TK-006 | Condicionais e validações | Em evolução junto ao menu interativo |
 | TK-007 | Menu interativo e estrutura inicial de tarefas | Em andamento (atividade a ser retomada após fechamento da `TK-008`, com pendências técnicas preservadas) |
 | TK-008 | Renomeação integral do projeto TIKADO para KAIROS | Em consolidação final (código, pacotes, diretório local e repositório GitHub migrados; pendentes revisão final, sincronização ChatGPT, commit e push) |
-| KR-009 | Métodos, responsabilidades e consolidação do menu em console | Pendente |
-| KR-010 | Primeira versão funcional em terminal | Pendente |
+| KR-009 | Planejada originalmente para consolidar o console. Retomada para consolidar a entrega web da KR-009.1 | Aceitação funcional inicial registrada |
+| KR-010 | Primeira versão funcional em terminal | Planejamento histórico, sucedido pela KR-009.1 |
+| KR-009.1 | MVP web para uso pessoal | Implementação e validação técnica local concluídas, com aceitação funcional inicial de Gustavo |
 
 Os identificadores históricos `TK-000` a `TK-008` são preservados para rastreabilidade do histórico do projeto. A partir da conclusão da `TK-008`, todas as novas atividades passam a utilizar o prefixo `KR` (ex.: `KR-009`, `KR-010`). A `TK-007` permanece com seu identificador original até sua conclusão formal, pois já se encontrava em andamento no momento da migração.
 
@@ -297,14 +302,14 @@ As atividades futuras serão detalhadas conforme o avanço do projeto.
 Uma atividade será considerada concluída após atender aos critérios aplicáveis:
 
 - Compreensão dos conceitos.
-- Implementação pelo desenvolvedor.
+- Implementação no escopo autorizado, com revisão do desenvolvedor.
 - Revisão técnica.
 - Execução e testes.
 - Correção de problemas identificados.
 - Anotações relevantes.
 - Avaliação de aprendizado.
 - Atualização da documentação.
-- Commit e push no GitHub.
+- Registro de versão conforme autorização e fluxo da atividade.
 
 ## 7. Manutenção do roadmap
 

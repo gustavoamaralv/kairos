@@ -17,6 +17,13 @@ build/
 .env.*
 !.env.example
 secrets/
+.pgpass
+pgpass.conf
+*.dpapi
+*.jks
+*.key
+*.p12
+*.pfx
 
 # Dados pessoais e armazenamento local
 /data/
@@ -24,6 +31,9 @@ secrets/
 *.db
 *.sqlite
 *.sqlite3
+*.dump
+*.pgdump
+*.sql.gz
 
 # Outros editores
 .vscode/

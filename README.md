@@ -6,7 +6,7 @@ Sistema de gestão de hábitos, tarefas, metas e rotina pessoal, desenvolvido pr
 
 ## Status do projeto
 
-🚧 Em desenvolvimento — Fase 01: Fundamentos de Java.
+MVP web local com aceitação funcional inicial de Gustavo registrada na consolidação da KR-009. O protótipo de console da fase de fundamentos de Java está em `src/br`. [Status e validações pendentes](docs/PROJECT_STATUS.md)
 
 ## Sobre o projeto
 
@@ -21,11 +21,15 @@ O projeto também possui caráter educacional, acompanhando a evolução do dese
 - Construir um portfólio de desenvolvimento backend Java.
 - Preparar o sistema para uso cotidiano e possível evolução comercial.
 
+## MVP web
+
+- Login e logout com contas provisionadas pelo terminal.
+- Criação, edição, exclusão, conclusão e reabertura de tarefas.
+- Horário, duração e anotações opcionais. Filtros por estado e armazenamento por conta.
+- Interface responsiva em português.
+
 ## Funcionalidades planejadas
 
-- [ ] Cadastro e gerenciamento de tarefas.
-- [ ] Organização da rotina por horários.
-- [ ] Marcação de tarefas concluídas.
 - [ ] Gerenciamento de hábitos e metas.
 - [ ] Acompanhamento do consumo de água.
 - [ ] Registro de exercícios físicos.
@@ -34,48 +38,54 @@ O projeto também possui caráter educacional, acompanhando a evolução do dese
 - [ ] Anotações sobre dificuldades.
 - [ ] Notificações e lembretes.
 - [ ] Assistente inteligente.
-- [ ] Autenticação e proteção de dados.
-- [ ] Interface responsiva.
 
 ## Tecnologias atuais
 
 | Tecnologia | Finalidade |
 |---|---|
 | Java 21 LTS | Linguagem de programação |
+| Spring Boot 4.2.1, Spring Security e Spring Data JPA | API REST, sessão e acesso a dados |
+| PostgreSQL e Flyway | Banco persistente e migrações versionadas |
+| HTML, CSS e JavaScript | Interface web |
+| Maven Wrapper e JUnit | Build e testes |
 | IntelliJ IDEA | Ambiente de desenvolvimento |
 | Git | Controle de versões |
 
-## Tecnologias previstas
+## Executar localmente
 
-Maven, JUnit, PostgreSQL, JDBC, Spring Boot, Spring Security, JPA/Hibernate, HTML, CSS, JavaScript, Docker e GitHub Actions.
+1. Use JDK 21 e um PostgreSQL com banco vazio dedicado ao KAIROS e usuário próprio com permissão para criar e alterar objetos no esquema da aplicação. Configure `KAIROS_DB_URL` (exemplo `jdbc:postgresql://127.0.0.1:5432/kairos`), `KAIROS_DB_USER` e `KAIROS_DB_PASSWORD` no ambiente local. Mantenha a senha fora do Git e do histórico do terminal.
+2. Empacote e crie a primeira conta em um terminal interativo. O Flyway aplica a migração inicial. O provisionamento pede a senha sem eco e encerra ao terminar.
 
-A adoção dessas tecnologias ocorrerá progressivamente, conforme a evolução do projeto.
+   ```powershell
+   .\mvnw.cmd verify
+   java -jar target/kairos-0.1.0-SNAPSHOT.jar --spring.profiles.active=provision
+   ```
 
-## Ambiente de desenvolvimento
+3. Inicie o servidor e abra <http://127.0.0.1:8080>.
 
-- Java 21 LTS — Eclipse Temurin.
-- IntelliJ IDEA.
-- Git.
+   ```powershell
+   java -jar target/kairos-0.1.0-SNAPSHOT.jar
+   ```
 
-O projeto conta com uma aplicação Java inicial executável em console (`br.com.kairos.Main`), em evolução na Fase 01 com menu básico e estrutura inicial de tarefas em memória (`Tarefa` e `GerenciadorTarefas`), ainda sem persistência ou funcionalidades completas de negócio.
+Em Linux ou macOS, use `sh ./mvnw verify`. A suíte HTTP usa porta aleatória e H2 em memória por padrão. Para repetir contra PostgreSQL, aponte `KAIROS_TEST_DB_URL`, `KAIROS_TEST_DB_USER` e `KAIROS_TEST_DB_PASSWORD` para um banco de testes vazio e exclusivo. Use um banco limpo a cada rodada, pois a suíte cria contas fictícias fixas.
 
 ## Segurança e privacidade
 
 Este repositório não deverá armazenar credenciais, informações pessoais sensíveis ou dados reais de usuários.
 
-A segurança e a privacidade serão consideradas durante todas as fases do desenvolvimento.
+O MVP escuta no loopback para uso local. Qualquer acesso fora desse ambiente exige validação própria de HTTPS, cookie seguro, operação e proteção de dados. Consulte a [política de segurança](SECURITY.md).
 
 ## Metodologia
 
-O desenvolvimento segue uma abordagem progressiva, priorizando aprendizado, autonomia, qualidade de código, documentação, testes e boas práticas.
-
-A inteligência artificial é utilizada como ferramenta de orientação técnica, revisão e aprendizado, preservando a autoria e a compreensão do desenvolvedor.
+Gustavo Amaral conduz a visão do produto, os requisitos e as regras de negócio, toma decisões arquiteturais em colaboração com IA, gerencia os agentes e revisa e valida as entregas. Desde a KR-009.1, agentes de IA realizam a maior parte da implementação e da validação automatizada dentro do escopo autorizado. O registro de aprendizado e as decisões anteriores continuam disponíveis.
 
 ## Documentação
 
 - [Visão do produto](docs/PRODUCT.md)
 - [Roadmap de desenvolvimento](docs/ROADMAP.md)
 - [Status do projeto](docs/PROJECT_STATUS.md)
+- [Arquitetura](ARCHITECTURE.md)
+- [Continuidade](docs/HANDOFF.md)
 - [Registro de aprendizado](docs/LEARNING_LOG.md)
 - [Diretrizes para agentes de IA](AGENTS.md)
 - [Política de segurança](SECURITY.md)
