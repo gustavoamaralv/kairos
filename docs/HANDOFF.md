@@ -1,5 +1,15 @@
 # Continuidade do KAIROS
 
+## KR-014.3 — Validação integrada e publicação
+
+- Início em `7cc6eae`, na branch `fix/kr014-security-and-quality`. Exclusividade desta sessão já confirmada e árvore de trabalho limpa na abertura. `git fsck --full --strict --no-dangling` aprovado.
+- Reaproveitadas as suítes da KR-014.2B, que incluem a regressão da KR-014.2A. O código das duas cópias validadas coincide byte a byte com a revisão. H2 teve 35 aprovações e um teste exclusivo de PostgreSQL ignorado. PostgreSQL teve 36 aprovações. Os testes JavaScript passaram novamente nos dois fusos. O SHA-256 do JAR coincide com o da KR-014.2B.
+- Ensaio integrado em PostgreSQL 17.9 exclusivamente fictício. O backup frio foi restaurado e 1.041 arquivos conferidos por SHA-256. O JAR aplicou V6 à cópia V5, preservou os 13 registros de progresso e respondeu 200 na página inicial e 401 na rota privada. O hash do backup foi reconferido e a cópia foi encerrada.
+- A revisão dos 32 arquivos alterados desde `c7d86bf` não encontrou arquivos privados ou os padrões de credenciais examinados. O JAR integra 79 dependências e inclui o perfil `hosting` e a V6.
+- Gustavo confirmou o SHA-256 do JAR, a restauração verificada do backup privado e a V6 aplicada na cópia restaurada e no ambiente pessoal. Após a retomada limitada à inicialização, confirmou HTTP 200 na página inicial e no endpoint CSRF e 401 na rota privada sem sessão. As confirmações do ambiente pessoal foram relatadas pelo operador.
+- O roteiro inicial e o roteiro de retomada ficam fora do Git. O diagnóstico de metadados reconheceu V5 e V6 em bases fictícias. A primeira chamada do launcher marcou falha antes de testar a disponibilidade. A retomada conferiu a V6 e o HTTP sem repetir o backup ou a migração da cópia.
+- KR-015 requer validar TLS e renovação, acesso ao backend restrito à borda, limites de login atrás do proxy, monitoramento sem informações sensíveis e recuperação no RPO e RTO acordados. As medições locais cobriram HTTP em loopback. [Operação segura](SECURITY_OPERATIONS.md)
+
 ## KR-014.2B — Qualidade e desempenho
 
 - Início na branch `fix/kr014-security-and-quality`, com árvore limpa em `419bab1` e exclusividade confirmada nesta sessão. Escopo M1 a M5 e B1 a B2. Testes e medições usam somente dados fictícios.

@@ -301,7 +301,7 @@ Durante todas as fases:
 | KR-011 | Metas, hidratação e exercícios | Concluída e publicada na `main` (`07c818a`) |
 | KR-012 | Dashboard, histórico e indicadores | Concluída com aceitação funcional inicial e instância local validada |
 | KR-013 | Design e experiência do usuário (tema escuro com fundo preto, superfícies escuras e roxas, identidade moderna e reorganização da informação/UX) | Concluída com aceitação funcional e visual inicial. Refinamentos de UX no backlog |
-| KR-014 | Qualidade e segurança | Planejada (MVP até 31/12/2026) |
+| KR-014 | Qualidade e segurança | Validação integrada concluída e atualização pessoal confirmada |
 | KR-015 | Hospedagem | Planejada (MVP até 31/12/2026) |
 
 Os identificadores históricos `TK-000` a `TK-008` são preservados para rastreabilidade do histórico do projeto. A partir da conclusão da `TK-008`, todas as novas atividades passam a utilizar o prefixo `KR` (ex.: `KR-009`, `KR-010`). A `TK-007` permanece com seu identificador original até sua conclusão formal, pois já se encontrava em andamento no momento da migração.

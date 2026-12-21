@@ -42,3 +42,22 @@ Assumir a mesma cota para nomes existentes e inexistentes evita que o limitador 
 Defina frequência, retenção, responsáveis, perda máxima de dados (RPO) e tempo de recuperação (RTO) antes de hospedar. Use snapshots consistentes do provedor ou `pg_dump` com arquivo customizado, conforme o RPO. Registre também como recuperar papéis, permissões e a configuração do serviço. Se precisar recuperar até um instante específico, planeje backup físico e arquivamento WAL. [Backups no PostgreSQL](https://www.postgresql.org/docs/17/backup.html)
 
 Mantenha backups criptografados e com acesso restrito em local separado do serviço. Separe o acesso às chaves e registre verificações de integridade e expiração. Ensaie a restauração em banco vazio e isolado, com versão compatível do PostgreSQL. Verifique o histórico Flyway, os vínculos de dados e os fluxos básicos com dados fictícios. Em recuperação real, trate cópias restauradas com os mesmos controles do banco de origem e avalie a troca de senhas se o backup restaurar hashes anteriores. Registre o tempo medido e a última recuperação bem-sucedida. A infraestrutura, a estratégia de backups e o ensaio de recuperação para futura hospedagem permanecem pendentes.
+
+### Validação privada da V6
+
+Na máquina de desenvolvimento, o operador pode usar `& .\target\kr0143-etapa-privada.ps1` no PowerShell, a partir da raiz do projeto e na mesma conta Windows do launcher. O roteiro local identifica o JAR e a referência DPAPI no inicializador e valida a pasta padrão de backup. Com a aplicação ativa, só encerra o processo após conferir a porta, o JAR e a conexão com o PostgreSQL dedicado. Se o destino de backup falhar na verificação de caminho e ACL, solicita outra pasta privada. Se a identidade do processo ou a configuração do launcher for ambígua, interrompe antes da alteração.
+
+1. Pare a aplicação pessoal e confirme seu encerramento. Para backup físico, encerre o PostgreSQL de forma limpa e confirme que o cluster saiu. Arquive o cluster completo, incluindo WAL e eventuais tablespaces, em armazenamento privado. Registre o SHA-256 do arquivo. [Backup físico no PostgreSQL](https://www.postgresql.org/docs/17/backup-file.html)
+2. Restaure em diretório exclusivo, compare a integridade da cópia com a origem e inicie o PostgreSQL restaurado em loopback, em outra porta. Confirme que o cliente aponta para a cópia antes de qualquer consulta ou migração. Execute a consulta abaixo com o operador autorizado. Ela devolve apenas um booleano.
+
+   ```sql
+   SELECT NOT EXISTS (
+       SELECT 1 FROM goal_entry
+       WHERE NOT ((source = 'MANUAL' AND exercise_id IS NULL)
+               OR (source = 'EXERCISE' AND exercise_id IS NOT NULL))
+   ) AND to_regclass('goal_target_goal_date_idx') IS NOT NULL
+     AND to_regclass('hydration_goal_owner_date_idx') IS NOT NULL AS v6_compatível;
+   ```
+
+3. Com resultado verdadeiro e Flyway em V5, aponte o JAR candidato para a cópia com a configuração privada habitual. Confirme que somente a V6 foi aplicada e que a aplicação iniciou. Verifique HTTP 200 na página inicial e 401 em uma rota privada sem sessão. Encerre a cópia e reconfira a integridade do backup antes de prosseguir.
+4. Atualize o ambiente pessoal com o mesmo JAR e confirme a V6, a inicialização e as mesmas respostas HTTP. Preserve o backup e o JAR anterior para recuperação. Se houver incompatibilidade, falha ou dúvida sobre a origem da conexão, interrompa a atualização e a publicação. Compartilhe somente os resultados das verificações.

@@ -40,7 +40,7 @@ O projeto também possui caráter educacional, acompanhando a evolução do dese
 - [x] Metas quantitativas, hidratação e exercícios físicos (KR-011).
 - [x] Dashboard, histórico consolidado, sequências e anotações de dificuldades (KR-012).
 - [x] Tema escuro, navegação responsiva e agenda diária (KR-013).
-- [ ] Qualidade, auditoria e segurança para operação ampliada (KR-014).
+- [x] Qualidade, auditoria e segurança para operação ampliada (KR-014).
 - [ ] Hospedagem, HTTPS e operação fora do ambiente local (KR-015).
 - [ ] Notificações, lembretes e assistente inteligente (fases futuras).
 

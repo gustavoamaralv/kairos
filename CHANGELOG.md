@@ -4,6 +4,11 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-014.3 — Validação integrada
+
+- Verificação conjunta das correções de segurança e qualidade em H2 e PostgreSQL descartável. Ensaio de backup, restauração e V6 em dados fictícios.
+- O operador confirmou o backup privado restaurado, a aplicação da V6 e a disponibilidade da instância pessoal. Os requisitos de hospedagem seguem na KR-015.
+
 ### KR-014.2B — Qualidade e desempenho
 
 - Semana de exercícios calculada por datas de calendário. Histórico de metas respeita o intervalo solicitado e compara valores exatos para determinar conclusão.
