@@ -77,3 +77,28 @@
 - O log local registra validação das três migrações, aplicação da V3 em `kairos_local`, inicialização do JPA com `ddl-auto=validate` e subida do Tomcat. Nenhum marcador de página inválida, falha de checksum ou `PANIC` apareceu no log PostgreSQL consultado. Essa evidência confirma a integridade operacional do esquema na inicialização. O banco de uso pessoal estava indisponível para consulta direta durante a retomada, e a verificação não incluiu leitura de registros nem checagem física de páginas.
 - Existência do ZIP privado pré-V3 e do manifesto de checksum confirmada pelos metadados. A verificação prévia do backup e o HTTP 200 foram reportados. O conteúdo do backup permaneceu fechado durante a retomada.
 - Revisão do escopo de commit concluída. Os dados de teste são fictícios, e o candidato contém apenas código, migração, testes e documentação. A validação técnica foi concluída na branch da entrega, com revisão funcional autenticada disponível para Gustavo.
+
+## KR-012.1 — Dashboard, histórico e indicadores
+
+- Início em 21/12/2026. Gustavo confirmou a exclusividade de escrita. Branch `feat/kr012-dashboard-and-progress` criada a partir de `07c818a`, confirmado na main local e remota. A verificação de integridade do Git não apontou corrupção.
+
+### Checkpoint de implementação
+
+- Hoje mostra tarefas pelo estado atual, realização dos hábitos, hidratação, metas ativas, exercícios da semana de segunda a domingo e a agenda. Tarefas com horário aparecem na agenda sem data, conforme o modelo disponível.
+- Progresso lê os módulos existentes por conta. A consulta usa 7 ou 30 dias até hoje ou intervalo de até 366 dias contido nos últimos 730 dias. O calendário e os gráficos usam HTML e CSS.
+- O cálculo dos hábitos usa a recorrência vigente em cada data e exclui horários futuros do dia atual da taxa histórica até que ocorram ou o hábito seja realizado. Realizações preservadas fora da programação são exibidas separadamente. Hidratação usa a meta vigente em cada dia. Metas quantitativas preservam a periodicidade e acumulam até o fim do filtro, incluindo o início de um período que começou antes dele.
+- Tarefas guardam apenas o estado atual. O histórico fica explicitamente indisponível. A entrega usa o esquema existente, com as migrações V1 a V3.
+
+### Evidências e pendências
+
+- H2 em memória com 26 testes aprovados, sem falhas, erros ou ignorados. Os novos testes cobrem filtros, limite de intervalo, fuso, ausência de atividade, recorrência, valores históricos e isolamento entre contas.
+- JAR executável empacotado offline em `target/kr012-package/target/kairos-0.1.0-SNAPSHOT-kr012.jar`. O empacotamento padrão falhou ao renomear o JAR em `target`. A compilação isolada gerou um artefato com classificador, sem alterar o POM versionado. HTML, CSS e JavaScript no JAR conferidos por hash contra as fontes.
+- Prévia em `http://127.0.0.1:8081` com H2 dedicado e dados fictícios. HTTP 200 na página inicial, 401 no Progresso sem sessão e validação autenticada de inclusão, agenda e consolidação por HTTP. O PostgreSQL de uso pessoal ficou fora dessa operação.
+- A verificação visual ficou pendente porque o host de automação do navegador estava indisponível.
+
+### Retomada da validação técnica
+
+- PostgreSQL portátil 17.9 localizado na pasta de runtime do KAIROS. Suíte com 26 testes aprovados, sem falhas, erros ou ignorados. Flyway aplicou V1 a V3 em cluster descartável e o processo foi encerrado ao fim da execução. Banco pessoal fora do teste.
+- A falha de empacotamento padrão foi reproduzida no diretório `target` do projeto. O Windows retornou erro de compartilhamento 32 para o JAR, e o Restart Manager identificou um processo OpenJDK usando o arquivo. O processo foi preservado.
+- Empacotamento padrão offline com o POM original em diretório isolado concluído com sucesso. JAR executável em `target/kr012-stock-b72da8d8-328e-4a19-9bd4-3e7f2a98a246/target/kairos-0.1.0-SNAPSHOT.jar`, verificado pelo carregador do Spring Boot e pela correspondência dos arquivos estáticos. A prévia em `127.0.0.1:8081` voltou a responder HTTP 200 na retomada.
+- Validação técnica concluída. O candidato à gravação local contém código, testes fictícios e documentação. Revisão do diff sem segredos ou dados pessoais identificados.

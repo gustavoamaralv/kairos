@@ -20,7 +20,7 @@ import java.util.stream.Stream;
  * Cadastro, evolução de quantidade-alvo por período e registro manual de progresso de metas personalizadas.
  */
 @Service
-class GoalService {
+public class GoalService {
     private static final int START_DATE_WINDOW_DAYS = 730;
     private static final int QUERY_PAST_WINDOW_DAYS = 730;
     private static final int QUERY_FUTURE_WINDOW_DAYS = 366;
@@ -290,6 +290,43 @@ class GoalService {
         List<GoalEntryView> entryViews = rangeEntries.stream().map(GoalEntryView::from).toList();
         return new GoalHistoryView(goal.id(), goal.name(), goal.unit(), goal.frequency(), goal.status(),
                 goal.startDate(), today, periods, entryViews);
+    }
+
+    public record GoalTrend(long id, String name, String unit, List<GoalPeriodSummary> periods) {
+    }
+
+    @Transactional(readOnly = true)
+    public List<GoalTrend> progress(long ownerId, LocalDate from, LocalDate to) {
+        List<Goal> owned = goals.findAllByOwnerIdOrderByIdAsc(ownerId).stream()
+                .filter(goal -> !goal.startDate().isAfter(to))
+                .filter(goal -> goal.archivedAt() == null || !goal.archivedAt().isBefore(from))
+                .toList();
+        if (owned.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> ids = owned.stream().map(Goal::id).toList();
+        Map<Long, List<GoalTarget>> timelines = targets.findAllByGoalIdIn(ids).stream()
+                .collect(Collectors.groupingBy(GoalTarget::goalId));
+        LocalDate earliestPeriod = owned.stream().map(goal -> GoalPeriod.startOf(from, goal.frequency()))
+                .min(LocalDate::compareTo).orElseThrow();
+        Map<Long, List<GoalEntry>> byGoal = entries.findAllByGoalIdInAndEntryDateBetween(ids, earliestPeriod, to)
+                .stream().collect(Collectors.groupingBy(GoalEntry::goalId));
+
+        return owned.stream().map(goal -> {
+            LocalDate first = from.isAfter(goal.startDate()) ? from : goal.startDate();
+            LocalDate last = goal.archivedAt() != null && goal.archivedAt().isBefore(to) ? goal.archivedAt() : to;
+            Map<LocalDate, List<GoalEntry>> byPeriod = byGoal.getOrDefault(goal.id(), List.of()).stream()
+                    .collect(Collectors.groupingBy(entry -> GoalPeriod.startOf(entry.entryDate(), goal.frequency())));
+            List<GoalPeriodSummary> periods = new ArrayList<>();
+            for (LocalDate start = GoalPeriod.startOf(first, goal.frequency()); !start.isAfter(last);
+                 start = GoalPeriod.nextStart(start, goal.frequency())) {
+                LocalDate end = GoalPeriod.endOf(start, goal.frequency());
+                periods.add(summarizePeriod(start, end, timelines.get(goal.id()),
+                        byPeriod.getOrDefault(start, List.of())));
+            }
+            return new GoalTrend(goal.id(), goal.name(), goal.unit(), periods);
+        }).toList();
     }
 
     private List<GoalTarget> withTargetChange(long goalId, List<GoalTarget> timeline, LocalDate effectiveFrom,

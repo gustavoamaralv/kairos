@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/routine")
@@ -17,6 +18,11 @@ class RoutineController {
 
     RoutineController(RoutineService routine) {
         this.routine = routine;
+    }
+
+    @GetMapping("/upcoming")
+    List<RoutineView> upcoming(@AuthenticationPrincipal AccountPrincipal user) {
+        return routine.upcoming(user.accountId());
     }
 
     @GetMapping

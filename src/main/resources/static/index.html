@@ -16,6 +16,7 @@
             </a>
             <nav id="app-nav" class="main-nav" hidden aria-label="Navegação principal">
                 <button type="button" data-view="today" aria-current="page">Hoje</button>
+                <button type="button" data-view="progress">Progresso</button>
                 <button type="button" data-view="tasks">Tarefas</button>
                 <button type="button" data-view="habits">Hábitos</button>
                 <button type="button" data-view="goals">Metas</button>
@@ -102,9 +103,10 @@
 
                     <section class="panel" aria-labelledby="today-exercises-title">
                         <div class="panel-header">
-                            <h2 id="today-exercises-title">Exercícios do dia</h2>
+                            <h2 id="today-exercises-title">Exercícios</h2>
                             <button id="open-exercises" type="button" class="quiet">Registrar</button>
                         </div>
+                        <p id="today-exercises-week" class="panel-meta"></p>
                         <p id="today-exercises-summary" class="panel-meta"></p>
                         <ul id="today-exercises-list" class="compact-list"></ul>
                         <p id="today-exercises-empty" class="empty" hidden>Nenhum exercício registrado nesta data.</p>
@@ -112,15 +114,43 @@
 
                     <section class="panel" aria-labelledby="today-tasks-title">
                         <div class="panel-header">
-                            <h2 id="today-tasks-title">Tarefas pendentes</h2>
+                            <h2 id="today-tasks-title">Tarefas</h2>
                             <button id="open-tasks" type="button" class="quiet">Ver todas</button>
                         </div>
                         <p id="today-tasks-summary" class="panel-meta"></p>
                         <ul id="today-tasks-list" class="compact-list"></ul>
-                        <p id="today-tasks-empty" class="empty" hidden>Nenhuma tarefa pendente.</p>
+                        <p id="today-tasks-empty" class="empty" hidden>Nenhuma tarefa cadastrada.</p>
+                    </section>
+                    <section class="panel" aria-labelledby="upcoming-title">
+                        <h2 id="upcoming-title">Próximas atividades</h2>
+                        <p class="panel-meta">Hábitos nos próximos 7 dias e tarefas pendentes com horário.</p>
+                        <ul id="upcoming-list" class="compact-list"></ul>
+                        <p id="upcoming-empty" class="empty" hidden>Nenhuma atividade programada.</p>
                     </section>
                 </aside>
             </div>
+        </section>
+
+        <section id="progress-view" hidden aria-labelledby="progress-title">
+            <div class="workspace-heading">
+                <h1 id="progress-title" tabindex="-1">Progresso</h1>
+            </div>
+            <form id="progress-filter" class="panel progress-filter">
+                <div>
+                    <label for="progress-period">Período</label>
+                    <select id="progress-period">
+                        <option value="7">Últimos 7 dias</option>
+                        <option value="30">Últimos 30 dias</option>
+                        <option value="custom">Personalizado</option>
+                    </select>
+                </div>
+                <div id="progress-custom" class="progress-filter" hidden>
+                    <div><label for="progress-from">De</label><input id="progress-from" type="date"></div>
+                    <div><label for="progress-to">Até</label><input id="progress-to" type="date"></div>
+                </div>
+                <button id="progress-submit" class="primary" type="submit">Aplicar</button>
+            </form>
+            <div id="progress-results" class="progress-results" aria-live="polite"></div>
         </section>
 
         <section id="tasks-view" hidden aria-labelledby="tasks-title">

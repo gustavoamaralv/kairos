@@ -3,7 +3,7 @@ package br.com.kairos.hydration;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-record HydrationHistoryDay(
+public record HydrationHistoryDay(
         LocalDate date,
         int consumedMl,
         Integer targetMl,

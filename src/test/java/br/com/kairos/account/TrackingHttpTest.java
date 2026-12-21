@@ -58,6 +58,8 @@ class TrackingHttpTest {
     static void contasFicticias(@Autowired AccountService accounts) {
         accounts.provision("track.alfa", PASSWORD);
         accounts.provision("track.beta", PASSWORD);
+        accounts.provision("progress.owner", PASSWORD);
+        accounts.provision("progress.empty", PASSWORD);
     }
 
     @BeforeEach
@@ -540,6 +542,104 @@ class TrackingHttpTest {
         var response = browser.send("POST", "/api/goals", payload, token, Browser.JSON);
         assertThat(response.statusCode()).isEqualTo(201);
         return read(response).path("id").asLong();
+    }
+
+    @Test
+    void progressoConsolidaRegistrosPorContaDataEVigencia() throws Exception {
+        Browser owner = signedIn("progress.owner");
+        var token = owner.token();
+        var habit = owner.send("POST", "/api/habits", """
+                {"name":"Leitura","frequency":"WEEKLY","weekdays":[1,3],"startDate":"2026-12-21"}
+                """, token, Browser.JSON);
+        assertThat(habit.statusCode()).isEqualTo(201);
+        long habitId = read(habit).path("id").asLong();
+        String occurrence = "/api/habits/" + habitId + "/occurrences/2026-12-21";
+        for (int attempt = 0; attempt < 2; attempt++) {
+            assertThat(owner.send("PATCH", occurrence, "{\"completed\":true}", token, Browser.JSON)
+                    .statusCode()).isEqualTo(200);
+        }
+        assertThat(read(owner.get("/api/routine/upcoming")).get(0).path("date").asString())
+                .isEqualTo("2026-12-23");
+        assertThat(owner.send("POST", "/api/habits", """
+                {"name":"Pausa","frequency":"DAILY","startDate":"2026-12-21","scheduledTime":"20:00"}
+                """, token, Browser.JSON).statusCode()).isEqualTo(201);
+        assertThat(read(owner.get("/api/progress")).path("days").get(6).path("habits").path("scheduled").asInt())
+                .isEqualTo(1); // A ocorrência das 20h ainda está no futuro em São Paulo.
+
+        assertThat(owner.send("PUT", "/api/hydration/goal", "{\"targetMl\":1000}", token, Browser.JSON)
+                .statusCode()).isEqualTo(200);
+        assertThat(owner.send("PUT", "/api/hydration/goal", "{\"targetMl\":2000}", token, Browser.JSON)
+                .statusCode()).isEqualTo(200);
+        assertThat(owner.send("POST", "/api/hydration/entries", """
+                {"date":"2026-12-21","amountMl":1250}
+                """, token, Browser.JSON).statusCode()).isEqualTo(201);
+        var goal = owner.send("POST", "/api/goals", """
+                {"name":"Movimento","unit":"minutos","targetAmount":30,"frequency":"WEEKLY","startDate":"2026-12-21"}
+                """, token, Browser.JSON);
+        assertThat(goal.statusCode()).isEqualTo(201);
+        long goalId = read(goal).path("id").asLong();
+        assertThat(owner.send("POST", "/api/exercises", """
+                {"exerciseType":"Caminhada","exerciseDate":"2026-12-21","durationMinutes":20,"linkedGoalIds":[%d,%d]}
+                """.formatted(goalId, goalId), token, Browser.JSON).statusCode()).isEqualTo(201);
+
+        // Em UTC já é dia 23, mas o filtro padrão termina em 22/12 em São Paulo.
+        clock.set(Instant.parse("2026-12-23T01:30:00Z"));
+        assertThat(owner.send("POST", "/api/exercises", """
+                {"exerciseType":"Corrida","exerciseDate":"2026-12-22","durationMinutes":15,"linkedGoalIds":[%d]}
+                """.formatted(goalId), token, Browser.JSON).statusCode()).isEqualTo(201);
+
+        var response = owner.get("/api/progress?from=2026-12-20&to=2026-12-22");
+        assertThat(response.statusCode()).isEqualTo(200);
+        JsonNode progress = read(response);
+        JsonNode days = progress.path("days");
+        assertThat(days).hasSize(3);
+        assertThat(days.get(0).path("habits").path("scheduled").asInt()).isZero();
+        assertThat(days.get(0).path("water").path("targetMl").isNull()).isTrue();
+        assertThat(days.get(1).path("habits").path("scheduled").asInt()).isEqualTo(2);
+        assertThat(days.get(1).path("habits").path("completed").asInt()).isEqualTo(1);
+        assertThat(days.get(1).path("habits").path("completedAsScheduled").asInt()).isEqualTo(1);
+        assertThat(days.get(1).path("water").path("targetMl").asInt()).isEqualTo(1000);
+        assertThat(days.get(1).path("water").path("percentage").asDouble()).isEqualTo(125.0);
+        assertThat(days.get(1).path("exercise").path("sessions").asInt()).isEqualTo(1);
+        assertThat(days.get(1).path("exercise").path("minutes").asInt()).isEqualTo(20);
+        assertThat(days.get(2).path("habits").path("scheduled").asInt()).isEqualTo(1);
+        assertThat(days.get(2).path("water").path("targetMl").asInt()).isEqualTo(2000);
+        JsonNode period = progress.path("goals").get(0).path("periods").get(0);
+        assertThat(period.path("entryCount").asInt()).isEqualTo(2);
+        assertThat(period.path("achievedAmount").asInt()).isEqualTo(35);
+        assertThat(period.path("completed").asBoolean()).isTrue();
+
+        JsonNode throughMonday = read(owner.get("/api/progress?from=2026-12-21&to=2026-12-21"));
+        assertThat(throughMonday.path("goals").get(0).path("periods").get(0).path("achievedAmount").asInt())
+                .isEqualTo(20);
+        assertThat(read(owner.get("/api/progress")).path("to").asString()).isEqualTo("2026-12-22");
+
+        Browser other = signedIn("progress.empty");
+        JsonNode empty = read(other.get("/api/progress?from=2026-12-20&to=2026-12-22"));
+        assertThat(empty.path("goals")).isEmpty();
+        for (JsonNode day : empty.path("days")) {
+            assertThat(day.path("habits").path("scheduled").asInt()).isZero();
+            assertThat(day.path("water").path("targetMl").isNull()).isTrue();
+            assertThat(day.path("water").path("entryCount").asInt()).isZero();
+            assertThat(day.path("exercise").path("sessions").asInt()).isZero();
+        }
+        assertThat(read(other.get("/api/routine/upcoming"))).isEmpty();
+    }
+
+    @Test
+    void progressoValidaIntervalosERequerSessao() throws Exception {
+        assertThat(new Browser().get("/api/progress").statusCode()).isEqualTo(401);
+        Browser owner = signedIn("progress.empty");
+        assertThat(read(owner.get("/api/progress")).path("days")).hasSize(7);
+        assertThat(read(owner.get("/api/progress?days=30")).path("days")).hasSize(30);
+        assertThat(read(owner.get("/api/progress?from=2024-12-21&to=2025-12-21")).path("days")).hasSize(366);
+        for (String query : new String[]{
+                "days=60", "from=2026-12-20", "to=2026-12-20", "from=2026-12-22&to=2026-12-22",
+                "from=2026-12-21&to=2026-12-20", "from=2024-12-21&to=2025-12-22",
+                "from=2024-12-20&to=2024-12-20", "from=invalida&to=2026-12-21"
+        }) {
+            assertThat(owner.get("/api/progress?" + query).statusCode()).as(query).isEqualTo(400);
+        }
     }
 
     private Browser signedIn(String username) throws Exception {

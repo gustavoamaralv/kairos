@@ -50,11 +50,15 @@ O Flyway controla o histórico do esquema (`V1` a `V3`) e o Hibernate valida os 
 | `GET /api/habits/{id}/history` | Histórico individual por período (`from` e `to`, padrão 30 dias até hoje) |
 | `PATCH /api/habits/{id}/occurrences/{date}` | Marca como realizado ou reabre ocorrência válida até hoje |
 | `GET /api/routine` | Rotina do dia (`date` opcional, padrão hoje em `America/Sao_Paulo`) |
+| `GET /api/routine/upcoming` | Hábitos programados nos sete dias seguintes, usando a linha do tempo das recorrências |
+| `GET /api/progress` | Indicadores por dia e por período de meta. Aceita `days=7`, `days=30` ou o par `from` e `to` no formato ISO |
 | `/api/goals` | Cadastro, edição, arquivamento, histórico e registros manuais de metas |
 | `/api/hydration` | Consulta diária, atualização de meta, registros de consumo e histórico |
 | `/api/exercises` | Cadastro, consulta, edição e exclusão de exercícios e seus vínculos com metas |
 
 Registros inexistentes ou de outra conta retornam 404. Autenticação ausente retorna 401 na consulta protegida. Uma escrita com token CSRF ausente ou inválido retorna 403. O limite de login retorna 429 e `Retry-After`. Na frequência `DAILY`, a API padroniza `weekdays` como lista vazia (`[]`) na saída e aceita lista vazia ou nula na entrada.
+
+O Progresso carrega ocorrências, registros e metas em lotes limitados por intervalo e pela conta da sessão. Os períodos de meta acumulam desde o início do período até a data final solicitada. O histórico por data de conclusão das tarefas permanece indisponível, pois o modelo de tarefas registra apenas o estado atual.
 
 ## Referência técnica
 

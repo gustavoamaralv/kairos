@@ -8,9 +8,9 @@
 | Desenvolvedor | Gustavo Amaral |
 | Última atualização | 21/12/2026 |
 | Fase atual | MVP web para uso pessoal |
-| Atividade atual | KR-011 — Metas, hidratação e exercícios |
-| Etapa atual | Implementação e validação técnica na branch `feat/kr011-goals-and-tracking` |
-| Situação | KR-009 (`17a4fbd`) e KR-010 concluídas na `main`. V3 aplicada no PostgreSQL local. Operação além do ambiente local planejada para a KR-015. |
+| Atividade atual | KR-012.1 — Dashboard, histórico e indicadores |
+| Etapa atual | Validação técnica concluída na branch `feat/kr012-dashboard-and-progress` |
+| Situação | KR-011 publicada na `main` (`07c818a`). Operação além do ambiente local planejada para a KR-015. |
 
 ## 2. Ambiente de desenvolvimento
 
@@ -30,6 +30,11 @@
 | Codificação do PROJECT_STATUS.md | UTF-8 verificada |
 
 ## 3. Histórico de atividades
+
+### KR-012.1 — Dashboard, histórico e indicadores
+
+- Hoje consolidado e seção Progresso implementados usando os dados existentes por conta. O histórico de tarefas fica indisponível por falta de datas de conclusão.
+- 26 testes aprovados em H2 e 26 em PostgreSQL 17.9 descartável, sem falhas, erros ou ignorados. JAR executável gerado com o POM original em pasta isolada. Prévia com dados fictícios verificada por HTTP. [Evidências e continuidade](HANDOFF.md)
 
 ### KR-011 — Metas, hidratação e exercícios
 

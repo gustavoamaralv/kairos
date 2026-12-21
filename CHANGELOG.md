@@ -4,6 +4,12 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-012.1 — Dashboard, histórico e indicadores
+
+- Hoje com resumo de tarefas por estado, realização dos hábitos, exercícios da semana e próximas atividades.
+- Progresso com filtros de 7 e 30 dias e intervalo personalizado, indicadores de hábitos, hidratação, exercícios e metas quantitativas, gráficos e calendário.
+- Consultas limitadas por intervalo e conta, usando as recorrências e metas já registradas. Tarefas sem histórico de conclusão exibem um estado de indisponibilidade.
+
 ### KR-011 — Metas, hidratação e exercícios
 
 - Metas quantitativas diárias, semanais ou mensais com registros de progresso, histórico e arquivamento.

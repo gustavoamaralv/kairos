@@ -18,7 +18,7 @@ import java.util.Map;
  * vinculadas dentro da mesma transação.
  */
 @Service
-class ExerciseService {
+public class ExerciseService {
     private static final int PAST_WINDOW_DAYS = 730;
     private static final int HISTORY_MAX_DAYS = 366;
 
@@ -61,6 +61,20 @@ class ExerciseService {
         return found.stream()
                 .map(entry -> ExerciseView.from(entry, linkedByExercise.getOrDefault(entry.id(), List.of())))
                 .toList();
+    }
+
+    public record ExerciseDay(int sessions, long minutes) {
+    }
+
+    @Transactional(readOnly = true)
+    public Map<LocalDate, ExerciseDay> progress(long ownerId, LocalDate from, LocalDate to) {
+        Map<LocalDate, ExerciseDay> days = new java.util.HashMap<>();
+        for (ExerciseEntry entry : exercises.findAllByOwnerIdAndExerciseDateBetweenOrderByExerciseDateDescIdDesc(
+                ownerId, from, to)) {
+            days.merge(entry.exerciseDate(), new ExerciseDay(1, entry.durationMinutes()),
+                    (left, right) -> new ExerciseDay(left.sessions() + right.sessions(), left.minutes() + right.minutes()));
+        }
+        return days;
     }
 
     @Transactional(readOnly = true)

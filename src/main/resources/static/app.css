@@ -142,6 +142,25 @@ button:hover:not(:disabled) { background: #e8eee2; }
 .goal-link-option input { width: auto; margin: 0; }
 .linked-goals-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 
+.progress-filter { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.progress-filter > div { min-width: 0; }
+.progress-results { display: grid; gap: 16px; margin-block: 16px 32px; }
+.progress-results h3 { margin-top: 16px; }
+.progress-results details { padding-block: 10px; border-bottom: 1px solid var(--line); }
+.progress-results summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.indicator-chart, .activity-calendar { list-style: none; padding: 0; margin-block: 12px; }
+.indicator-chart { display: grid; gap: 10px; max-height: 22rem; overflow: auto; }
+.indicator-chart li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.indicator-chart meter { width: 100%; height: 12px; accent-color: var(--accent); }
+.activity-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.activity-calendar li { padding: 4px; overflow-wrap: anywhere; text-align: center; }
+.calendar-weekday { color: var(--muted); font-size: .8rem; }
+.calendar-day, .calendar-active {
+    width: 100%; min-height: 32px; padding: 2px; border: 1px solid var(--line);
+    border-radius: 6px; color: var(--ink); background: var(--white);
+}
+.calendar-active { background: var(--lime); font-weight: 700; }
+
 @media (max-width: 780px) {
     .shell { width: calc(100% - 32px); }
     .header-content { min-height: 62px; }

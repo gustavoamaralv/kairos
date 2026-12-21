@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
  * entram em vigor no dia seguinte, preservando o histórico diário independente.
  */
 @Service
-class HydrationService {
+public class HydrationService {
     private static final int PAST_WINDOW_DAYS = 730;
     private static final int FUTURE_WINDOW_DAYS = 366;
     private static final int HISTORY_DEFAULT_DAYS = 14;
@@ -136,7 +136,7 @@ class HydrationService {
     }
 
     @Transactional(readOnly = true)
-    List<HydrationHistoryDay> history(long ownerId, LocalDate requestedFrom, LocalDate requestedTo) {
+    public List<HydrationHistoryDay> history(long ownerId, LocalDate requestedFrom, LocalDate requestedTo) {
         LocalDate today = LocalDate.now(clock);
         LocalDate to = requestedTo == null ? today : requestedTo;
         LocalDate from = requestedFrom == null ? to.minusDays(HISTORY_DEFAULT_DAYS - 1) : requestedFrom;

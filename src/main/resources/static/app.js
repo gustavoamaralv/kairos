@@ -77,6 +77,8 @@ let hydrationDay = null;
 let hydrationHistory = [];
 let exercises = [];
 let todayExercises = [];
+let weeklyExercises = [];
+let upcoming = [];
 let serverToday = '';
 let selectedDate = '';
 let hydrationDate = '';
@@ -219,6 +221,10 @@ function showLogin() {
     hydrationHistory = [];
     exercises = [];
     todayExercises = [];
+    weeklyExercises = [];
+    upcoming = [];
+    find('upcoming-list').replaceChildren();
+    find('progress-results').replaceChildren();
     serverToday = '';
     selectedDate = '';
     hydrationDate = '';
@@ -253,7 +259,7 @@ function showLogin() {
     find('exercises-summary').textContent = '';
     find('app-nav').hidden = true;
     find('account').hidden = true;
-    ['today-view', 'tasks-view', 'habits-view', 'goals-view', 'hydration-view', 'exercises-view']
+    ['today-view', 'progress-view', 'tasks-view', 'habits-view', 'goals-view', 'hydration-view', 'exercises-view']
         .forEach((id) => { find(id).hidden = true; });
     find('login-view').hidden = false;
 }
@@ -262,6 +268,7 @@ function setActiveView(view, { focusHeading = false } = {}) {
     activeView = view;
     const views = {
         today: ['today-view', 'today-title'],
+        progress: ['progress-view', 'progress-title'],
         tasks: ['tasks-view', 'tasks-title'],
         habits: ['habits-view', 'habits-title'],
         goals: ['goals-view', 'goals-title'],
@@ -283,20 +290,36 @@ function setActiveView(view, { focusHeading = false } = {}) {
     }
 }
 
+function exerciseWeek(date) {
+    const start = shiftIsoDate(date, -((parseIsoDate(date).getDay() + 6) % 7));
+    const end = shiftIsoDate(start, 6);
+    return [start, end < serverToday ? end : serverToday];
+}
+
+async function loadExerciseWeek(date) {
+    const [from, to] = exerciseWeek(date);
+    return from > to ? [] : request(`/api/exercises?from=${from}&to=${to}`);
+}
+
 async function loadTodayContext(date = selectedDate) {
     const query = date ? `?date=${encodeURIComponent(date)}` : '';
-    const [loadedRoutine, loadedHydration, loadedGoals, loadedExercises] = await Promise.all([
+    const sameWeek = date && selectedDate && exerciseWeek(date)[0] === exerciseWeek(selectedDate)[0];
+    const [loadedRoutine, loadedHydration, loadedGoals, loadedExercises, loadedUpcoming] = await Promise.all([
         request(`/api/routine${query}`),
         request(`/api/hydration${query}`),
         request(`/api/goals${query}`),
-        request(`/api/exercises${query}`),
+        sameWeek ? Promise.resolve(weeklyExercises) : loadExerciseWeek(date),
+        request('/api/routine/upcoming'),
     ]);
     routine = loadedRoutine;
+    upcoming = loadedUpcoming;
     todayHydration = loadedHydration;
     todayGoals = loadedGoals;
-    todayExercises = loadedExercises;
+    const dayChanged = serverToday !== routine.today;
     serverToday = routine.today;
     selectedDate = routine.date;
+    weeklyExercises = dayChanged ? await loadExerciseWeek(selectedDate) : loadedExercises;
+    todayExercises = weeklyExercises.filter((item) => item.exerciseDate === selectedDate);
     find('routine-date').value = selectedDate;
     if (hydrationDate === selectedDate) {
         hydrationDay = loadedHydration;
@@ -360,19 +383,22 @@ async function loadExercisesData() {
     if (from) params.set('from', from);
     if (to) params.set('to', to);
     const query = params.toString() ? `?${params.toString()}` : '';
-    const [loadedExercises, loadedTodayExercises] = await Promise.all([
+    const [weekFrom, weekTo] = exerciseWeek(selectedDate);
+    const coversWeek = (!from && !to) || (from && from <= weekFrom && (!to || to >= weekTo));
+    const [loadedExercises, week] = await Promise.all([
         request(`/api/exercises${query}`),
-        selectedDate ? request(`/api/exercises?date=${encodeURIComponent(selectedDate)}`) : Promise.resolve([]),
+        coversWeek ? Promise.resolve(null) : loadExerciseWeek(selectedDate),
     ]);
     exercises = loadedExercises;
-    todayExercises = loadedTodayExercises;
+    weeklyExercises = week ?? exercises.filter((item) => item.exerciseDate >= weekFrom && item.exerciseDate <= weekTo);
+    todayExercises = weeklyExercises.filter((item) => item.exerciseDate === selectedDate);
     renderExercises();
     renderTodayExercises();
     refreshSuggestionLists();
 }
 
 async function showApp(session) {
-    const [loadedTasks, loadedHabits, loadedRoutine, loadedGoals, loadedHydration, loadedHydrationHistory, loadedExercises] =
+    const [loadedTasks, loadedHabits, loadedRoutine, loadedGoals, loadedHydration, loadedHydrationHistory, loadedExercises, loadedUpcoming] =
         await Promise.all([
             request('/api/tasks'),
             request('/api/habits'),
@@ -381,6 +407,7 @@ async function showApp(session) {
             request('/api/hydration'),
             request('/api/hydration/history'),
             request('/api/exercises'),
+            request('/api/routine/upcoming'),
         ]);
     tasks = loadedTasks;
     habits = loadedHabits;
@@ -394,7 +421,16 @@ async function showApp(session) {
     serverToday = routine.today;
     selectedDate = routine.date;
     hydrationDate = hydrationDay.date;
-    todayExercises = exercises.filter((item) => item.exerciseDate === selectedDate);
+    const [weekFrom, weekTo] = exerciseWeek(selectedDate);
+    weeklyExercises = exercises.filter((item) => item.exerciseDate >= weekFrom && item.exerciseDate <= weekTo);
+    todayExercises = weeklyExercises.filter((item) => item.exerciseDate === selectedDate);
+    upcoming = loadedUpcoming;
+    find('progress-filter').reset();
+    find('progress-from').value = shiftIsoDate(serverToday, -6);
+    find('progress-to').value = serverToday;
+    find('progress-from').max = serverToday;
+    find('progress-to').max = serverToday;
+    syncProgressFilter();
 
     find('username').textContent = session.username;
     find('login-view').hidden = true;
@@ -484,6 +520,14 @@ function renderRoutine() {
         }
         if (missedCount > 0) {
             summaryParts.push(plural(missedCount, 'não realizado', 'não realizados'));
+        }
+    }
+    const scheduled = routine.items.filter((item) => item.scheduled);
+    if (scheduled.length) {
+        summaryParts.unshift(plural(scheduled.length, 'programado', 'programados'));
+        if (!isFuture) {
+            const realized = scheduled.filter((item) => item.state === 'DONE').length;
+            summaryParts.push(`${formatPercent(realized * 100 / scheduled.length)} dos programados`);
         }
     }
     find('routine-summary').textContent = summaryParts.join(' · ');
@@ -587,9 +631,12 @@ function renderTodayGoals() {
 }
 
 function renderTodayExercises() {
+    const weekMinutes = weeklyExercises.reduce((total, item) => total + item.durationMinutes, 0);
+    find('today-exercises-week').textContent =
+        `Semana de ${formatShortDate(exerciseWeek(selectedDate)[0])} · ${plural(weeklyExercises.length, 'sessão', 'sessões')} · ${weekMinutes} min`;
     const totalMinutes = todayExercises.reduce((acc, item) => acc + item.durationMinutes, 0);
     find('today-exercises-summary').textContent = todayExercises.length
-        ? `${plural(todayExercises.length, 'atividade', 'atividades')} · ${totalMinutes} min`
+        ? `Na data selecionada · ${plural(todayExercises.length, 'atividade', 'atividades')} · ${totalMinutes} min`
         : 'Sem atividades registradas nesta data.';
     const visible = todayExercises.slice(0, 4);
     todayExercisesList.replaceChildren(...visible.map((item) => {
@@ -608,16 +655,20 @@ function renderTodayExercises() {
 
 function renderTodayTasks() {
     const openTasks = tasks.filter((task) => !task.completed);
-    find('today-tasks-summary').textContent = `${plural(openTasks.length, 'pendente', 'pendentes')} · ${tasks.length} no total`;
-    const visible = openTasks.slice(0, 6);
+    const completed = tasks.filter((task) => task.completed);
+    find('today-tasks-summary').textContent =
+        `${plural(openTasks.length, 'pendente', 'pendentes')} · ${plural(completed.length, 'concluída', 'concluídas')}`;
+    const visible = [...openTasks.slice(0, 6), ...completed.slice(0, 3)];
     todayTasksList.replaceChildren(...visible.map((task) => {
         const row = find('today-task-template').content.firstElementChild.cloneNode(true);
         row.querySelector('.compact-title').textContent = task.title;
         const meta = [];
         if (task.scheduledTime) meta.push(task.scheduledTime.slice(0, 5));
         if (task.durationMinutes) meta.push(`${task.durationMinutes} min`);
-        row.querySelector('.compact-meta').textContent = meta.join(' · ');
         const completeBtn = row.querySelector('.compact-complete');
+        completeBtn.hidden = task.completed;
+        if (task.completed) meta.push('Concluída');
+        row.querySelector('.compact-meta').textContent = meta.join(' · ');
         completeBtn.setAttribute('aria-label', `Concluir ${task.title}`);
         completeBtn.addEventListener('click', () => run(completeBtn, async () => {
             const updated = await request(`/api/tasks/${task.id}/completion`, {
@@ -631,6 +682,182 @@ function renderTodayTasks() {
         return row;
     }));
     find('today-tasks-empty').hidden = visible.length > 0;
+    renderUpcoming(openTasks);
+}
+
+function renderUpcoming(openTasks) {
+    const timedTasks = openTasks.filter((task) => task.scheduledTime)
+        .sort((left, right) => left.scheduledTime.localeCompare(right.scheduledTime));
+    const rows = [
+        ...upcoming.flatMap((day) => day.items.map((habit) =>
+            `${formatShortDate(day.date)} · ${habit.scheduledTime?.slice(0, 5) ?? 'Sem horário'} · ${habit.name}`)).slice(0, 6),
+        ...timedTasks.slice(0, 4).map((task) => `${task.scheduledTime.slice(0, 5)} · ${task.title} (tarefa sem data)`),
+    ];
+    find('upcoming-list').replaceChildren(...rows.map((text) => progressElement('li', text)));
+    find('upcoming-empty').hidden = rows.length > 0;
+}
+
+function progressElement(tag, text, className) {
+    const element = document.createElement(tag);
+    if (text != null) element.textContent = text;
+    if (className) element.className = className;
+    return element;
+}
+
+function syncProgressFilter() {
+    const custom = find('progress-period').value === 'custom';
+    find('progress-custom').hidden = !custom;
+    for (const id of ['progress-from', 'progress-to']) {
+        find(id).required = custom;
+        find(id).disabled = !custom;
+    }
+}
+
+async function loadProgress() {
+    const mode = find('progress-period').value;
+    const params = new URLSearchParams(mode === 'custom'
+        ? { from: find('progress-from').value, to: find('progress-to').value }
+        : { days: mode });
+    const results = find('progress-results');
+    results.replaceChildren(progressElement('p', 'Carregando…'));
+    try {
+        renderProgress(await request(`/api/progress?${params}`));
+    } catch (error) {
+        results.replaceChildren(progressElement('p', 'Indicadores indisponíveis para o período solicitado.'));
+        throw error;
+    }
+}
+
+function progressPanel(title, summary) {
+    const panel = progressElement('section', null, 'panel');
+    panel.append(progressElement('h2', title), progressElement('p', summary, 'panel-meta'));
+    return panel;
+}
+
+function progressChart(rows) {
+    const list = progressElement('ul', null, 'indicator-chart');
+    for (const { label, value, amount, max } of rows) {
+        const line = progressElement('li');
+        line.append(progressElement('span', label), progressElement('strong', value));
+        if (max > 0) {
+            const meter = progressElement('meter');
+            meter.max = max;
+            meter.value = Math.min(max, amount);
+            meter.setAttribute('aria-hidden', 'true');
+            line.append(meter);
+        }
+        list.append(line);
+    }
+    return list;
+}
+
+function renderActivityCalendar(days) {
+    const months = new Map();
+    for (const day of days) {
+        const key = day.date.slice(0, 7);
+        if (!months.has(key)) months.set(key, []);
+        months.get(key).push(day);
+    }
+    const calendar = progressPanel('Calendário de atividades', 'Hábito realizado, consumo de água ou exercício registrado.');
+    const formatter = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
+    for (const month of months.values()) {
+        const grid = progressElement('ul', null, 'activity-calendar');
+        const detail = progressElement('p', 'Selecione um dia para ver os registros.', 'panel-meta');
+        detail.setAttribute('aria-live', 'polite');
+        const first = parseIsoDate(month[0].date);
+        calendar.append(progressElement('h3', formatter.format(first)));
+        ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].forEach((day) =>
+            grid.append(progressElement('li', day, 'calendar-weekday')));
+        for (let index = 0; index < (first.getDay() + 6) % 7; index++) {
+            const spacer = progressElement('li');
+            spacer.setAttribute('aria-hidden', 'true');
+            grid.append(spacer);
+        }
+        for (const { date, habits, water, exercise } of month) {
+            const activity = [];
+            if (habits.completed) activity.push(`${habits.completed} hábito(s)`);
+            if (water.entryCount) activity.push(formatMl(water.consumedMl));
+            if (exercise.sessions) activity.push(`${exercise.sessions} exercício(s)`);
+            const cell = progressElement('li');
+            const button = progressElement('button', String(Number(date.slice(-2))),
+                activity.length ? 'calendar-active' : 'calendar-day');
+            button.type = 'button';
+            const description = activity.join(' · ') || 'Sem registro de atividade';
+            const accessible = `${formatFullDate(date)} · ${description}`;
+            button.setAttribute('aria-label', accessible);
+            button.addEventListener('click', () => { detail.textContent = accessible; });
+            cell.append(button);
+            grid.append(cell);
+        }
+        calendar.append(grid, detail);
+    }
+    return calendar;
+}
+
+function renderProgress({ from, to, days, goals: trends }) {
+    const range = progressElement('p', formatPeriodRange(from, to));
+    const scheduled = days.reduce((sum, day) => sum + day.habits.scheduled, 0);
+    const done = days.reduce((sum, day) => sum + day.habits.completedAsScheduled, 0);
+    const completed = days.reduce((sum, day) => sum + day.habits.completed, 0);
+    const habitsPanel = progressPanel('Hábitos', scheduled
+        ? `${formatPercent(done * 100 / scheduled)} · ${done} de ${scheduled} ocorrências programadas elegíveis`
+        : 'Nenhum hábito programado elegível neste período.');
+    if (completed > done) {
+        habitsPanel.append(progressElement('p', `Realizações preservadas fora da programação: ${completed - done}.`));
+    }
+    habitsPanel.append(progressChart(days.filter(({ habits }) => habits.scheduled).map(({ date, habits }) => ({
+        label: formatShortDate(date), value: `${habits.completedAsScheduled} de ${habits.scheduled}`,
+        amount: habits.completedAsScheduled, max: habits.scheduled,
+    }))));
+
+    const waterDays = days.filter(({ water }) => water.entryCount || water.targetMl != null);
+    const waterTargets = waterDays.filter(({ water }) => water.targetMl != null);
+    const waterHits = waterTargets.filter(({ water }) => water.consumedMl >= water.targetMl).length;
+    const waterPanel = progressPanel('Hidratação', waterTargets.length
+        ? `Meta atingida em ${waterHits} de ${waterTargets.length} dias com meta configurada.`
+        : 'Nenhuma meta de hidratação vigente no período.');
+    if (!waterDays.some(({ water }) => water.entryCount)) {
+        waterPanel.append(progressElement('p', 'Nenhum consumo registrado neste período.'));
+    }
+    const maxWater = Math.max(0, ...waterDays.map(({ water }) => water.consumedMl));
+    waterPanel.append(progressChart(waterDays.map(({ date, water }) => ({
+        label: formatShortDate(date),
+        value: water.targetMl == null ? `${formatMl(water.consumedMl)} · sem meta`
+            : `${formatMl(water.consumedMl)} / ${formatMl(water.targetMl)} · ${water.consumedMl >= water.targetMl ? 'Atingida' : 'Abaixo da meta'}`,
+        amount: water.consumedMl, max: maxWater,
+    }))));
+
+    const exerciseDays = days.filter(({ exercise }) => exercise.sessions);
+    const sessions = exerciseDays.reduce((sum, day) => sum + day.exercise.sessions, 0);
+    const minutes = exerciseDays.reduce((sum, day) => sum + day.exercise.minutes, 0);
+    const exercisePanel = progressPanel('Exercícios', sessions
+        ? `${plural(sessions, 'sessão', 'sessões')} em ${plural(exerciseDays.length, 'dia', 'dias')} · ${minutes} min`
+        : 'Nenhum exercício registrado neste período.');
+    const maxMinutes = Math.max(0, ...exerciseDays.map(({ exercise }) => exercise.minutes));
+    exercisePanel.append(progressChart(exerciseDays.map(({ date, exercise }) => ({
+        label: formatShortDate(date), value: `${plural(exercise.sessions, 'sessão', 'sessões')} · ${exercise.minutes} min`,
+        amount: exercise.minutes, max: maxMinutes,
+    }))));
+
+    const goalsPanel = progressPanel('Metas quantitativas', trends.length
+        ? 'Totais desde o início de cada período da meta até a data final do filtro.'
+        : 'Nenhuma meta quantitativa vigente neste período.');
+    for (const goal of trends) {
+        const group = progressElement('details');
+        group.append(progressElement('summary', goal.name));
+        if (!goal.periods.some((period) => period.entryCount)) {
+            group.append(progressElement('p', 'Nenhum progresso registrado nos períodos exibidos.'));
+        }
+        group.append(progressChart(goal.periods.map((period) => ({
+            label: formatPeriodRange(period.periodStart, period.periodEnd),
+            value: `${formatDecimal(period.achievedAmount)} / ${formatDecimal(period.targetAmount)} ${goal.unit} · ${formatPercent(period.percentage)}`,
+            amount: period.achievedAmount, max: period.targetAmount,
+        }))));
+        goalsPanel.append(group);
+    }
+    const tasksPanel = progressPanel('Tarefas', 'O histórico está indisponível porque as tarefas guardam apenas o estado atual.');
+    find('progress-results').replaceChildren(range, habitsPanel, waterPanel, exercisePanel, goalsPanel,
+        renderActivityCalendar(days), tasksPanel);
 }
 
 /* ---------- Tarefas (KR-009 preservada) ---------- */
@@ -1444,7 +1671,14 @@ logout.addEventListener('click', () => run(logout, async () => {
 navButtons.forEach((button) => button.addEventListener('click', () => {
     if (busy) return;
     setActiveView(button.dataset.view, { focusHeading: true });
+    if (button.dataset.view === 'progress') run(null, loadProgress);
 }));
+
+find('progress-period').addEventListener('change', syncProgressFilter);
+find('progress-filter').addEventListener('submit', (event) => {
+    event.preventDefault();
+    run(find('progress-submit'), loadProgress);
+});
 
 find('prev-day').addEventListener('click', () => run(find('prev-day'), () => loadTodayContext(shiftIsoDate(selectedDate, -1))));
 find('next-day').addEventListener('click', () => run(find('next-day'), () => loadTodayContext(shiftIsoDate(selectedDate, 1))));

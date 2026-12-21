@@ -7,10 +7,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -20,7 +22,7 @@ import java.util.stream.Collectors;
  * derivam da recorrência e da data, o que impede duplicidade e preserva dias não programados.
  */
 @Service
-class RoutineService {
+public class RoutineService {
     private static final int PAST_WINDOW_DAYS = 730;
     private static final int FUTURE_WINDOW_DAYS = 366;
     private static final int HISTORY_DEFAULT_DAYS = 30;
@@ -46,18 +48,74 @@ class RoutineService {
         if (date.isBefore(today.minusDays(PAST_WINDOW_DAYS)) || date.isAfter(today.plusDays(FUTURE_WINDOW_DAYS))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Data fora do período permitido.");
         }
-        List<Habit> candidates = habits.findAllByOwnerIdAndStartDateLessThanEqualOrderByIdAsc(ownerId, date);
+        return new RoutineView(date, today, loadRange(ownerId, date, date, today).getOrDefault(date, List.of()));
+    }
+
+    @Transactional(readOnly = true)
+    List<RoutineView> upcoming(long ownerId) {
+        LocalDate today = LocalDate.now(clock);
+        return loadRange(ownerId, today.plusDays(1), today.plusDays(7), today).entrySet().stream()
+                .filter(day -> !day.getValue().isEmpty())
+                .map(day -> new RoutineView(day.getKey(), today, day.getValue()))
+                .toList();
+    }
+
+    public record HabitDay(int scheduled, int completed, int completedAsScheduled) {
+    }
+
+    @Transactional(readOnly = true)
+    public Map<LocalDate, HabitDay> progress(long ownerId, LocalDate from, LocalDate to) {
+        var now = java.time.ZonedDateTime.now(clock);
+        LocalDate today = now.toLocalDate();
+        LocalTime time = now.toLocalTime();
+        Map<LocalDate, HabitDay> result = new LinkedHashMap<>();
+        loadRange(ownerId, from, to, today).forEach((date, items) -> {
+            int scheduled = 0;
+            int completed = 0;
+            int completedAsScheduled = 0;
+            for (RoutineItem item : items) {
+                boolean done = item.state() == OccurrenceState.DONE;
+                if (done) {
+                    completed++;
+                }
+                boolean upcoming = date.equals(today) && item.scheduledTime() != null
+                        && item.scheduledTime().isAfter(time) && !done;
+                if (item.scheduled() && !upcoming) {
+                    scheduled++;
+                    if (done) {
+                        completedAsScheduled++;
+                    }
+                }
+            }
+            result.put(date, new HabitDay(scheduled, completed, completedAsScheduled));
+        });
+        return result;
+    }
+
+    private Map<LocalDate, List<RoutineItem>> loadRange(long ownerId, LocalDate from, LocalDate to, LocalDate today) {
+        List<Habit> candidates = habits.findAllByOwnerIdAndStartDateLessThanEqualOrderByIdAsc(ownerId, to);
         if (candidates.isEmpty()) {
-            return new RoutineView(date, today, List.of());
+            return Map.of();
         }
         List<Long> ids = candidates.stream().map(Habit::id).toList();
         Map<Long, List<HabitSchedule>> timelines = schedules.findAllByHabitIdIn(ids).stream()
                 .collect(Collectors.groupingBy(HabitSchedule::habitId));
-        Set<Long> done = occurrences.findAllByHabitIdInAndOccurrenceDate(ids, date).stream()
-                .map(HabitOccurrence::habitId).collect(Collectors.toSet());
+        Map<LocalDate, Set<Long>> doneByDate = from.isAfter(today) ? Map.of()
+                : occurrences.findAllByHabitIdInAndOccurrenceDateBetween(ids, from, to).stream()
+                        .collect(Collectors.groupingBy(HabitOccurrence::occurrenceDate,
+                                Collectors.mapping(HabitOccurrence::habitId, Collectors.toSet())));
+        Map<LocalDate, List<RoutineItem>> days = new LinkedHashMap<>();
+        for (LocalDate date : from.datesUntil(to.plusDays(1)).toList()) {
+            days.put(date, itemsForDay(date, today, candidates, timelines, doneByDate.getOrDefault(date, Set.of())));
+        }
+        return days;
+    }
+
+    private static List<RoutineItem> itemsForDay(LocalDate date, LocalDate today, List<Habit> candidates,
+                                                Map<Long, List<HabitSchedule>> timelines, Set<Long> done) {
         List<RoutineItem> items = new ArrayList<>();
         for (Habit habit : candidates) {
-            boolean scheduled = ScheduleRule.isScheduled(date, habit.startDate(), timelines.get(habit.id()));
+            boolean scheduled = ScheduleRule.isScheduled(date, habit.startDate(), timelines.getOrDefault(habit.id(), List.of()));
             boolean completed = done.contains(habit.id());
             if (scheduled || completed) {
                 items.add(item(habit, date, today, scheduled, completed));
@@ -66,7 +124,7 @@ class RoutineService {
         items.sort(Comparator.comparing(RoutineItem::scheduledTime, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(RoutineItem::name, String.CASE_INSENSITIVE_ORDER)
                 .thenComparingLong(RoutineItem::habitId));
-        return new RoutineView(date, today, items);
+        return items;
     }
 
     @Transactional(readOnly = true)

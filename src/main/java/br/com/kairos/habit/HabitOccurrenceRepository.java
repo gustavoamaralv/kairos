@@ -11,7 +11,7 @@ interface HabitOccurrenceRepository extends JpaRepository<HabitOccurrence, Long>
 
     boolean existsByHabitIdAndOccurrenceDateBefore(long habitId, LocalDate date);
 
-    List<HabitOccurrence> findAllByHabitIdInAndOccurrenceDate(Collection<Long> habitIds, LocalDate date);
+    List<HabitOccurrence> findAllByHabitIdInAndOccurrenceDateBetween(Collection<Long> habitIds, LocalDate from, LocalDate to);
 
     List<HabitOccurrence> findAllByHabitIdAndOccurrenceDateBetween(long habitId, LocalDate from, LocalDate to);
 
