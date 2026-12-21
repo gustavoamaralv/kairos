@@ -1,5 +1,15 @@
 # Continuidade do KAIROS
 
+## KR-014.2A — Correções de segurança
+
+- Início em 21/12/2026. Gustavo confirmou a exclusividade de escrita. A árvore estava limpa, a `main` local coincidia com a referência consultada no GitHub (`c7d86bf`) e a branch `fix/kr014-security-and-quality` foi criada dessa base.
+- Escopo autorizado pelos itens A1 a A4 da solicitação. O relatório integral da KR-014.1 não consta na base versionada consultada.
+- Checkpoint de implementação. Perfil `hosting` com TLS e cookie seguro. HTTP restrito ao loopback. Login com cotas temporárias por origem, por nome de login entre origens e pelo par dos dois, além do limite simultâneo. Troca administrativa de senha reutiliza o terminal de provisionamento. [Operação segura](SECURITY_OPERATIONS.md)
+- Validação técnica com dados fictícios. Maven 3.10.3 do cache executado offline em cópia isolada. H2 em memória e PostgreSQL 17.9 descartável passaram com 33 testes em cada ambiente, sem falhas, erros ou ignorados. Flyway aplicou V1 a V5. Após reiniciar o JAR no ambiente descartável, o mesmo cookie que retornara 200 passou a retornar 401. O cluster de teste foi encerrado.
+- O JAR fica em `target/kr014-build/target/kairos-0.1.0-SNAPSHOT.jar`. SHA-256 `2699d094fcac2b184cf5c540cca008f0bafd00c3475cb16d02809252922a06c7`. Consulta OSV sem alertas para 79 versões empacotadas. [Inventário e limites da verificação](KR-014.2A-DEPENDENCIES.md)
+- Revisão técnica local concluída. A inspeção de 116 entradas da aplicação no JAR não encontrou arquivos sensíveis ou marcadores de credenciais examinados. Os quatro logs do ensaio de reinício não continham os marcadores conferidos de login, cookie ou CSRF. O build H2 emitiu um aviso sobre a matriz de versões verificadas pelo Flyway.
+- Pendências de futura hospedagem incluem validação da borda, limites em redes compartilhadas, certificados, monitoramento e ensaio de recuperação. A troca interativa pelo terminal ficou documentada. O teste por HTTPS verificou a troca no serviço e os resultados de login com as duas senhas.
+
 ## KR-009.1 — MVP web
 
 - Início em 21/12/2026. Gustavo confirmou a exclusividade de escrita no projeto. A branch de trabalho é `feat/kr009-web-mvp`, criada a partir de `d83de75`.

@@ -39,4 +39,8 @@ class Account {
     String passwordHash() {
         return passwordHash;
     }
+
+    void replacePasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
 }

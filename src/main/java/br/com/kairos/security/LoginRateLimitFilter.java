@@ -9,12 +9,14 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.concurrent.Semaphore;
 
 import static org.springframework.http.HttpMethod.POST;
 
 final class LoginRateLimitFilter extends OncePerRequestFilter {
     private final RequestMatcher login = PathPatternRequestMatcher.withDefaults().matcher(POST, "/api/auth/login");
     private final LoginRateLimiter limiter;
+    private final Semaphore authenticationSlots = new Semaphore(4);
 
     LoginRateLimitFilter(LoginRateLimiter limiter) {
         this.limiter = limiter;
@@ -23,14 +25,28 @@ final class LoginRateLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        if (login.matches(request)) {
-            long retryAfter = limiter.reserve(request.getRemoteAddr());
+        if (!login.matches(request)) {
+            chain.doFilter(request, response);
+            return;
+        }
+        if (!authenticationSlots.tryAcquire()) {
+            reject(response, 1);
+            return;
+        }
+        try {
+            long retryAfter = limiter.reserve(request.getRemoteAddr(), request.getParameter("username"));
             if (retryAfter > 0) {
-                response.setStatus(429);
-                response.setHeader("Retry-After", Long.toString(retryAfter));
+                reject(response, retryAfter);
                 return;
             }
+            chain.doFilter(request, response);
+        } finally {
+            authenticationSlots.release();
         }
-        chain.doFilter(request, response);
+    }
+
+    private static void reject(HttpServletResponse response, long retryAfter) {
+        response.setStatus(429);
+        response.setHeader("Retry-After", Long.toString(retryAfter));
     }
 }

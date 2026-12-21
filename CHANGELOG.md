@@ -4,6 +4,13 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-014.2A — Correções de segurança
+
+- Perfil de hospedagem com TLS, cookie seguro e cabeçalhos de proxy ignorados. HTTP mantido no loopback.
+- Limites de login por origem, por nome de conta entre origens e pela combinação dos dois.
+- Troca administrativa de senha pelo terminal, com procedimento para revogar sessões e requisitos de logs, backup e recuperação.
+- Inventário de 79 dependências empacotadas, mantidas nas versões revisadas. 33 testes aprovados em H2 e 33 em PostgreSQL 17.9 descartável.
+
 ### KR-013 — Aceitação inicial em 21/12/2026
 
 Gustavo aprovou a identidade visual e a agenda diária para o MVP. A instância local recebeu a V5 após verificação da restauração do backup. Refinamentos adicionais de UX ficam no backlog.

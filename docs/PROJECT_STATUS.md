@@ -8,9 +8,9 @@
 | Desenvolvedor | Gustavo Amaral |
 | Última atualização | 21/12/2026 |
 | Fase atual | MVP web para uso pessoal |
-| Atividade atual | KR-013 — Design e experiência do usuário |
-| Etapa atual | Concluída com aceitação funcional e visual inicial de Gustavo |
-| Situação | Backup privado restaurado e verificado. Instância pessoal atualizada com V5 e disponibilidade validada. [Evidências](HANDOFF.md) |
+| Atividade atual | KR-014.2A — Correções de segurança |
+| Etapa atual | Validação técnica local concluída |
+| Situação | Suítes H2 e PostgreSQL descartável aprovadas. Validação da futura hospedagem pendente. [Evidências](HANDOFF.md) |
 
 ## 2. Ambiente de desenvolvimento
 
@@ -433,7 +433,7 @@ Não foi necessário modificar a codificação desse arquivo.
 
 ## 11. Próxima atividade
 
-A próxima etapa planejada é a **KR-014 — Qualidade e segurança**. Refinamentos adicionais de UX ficam no backlog.
+A KR-014.2A tem validação técnica local. A futura hospedagem requer verificação da topologia, dos limites na borda e de backup e restauração. [Operação segura](SECURITY_OPERATIONS.md)
 
 ## 12. Manutenção deste documento
 

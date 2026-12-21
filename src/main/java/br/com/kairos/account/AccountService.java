@@ -33,15 +33,30 @@ class AccountService implements UserDetailsService {
 
     @Transactional
     void provision(String username, String password) {
+        validateCredentials(username, password);
+        if (accounts.existsByUsername(username)) {
+            throw new IllegalArgumentException("Nome de usuário já provisionado.");
+        }
+        accounts.save(new Account(username, passwordEncoder.encode(password)));
+    }
+
+    @Transactional
+    void rotatePassword(String username, String password) {
+        validateCredentials(username, password);
+        Account account = accounts.findByUsername(username)
+                .orElseThrow(() -> new IllegalArgumentException("Conta indisponível."));
+        if (passwordEncoder.matches(password, account.passwordHash())) {
+            throw new IllegalArgumentException("Escolha uma senha diferente da atual.");
+        }
+        account.replacePasswordHash(passwordEncoder.encode(password));
+    }
+
+    private static void validateCredentials(String username, String password) {
         if (!USERNAME.matcher(username).matches()) {
             throw new IllegalArgumentException("Use de 3 a 40 caracteres: a-z, 0-9, ponto, hífen ou sublinhado.");
         }
         if (password.isBlank() || password.codePointCount(0, password.length()) < 15 || !Passwords.fitsBcrypt(password)) {
             throw new IllegalArgumentException("A senha deve ter pelo menos 15 caracteres e até 72 bytes UTF-8.");
         }
-        if (accounts.existsByUsername(username)) {
-            throw new IllegalArgumentException("Nome de usuário já provisionado.");
-        }
-        accounts.save(new Account(username, passwordEncoder.encode(password)));
     }
 }

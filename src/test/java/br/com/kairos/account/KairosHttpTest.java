@@ -71,7 +71,7 @@ class KairosHttpTest {
         Browser guest = new Browser();
         var csrfResponse = guest.get("/api/auth/csrf");
         var cookie = csrfResponse.headers().firstValue("Set-Cookie").orElseThrow();
-        assertThat(cookie).contains("KAIROS_SESSION=", "HttpOnly", "SameSite=Strict");
+        assertThat(cookie).contains("KAIROS_SESSION=", "HttpOnly", "SameSite=Strict").doesNotContain("; Secure");
         var previousId = guest.sessionCookie();
         var initialToken = guest.token(csrfResponse);
         assertThat(guest.send("POST", "/api/auth/login", "username=teste.alfa", null, Browser.FORM).statusCode())

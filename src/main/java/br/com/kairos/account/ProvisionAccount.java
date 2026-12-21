@@ -20,7 +20,7 @@ class ProvisionAccount implements CommandLineRunner {
     public void run(String... args) {
         Console console = System.console();
         if (console == null) {
-            throw new IllegalStateException("Execute o provisionamento em um terminal interativo.");
+            throw new IllegalStateException("Execute a operação em um terminal interativo.");
         }
 
         String username = console.readLine("Nome de usuário: ");
@@ -28,10 +28,15 @@ class ProvisionAccount implements CommandLineRunner {
         char[] confirmation = console.readPassword("Confirme a senha: ");
         try {
             if (username == null || password == null || !Arrays.equals(password, confirmation)) {
-                throw new IllegalArgumentException("Provisionamento cancelado ou confirmação divergente.");
+                throw new IllegalArgumentException("Operação cancelada ou confirmação divergente.");
             }
-            accounts.provision(username.strip(), new String(password));
-            console.printf("Conta provisionada.%n");
+            if (Arrays.asList(args).contains("--rotate-password")) {
+                accounts.rotatePassword(username.strip(), new String(password));
+                console.printf("Senha substituída.%n");
+            } else {
+                accounts.provision(username.strip(), new String(password));
+                console.printf("Conta provisionada.%n");
+            }
         } finally {
             if (password != null) {
                 Arrays.fill(password, '\0');

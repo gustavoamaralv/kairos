@@ -78,7 +78,7 @@ Em Linux ou macOS, use `sh ./mvnw verify`. A suíte HTTP usa porta aleatória e 
 
 Este repositório não deverá armazenar credenciais, informações pessoais sensíveis ou dados reais de usuários.
 
-O MVP escuta no loopback para uso local. Qualquer acesso fora desse ambiente exige validação própria de HTTPS, cookie seguro, operação e proteção de dados. Consulte a [política de segurança](SECURITY.md).
+O MVP escuta no loopback para uso local. O perfil `hosting` prepara TLS e o cookie seguro. A futura infraestrutura requer validação própria. [Política de segurança](SECURITY.md) · [Operação segura](docs/SECURITY_OPERATIONS.md)
 
 ## Metodologia
 

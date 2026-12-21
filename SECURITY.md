@@ -8,11 +8,11 @@ A segurança deve ser considerada durante todas as fases do projeto, desde sua c
 
 ## 2. Estado atual
 
-O MVP web local usa contas provisionadas no terminal, BCrypt com custo 12, sessões HTTP de 30 minutos de inatividade, rotação do identificador no login e invalidação no logout. O cookie de sessão tem atributos `HttpOnly` e `SameSite=Strict`. Os dados ficam em PostgreSQL dedicado, e o serviço escuta em `127.0.0.1` por padrão.
+O MVP web local usa contas provisionadas no terminal, BCrypt com custo 12, sessões de 30 minutos de inatividade, rotação do identificador no login e invalidação no logout. O cookie de sessão usa `HttpOnly` e `SameSite=Strict`, além de `Secure` no perfil `hosting`. Os dados ficam em PostgreSQL dedicado. O perfil padrão atende HTTP no loopback, e o perfil `hosting` exige HTTPS.
 
-O Spring Security valida CSRF em métodos de alteração. A API identifica a conta pela sessão, e consultas de tarefas filtram pelo identificador dessa conta. A limitação de login permite dez requisições por endereço em cinco minutos e usa memória limitada do processo. O endereço considerado é o da conexão direta.
+O Spring Security valida CSRF em métodos de alteração. A API identifica a conta pela sessão, e consultas de tarefas filtram pelo identificador dessa conta. A limitação de login usa cotas por origem direta, por nome de login e pelo par dos dois, com armazenamento limitado no processo. O serviço ignora cabeçalhos de encaminhamento.
 
-O uso autorizado nesta etapa é local. Antes de produção, validar TLS e cookie `Secure`, modelo de implantação, operação do banco, backups e recuperação, dependências e monitoramento. O histórico do protótipo de console permanece no repositório.
+O uso autorizado nesta etapa é local. O perfil `hosting` foi validado em loopback com certificado fictício. Antes de produção, validar a infraestrutura, a operação do banco, backups e recuperação, dependências e monitoramento. [Operação segura](docs/SECURITY_OPERATIONS.md) · [Inventário do JAR](docs/KR-014.2A-DEPENDENCIES.md)
 
 ## 3. Princípios de segurança
 
