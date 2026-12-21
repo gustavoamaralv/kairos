@@ -2,6 +2,7 @@ package br.com.kairos.web;
 
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -33,6 +34,12 @@ class ApiErrors {
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
     ProblemDetail concurrentChange() {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "A tarefa mudou. Atualize a lista e tente de novo.");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "O registro mudou. Atualize a lista e tente de novo.");
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ProblemDetail integrityConflict() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "A operação conflitou com outra alteração. Atualize e tente de novo.");
     }
 }

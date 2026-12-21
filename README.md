@@ -6,7 +6,7 @@ Sistema de gestão de hábitos, tarefas, metas e rotina pessoal, desenvolvido pr
 
 ## Status do projeto
 
-MVP web local com aceitação funcional inicial de Gustavo registrada na consolidação da KR-009. O protótipo de console da fase de fundamentos de Java está em `src/br`. [Status e validações pendentes](docs/PROJECT_STATUS.md)
+MVP web local em evolução contínua: a KR-009 (autenticação e tarefas) foi concluída e publicada na `main` (`17a4fbd`), e a KR-010 acrescenta hábitos recorrentes, rotina diária e histórico individual na branch `feat/kr010-habits-and-routines`. O protótipo de console da fase de fundamentos de Java está em `src/br`. [Status e validações pendentes](docs/PROJECT_STATUS.md)
 
 ## Sobre o projeto
 
@@ -24,20 +24,21 @@ O projeto também possui caráter educacional, acompanhando a evolução do dese
 ## MVP web
 
 - Login e logout com contas provisionadas pelo terminal.
-- Criação, edição, exclusão, conclusão e reabertura de tarefas.
-- Horário, duração e anotações opcionais. Filtros por estado e armazenamento por conta.
-- Interface responsiva em português.
+- Navegação responsiva em português com **Hoje**, **Tarefas** e **Hábitos**.
+- Criação, edição, exclusão, conclusão e reabertura de tarefas com horário, duração, anotações e filtros.
+- Gerenciamento de hábitos recorrentes (diários ou em dias específicos da semana), com categoria personalizável, data de início, pausa, retomada e arquivamento.
+- Rotina diária com consulta a datas anteriores, estados pendente/realizado/não realizado, histórico individual e isolamento integral por conta.
 
 ## Funcionalidades planejadas
 
-- [ ] Gerenciamento de hábitos e metas.
-- [ ] Acompanhamento do consumo de água.
-- [ ] Registro de exercícios físicos.
-- [ ] Sequências de dias atingindo metas.
-- [ ] Histórico e indicadores de progresso.
-- [ ] Anotações sobre dificuldades.
-- [ ] Notificações e lembretes.
-- [ ] Assistente inteligente.
+- [x] Gerenciamento de tarefas e rotina diária.
+- [x] Gerenciamento de hábitos recorrentes e histórico individual.
+- [ ] Metas quantitativas, hidratação e exercícios físicos (KR-011).
+- [ ] Dashboard, histórico consolidado e indicadores de progresso (KR-012).
+- [ ] Evolução de design e experiência do usuário (KR-013).
+- [ ] Qualidade, auditoria e segurança para operação ampliada (KR-014).
+- [ ] Hospedagem, HTTPS e operação fora do ambiente local (KR-015).
+- [ ] Notificações, lembretes e assistente inteligente (fases futuras).
 
 ## Tecnologias atuais
 

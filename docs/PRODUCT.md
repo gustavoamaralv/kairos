@@ -138,11 +138,11 @@ O KAIROS deverá ajudar o usuário a compreender não apenas o que realizou, mas
 
 ## 9. Evolução do produto
 
-O projeto começou como TIKADO em Java console. Desde a KR-009.1, o foco é o MVP web para uso pessoal, com contas provisionadas localmente e tarefas persistentes e isoladas por conta. A pessoa pode criar, consultar, editar, excluir, concluir e reabrir tarefas pela interface responsiva.
+O projeto começou como TIKADO em Java console. Desde a KR-009.1, o foco é o MVP web para uso pessoal, com contas provisionadas localmente e dados persistentes e isolados por conta. A KR-009 (publicada na `main` em `17a4fbd`) entregou autenticação e gestão de tarefas; a KR-010 acrescentou hábitos recorrentes, rotina diária com consulta a datas anteriores e histórico individual integrados às tarefas na interface responsiva.
 
 Gustavo Amaral conduz prioridades, requisitos e regras, toma decisões arquiteturais com apoio de IA e valida as entregas. Agentes implementam e testam as mudanças autorizadas.
 
-Hábitos, metas, notificações, assistente inteligente e eventual oferta comercial pertencem às etapas posteriores do [roadmap](ROADMAP.md).
+Metas quantitativas, hidratação, exercícios, dashboard de indicadores, evolução de UX/UI, reforço de segurança, hospedagem, notificações e assistente inteligente seguem organizados no [roadmap](ROADMAP.md).
 
 ## 10. Limitações atuais
 

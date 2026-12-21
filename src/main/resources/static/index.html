@@ -14,6 +14,11 @@
             <a class="brand" href="/" aria-label="KAIROS, início">
                 <span class="brand-mark" aria-hidden="true">K</span><span>KAIROS</span>
             </a>
+            <nav id="app-nav" class="main-nav" hidden aria-label="Navegação principal">
+                <button type="button" data-view="today" aria-current="page">Hoje</button>
+                <button type="button" data-view="tasks">Tarefas</button>
+                <button type="button" data-view="habits">Hábitos</button>
+            </nav>
             <div id="account" class="account" hidden>
                 <span id="username"></span>
                 <button id="logout" type="button" class="quiet">Sair</button>
@@ -22,11 +27,12 @@
     </header>
     <main class="shell">
         <p id="notice" role="status" aria-live="polite">Carregando…</p>
+
         <section id="login-view" class="login-layout" hidden aria-labelledby="login-title">
             <div class="hero">
                 <span class="hero-line" aria-hidden="true"></span>
                 <h1 id="login-title">Faça o tempo<br>ter propósito.</h1>
-                <p>Organize suas tarefas em um espaço pessoal.</p>
+                <p>Organize sua rotina diária, hábitos recorrentes e tarefas em um espaço pessoal.</p>
             </div>
             <form id="login-form" class="panel" method="post" action="/api/auth/login">
                 <h2>Entrar</h2>
@@ -37,6 +43,44 @@
                 <button class="primary full" type="submit">Entrar</button>
             </form>
         </section>
+
+        <section id="today-view" hidden aria-labelledby="today-title">
+            <div class="workspace-heading">
+                <div class="heading-row">
+                    <div>
+                        <h1 id="today-title" tabindex="-1">Rotina do dia</h1>
+                        <p id="today-date-label" class="date-subtitle"></p>
+                    </div>
+                    <div class="date-controls" role="group" aria-label="Selecionar data da rotina">
+                        <button id="prev-day" type="button" class="quiet" aria-label="Dia anterior">Anterior</button>
+                        <input id="routine-date" type="date" aria-label="Data da rotina">
+                        <button id="next-day" type="button" class="quiet" aria-label="Próximo dia">Próximo</button>
+                        <button id="go-today" type="button" class="toggle" hidden>Hoje</button>
+                    </div>
+                </div>
+                <p id="routine-summary"></p>
+            </div>
+            <div class="workspace">
+                <section class="routine-section" aria-label="Hábitos programados para a data">
+                    <h2 class="section-label">Hábitos programados</h2>
+                    <ul id="routine-list" class="task-list"></ul>
+                    <div id="routine-empty" class="empty" hidden>
+                        <p id="routine-empty-text"></p>
+                        <button id="go-create-habit" type="button" class="quiet">Gerenciar hábitos</button>
+                    </div>
+                </section>
+                <aside class="panel" aria-labelledby="today-tasks-title">
+                    <div class="panel-header">
+                        <h2 id="today-tasks-title">Tarefas pendentes</h2>
+                        <button id="open-tasks" type="button" class="quiet">Ver todas</button>
+                    </div>
+                    <p id="today-tasks-summary" class="panel-meta"></p>
+                    <ul id="today-tasks-list" class="compact-list"></ul>
+                    <p id="today-tasks-empty" class="empty" hidden>Nenhuma tarefa pendente.</p>
+                </aside>
+            </div>
+        </section>
+
         <section id="tasks-view" hidden aria-labelledby="tasks-title">
             <div class="workspace-heading">
                 <h1 id="tasks-title" tabindex="-1">Minhas tarefas</h1>
@@ -73,7 +117,106 @@
                 </form>
             </div>
         </section>
+
+        <section id="habits-view" hidden aria-labelledby="habits-title">
+            <div class="workspace-heading">
+                <h1 id="habits-title" tabindex="-1">Meus hábitos</h1>
+                <p id="habits-summary"></p>
+            </div>
+            <div class="workspace">
+                <section class="habit-section" aria-label="Lista de hábitos">
+                    <div class="filters" role="group" aria-label="Filtrar hábitos por estado">
+                        <button type="button" data-habit-filter="ACTIVE" aria-pressed="true">Ativos</button>
+                        <button type="button" data-habit-filter="PAUSED" aria-pressed="false">Pausados</button>
+                        <button type="button" data-habit-filter="ARCHIVED" aria-pressed="false">Arquivados</button>
+                        <button type="button" data-habit-filter="ALL" aria-pressed="false">Todos</button>
+                    </div>
+                    <ul id="habit-list" class="task-list"></ul>
+                    <p id="habits-empty" class="empty" hidden></p>
+
+                    <section id="history-panel" class="panel history-panel" hidden aria-labelledby="history-title">
+                        <div class="panel-header">
+                            <div>
+                                <h2 id="history-title" tabindex="-1">Histórico do hábito</h2>
+                                <p id="history-summary" class="panel-meta"></p>
+                            </div>
+                            <button id="close-history" type="button" class="quiet">Fechar</button>
+                        </div>
+                        <form id="history-filter-form" class="history-controls">
+                            <div>
+                                <label for="history-from">De</label>
+                                <input id="history-from" type="date" required>
+                            </div>
+                            <div>
+                                <label for="history-to">Até</label>
+                                <input id="history-to" type="date" required>
+                            </div>
+                            <button id="history-submit" type="submit" class="toggle">Consultar</button>
+                        </form>
+                        <ul id="history-list" class="history-list"></ul>
+                        <p id="history-empty" class="empty" hidden>Nenhuma ocorrência registrada neste período.</p>
+                    </section>
+                </section>
+
+                <form id="habit-form" class="panel">
+                    <h2 id="habit-form-title">Novo hábito</h2>
+                    <label for="habit-name">Nome</label>
+                    <input id="habit-name" maxlength="120" required>
+                    <label for="habit-category">Categoria <small>opcional</small></label>
+                    <input id="habit-category" list="habit-categories" maxlength="40" placeholder="Ex.: Saúde, Estudos, Foco">
+                    <datalist id="habit-categories">
+                        <option value="Saúde"></option>
+                        <option value="Estudos"></option>
+                        <option value="Foco"></option>
+                        <option value="Exercício"></option>
+                        <option value="Casa"></option>
+                    </datalist>
+                    <label for="habit-description">Descrição <small>opcional</small></label>
+                    <textarea id="habit-description" rows="2" maxlength="1000"></textarea>
+                    <div class="field-pair">
+                        <div>
+                            <label for="habit-time">Horário</label>
+                            <input id="habit-time" type="time">
+                        </div>
+                        <div>
+                            <label for="habit-duration">Duração (min)</label>
+                            <input id="habit-duration" type="number" min="1" max="1440" step="1">
+                        </div>
+                    </div>
+                    <label for="habit-start">Data de início</label>
+                    <input id="habit-start" type="date" required>
+                    <fieldset class="frequency-group">
+                        <legend>Frequência</legend>
+                        <div class="radio-row">
+                            <label class="inline-choice">
+                                <input type="radio" name="habit-frequency" value="DAILY" checked>
+                                <span>Diária</span>
+                            </label>
+                            <label class="inline-choice">
+                                <input type="radio" name="habit-frequency" value="WEEKLY">
+                                <span>Dias da semana</span>
+                            </label>
+                        </div>
+                    </fieldset>
+                    <fieldset id="habit-weekdays-group" class="weekdays-group" hidden>
+                        <legend>Dias programados</legend>
+                        <div class="weekday-grid">
+                            <label class="weekday-chip"><input type="checkbox" name="habit-weekday" value="1"><span>Seg</span></label>
+                            <label class="weekday-chip"><input type="checkbox" name="habit-weekday" value="2"><span>Ter</span></label>
+                            <label class="weekday-chip"><input type="checkbox" name="habit-weekday" value="3"><span>Qua</span></label>
+                            <label class="weekday-chip"><input type="checkbox" name="habit-weekday" value="4"><span>Qui</span></label>
+                            <label class="weekday-chip"><input type="checkbox" name="habit-weekday" value="5"><span>Sex</span></label>
+                            <label class="weekday-chip"><input type="checkbox" name="habit-weekday" value="6"><span>Sáb</span></label>
+                            <label class="weekday-chip"><input type="checkbox" name="habit-weekday" value="7"><span>Dom</span></label>
+                        </div>
+                    </fieldset>
+                    <button id="save-habit" type="submit" class="primary full">Adicionar hábito</button>
+                    <button id="cancel-habit-edit" type="button" class="quiet full" hidden>Cancelar edição</button>
+                </form>
+            </div>
+        </section>
     </main>
+
     <template id="task-template">
         <li class="task">
             <div class="task-content">
@@ -86,6 +229,63 @@
                 <button type="button" class="quiet edit">Editar</button>
                 <button type="button" class="quiet delete">Excluir</button>
             </div>
+        </li>
+    </template>
+
+    <template id="routine-template">
+        <li class="task routine-item">
+            <div class="task-content">
+                <div class="item-title-row">
+                    <h3></h3>
+                    <span class="badge state-badge"></span>
+                </div>
+                <p class="task-meta"></p>
+                <p class="task-notes" hidden></p>
+            </div>
+            <div class="task-actions">
+                <button type="button" class="toggle routine-toggle"></button>
+                <button type="button" class="quiet routine-history">Histórico</button>
+            </div>
+        </li>
+    </template>
+
+    <template id="today-task-template">
+        <li class="compact-item">
+            <div class="compact-content">
+                <strong class="compact-title"></strong>
+                <span class="compact-meta"></span>
+            </div>
+            <button type="button" class="toggle compact-complete">Concluir</button>
+        </li>
+    </template>
+
+    <template id="habit-template">
+        <li class="task habit-item">
+            <div class="task-content">
+                <div class="item-title-row">
+                    <h3></h3>
+                    <span class="badge status-badge"></span>
+                </div>
+                <p class="task-meta"></p>
+                <p class="task-notes" hidden></p>
+            </div>
+            <div class="task-actions">
+                <button type="button" class="toggle habit-edit">Editar</button>
+                <button type="button" class="quiet habit-pause" hidden>Pausar</button>
+                <button type="button" class="quiet habit-resume" hidden>Retomar</button>
+                <button type="button" class="quiet habit-archive" hidden>Arquivar</button>
+                <button type="button" class="quiet habit-history">Histórico</button>
+            </div>
+        </li>
+    </template>
+
+    <template id="history-template">
+        <li class="history-item">
+            <div class="history-info">
+                <strong class="history-date"></strong>
+                <span class="badge history-state"></span>
+            </div>
+            <button type="button" class="toggle history-toggle"></button>
         </li>
     </template>
 </body>

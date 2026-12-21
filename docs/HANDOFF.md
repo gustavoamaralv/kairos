@@ -33,3 +33,23 @@
 - A revisão declarou POST no formulário de login, alinhou os limites de entrada no login e no provisionamento e rejeitou duração fracionária e caractere NUL em tarefas. O `.gitignore` passou a cobrir arquivos locais adicionais de credenciais e backups.
 - Em cópia isolada do candidato, Maven offline `verify` com H2 e `test` com PostgreSQL 17.9 descartável tiveram 7 aprovações cada, sem falhas, erros ou testes ignorados. Flyway aplicou a V1 nos dois bancos. O JAR da revisão foi empacotado na cópia isolada e o PostgreSQL de teste foi encerrado.
 - A aceitação inicial encerra a validação funcional desta etapa. HTTPS, monitoramento e verificação de backup e restauração permanecem pendentes para operação fora do ambiente local.
+- A KR-009 foi concluída e publicada na branch `main` no commit `17a4fbd`.
+
+## KR-010 — Hábitos e rotinas recorrentes
+
+- Início realizado por Claude Sonnet 5.5 na branch `feat/kr010-habits-and-routines` (a partir de `17a4fbd`), com interrupção por limite de uso após a criação da migração `V2__habits_and_routines.sql`, `TimeConfig.java`, pacote `br.com.kairos.habit` e ajuste em `ApiErrors.java`.
+- Continuidade retomada em 21/12/2026 com exclusividade de escrita confirmada por Gustavo, aproveitando integralmente os arquivos já criados.
+- Correções aplicadas no backend:
+  - Linha do tempo de recorrência em `HabitService` corrigida para hábitos com `startDate` futura (`effectiveFrom = max(today, startDate)`, limpeza de trechos futuros obsoletos e redefinição coerente ao alterar `startDate` antes do início), garantindo que alterações, pausas, retomadas e arquivamentos valham desde a primeira ocorrência aplicável sem afetar histórico passado.
+  - Contrato da frequência `DAILY` padronizado entre saída (`Habit.view()` devolve `weekdays: []`) e entrada (`HabitInput` aceita lista vazia ou nula), eliminando incompatibilidade em round-trip de edição.
+  - Remoção de método não utilizado em `HabitScheduleRepository`.
+- Frontend implementado em `index.html`, `app.css` e `app.js` com navegação responsiva **Hoje**, **Tarefas** e **Hábitos**, seletor de data para consulta de dias anteriores/futuros, estados `Realizado`/`Pendente`/`Não realizado`, formulário completo de hábitos com categoria personalizável e frequência diária/semanal, painel de histórico individual com correção de ocorrências passadas válidas (inclusive após arquivamento) e integração visual com tarefas pendentes, preservando a KR-009 e o uso exclusivo de `textContent`.
+- Validação automatizada:
+  - Maven `verify` em H2: 14 testes executados, 0 falhas, 0 erros, 0 ignorados; JAR `target/kairos-0.1.0-SNAPSHOT.jar` empacotado.
+  - Maven `test` em PostgreSQL 17.9 dedicado e descartável (`127.0.0.1:54399`): 14 testes executados, 0 falhas, 0 erros, 0 ignorados; Flyway aplicou `V1` e `V2` e Hibernate validou os mapeamentos.
+- Backup privado e atualização local:
+  - Backup frio consistente do cluster `data/kairos-local/cluster` gerado antes da `V2` em `data/kairos-local/backups/cluster-pre-kr010-20261221-042118.zip` (7.120.654 bytes, 1.301 entradas, SHA-256 registrado em arquivo `.sha256` fora do Git).
+  - Integridade validada por inspeção do arquivo ZIP e inicialização bem-sucedida de PostgreSQL 17.9 em cópia temporária isolada, encerrada e removida após a verificação.
+  - Aplicação atualizada iniciada em `http://127.0.0.1:8080` via `.\data\kairos-local\kairos.cmd`; Flyway aplicou a migração `V2__habits_and_routines.sql` em `kairos_local` preservando contas e tarefas existentes. Endpoints públicos retornaram HTTP 200 e rotas protegidas (`/api/tasks`, `/api/habits`, `/api/routine`) retornaram HTTP 401 sem sessão.
+- Observação operacional: o arquivo residual `.git/next-index-18172.lock` (de `18/12/2026 03:15`) foi preservado sem remoção por não interferir nas operações do Git.
+- Próxima etapa recomendada: validação funcional por Gustavo em `http://127.0.0.1:8080`, revisão da branch `feat/kr010-habits-and-routines` para posterior merge na `main` (quando autorizado) e preparação da **KR-011** (metas, hidratação e exercícios).

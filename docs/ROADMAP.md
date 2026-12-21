@@ -8,11 +8,15 @@ Cada fase deverá acrescentar conhecimentos técnicos e funcionalidades ao siste
 
 ## 2. Prioridade até 31/12/2026
 
-31/12/2026 foi definido como data-alvo de validação inicial do MVP web para uso pessoal. Gustavo informou a aceitação funcional inicial na consolidação da KR-009. A validação operacional continua em aberto.
+31/12/2026 é a data-alvo de consolidação do MVP web para uso pessoal. A KR-009 foi concluída e publicada na `main` (`17a4fbd`). O plano incremental até 31/12/2026 está organizado nas seguintes entregas:
 
-1. **KR-009.1 — Base web e tarefas.** Entregar autenticação, logout, armazenamento de contas e tarefas, isolamento por conta, CRUD, conclusão e reabertura, interface responsiva e testes com dados fictícios.
-2. **Validação de uso pessoal.** Aceitação funcional inicial registrada. Gustavo acompanha a rotina com banco dedicado e registra as lacunas que afetam o uso cotidiano.
-3. **Após o MVP.** Priorizar manutenção e segurança para o ambiente escolhido antes de ampliar acesso. Reavaliar hábitos, metas, lembretes e integrações a partir do uso.
+1. **KR-009 — Base web, autenticação e tarefas (concluída em `17a4fbd`).** Provisionamento local, sessão, CSRF, limitação de login, isolamento por conta, CRUD/conclusão/reabertura de tarefas e interface responsiva.
+2. **KR-010 — Hábitos e rotinas recorrentes.** Cadastro, edição, pausa, retomada e arquivamento de hábitos diários ou semanais, rotina diária integrada às tarefas, estados por data, histórico individual e fuso `America/Sao_Paulo`.
+3. **KR-011 — Metas, hidratação e exercícios.** Metas quantitativas, acompanhamento de consumo de água e registro de exercícios físicos.
+4. **KR-012 — Dashboard, histórico e indicadores.** Visão consolidada de progresso, sequências e histórico comparativo.
+5. **KR-013 — Design e experiência do usuário.** Evolução visual, fluxos cotidianos, responsividade e acessibilidade.
+6. **KR-014 — Qualidade e segurança.** Revisão aprofundada de testes, regressão, auditoria de segurança, dependências e privacidade.
+7. **KR-015 — Hospedagem.** Preparação operacional para execução fora do loopback, HTTPS, backup/restauração e monitoramento.
 
 ## 3. Fases do planejamento original
 
@@ -289,9 +293,14 @@ Durante todas as fases:
 | TK-006 | Condicionais e validações | Em evolução junto ao menu interativo |
 | TK-007 | Menu interativo e estrutura inicial de tarefas | Em andamento (atividade a ser retomada após fechamento da `TK-008`, com pendências técnicas preservadas) |
 | TK-008 | Renomeação integral do projeto TIKADO para KAIROS | Em consolidação final (código, pacotes, diretório local e repositório GitHub migrados; pendentes revisão final, sincronização ChatGPT, commit e push) |
-| KR-009 | Planejada originalmente para consolidar o console. Retomada para consolidar a entrega web da KR-009.1 | Aceitação funcional inicial registrada |
-| KR-010 | Primeira versão funcional em terminal | Planejamento histórico, sucedido pela KR-009.1 |
-| KR-009.1 | MVP web para uso pessoal | Implementação e validação técnica local concluídas, com aceitação funcional inicial de Gustavo |
+| KR-009 | Planejada originalmente para consolidar o console. Retomada para consolidar a entrega web da KR-009.1 | Concluída e publicada na `main` (`17a4fbd`) |
+| KR-009.1 | MVP web para uso pessoal | Concluída e consolidada na KR-009 (`17a4fbd`) |
+| KR-010 | Hábitos e rotinas recorrentes (no planejamento histórico inicial era a versão em terminal, sucedida pelo MVP web) | Em validação técnica local na branch `feat/kr010-habits-and-routines` |
+| KR-011 | Metas, hidratação e exercícios | Planejada (MVP até 31/12/2026) |
+| KR-012 | Dashboard, histórico e indicadores | Planejada (MVP até 31/12/2026) |
+| KR-013 | Design e experiência do usuário | Planejada (MVP até 31/12/2026) |
+| KR-014 | Qualidade e segurança | Planejada (MVP até 31/12/2026) |
+| KR-015 | Hospedagem | Planejada (MVP até 31/12/2026) |
 
 Os identificadores históricos `TK-000` a `TK-008` são preservados para rastreabilidade do histórico do projeto. A partir da conclusão da `TK-008`, todas as novas atividades passam a utilizar o prefixo `KR` (ex.: `KR-009`, `KR-010`). A `TK-007` permanece com seu identificador original até sua conclusão formal, pois já se encontrava em andamento no momento da migração.
 

@@ -7,16 +7,19 @@ O MVP é um monólito modular em Java 21. Um processo Spring Boot serve a API e 
 | `br.com.kairos.account` | Conta persistente, provisionamento local e identidade para o Spring Security |
 | `br.com.kairos.security` | Autenticação, sessão, CSRF, cabeçalhos e limitação de login |
 | `br.com.kairos.task` | Validação, transações, autorização por titular e CRUD de tarefas |
-| `br.com.kairos.web` | Respostas de erro comuns à API |
+| `br.com.kairos.habit` | Hábitos recorrentes, linha do tempo de recorrência, rotina diária, ocorrências e histórico |
+| `br.com.kairos.web` | Respostas de erro comuns à API e relógio da aplicação (`America/Sao_Paulo`) |
 | `src/main/resources/static` | Interface em HTML, CSS e JavaScript |
 | `src/main/resources/db/migration` | Evolução versionada do esquema via Flyway |
 | `src/br` | Protótipo de console preservado fora do build Maven |
 
 ## Identidade e persistência
 
-O perfil `provision` abre o banco e recebe credenciais pelo terminal interativo antes de encerrar. A aplicação web usa o identificador da conta autenticada para consultar tarefas. A chave estrangeira `task.owner_id` vincula o registro à conta, e o índice por conta e ID atende a listagem. Alterações são transacionais. A versão gerenciada pelo JPA detecta atualizações concorrentes no banco e permite devolver HTTP 409.
+O perfil `provision` abre o banco e recebe credenciais pelo terminal interativo antes de encerrar. A aplicação web usa o identificador da conta autenticada para consultar tarefas, hábitos e rotina. As chaves estrangeiras `task.owner_id` e `habit.owner_id` vinculam cada registro à conta, e índices por conta e ID atendem às listagens. Alterações são transacionais. A versão gerenciada pelo JPA detecta atualizações concorrentes no banco e permite devolver HTTP 409, assim como conflitos de integridade única.
 
-O Flyway controla o histórico do esquema e o Hibernate valida os mapeamentos. O navegador solicita um token CSRF antes da primeira escrita e o renova após mudanças de autenticação. Os valores retornados da API entram no DOM como texto.
+Para hábitos recorrentes (migração `V2`), `habit_schedule` registra a linha do tempo de recorrência (`effective_from`, máscara de dias da semana `weekdays_mask` e estado `active`), permitindo alterar frequência, pausar, retomar ou arquivar sem reescrever o passado. Somente ocorrências realizadas são gravadas em `habit_occurrence`, com restrição única em `(habit_id, occurrence_date)`; estados pendente e não realizado são derivados da data atual no fuso `America/Sao_Paulo` (configurável por `kairos.timezone`).
+
+O Flyway controla o histórico do esquema (`V1` e `V2`) e o Hibernate valida os mapeamentos. O navegador solicita um token CSRF antes da primeira escrita e o renova após mudanças de autenticação. Os valores retornados da API entram no DOM como texto.
 
 ## API
 
@@ -32,8 +35,18 @@ O Flyway controla o histórico do esquema e o Hibernate valida os mapeamentos. O
 | `PUT /api/tasks/{id}` | Atualiza nome, anotações, horário e duração |
 | `PATCH /api/tasks/{id}/completion` | Define `completed` como `true` ou `false` |
 | `DELETE /api/tasks/{id}` | Exclui a tarefa, HTTP 204 |
+| `GET /api/habits` | Hábitos da conta (ativos, pausados e arquivados) |
+| `POST /api/habits` | Cria hábito recorrente ativo, HTTP 201 |
+| `GET /api/habits/{id}` | Consulta hábito da conta |
+| `PUT /api/habits/{id}` | Atualiza dados e recorrência futura de hábito não arquivado |
+| `POST /api/habits/{id}/pause` | Pausa hábito ativo a partir da data efetiva |
+| `POST /api/habits/{id}/resume` | Retoma hábito pausado |
+| `POST /api/habits/{id}/archive` | Arquiva hábito preservando histórico |
+| `GET /api/habits/{id}/history` | Histórico individual por período (`from` e `to`, padrão 30 dias até hoje) |
+| `PATCH /api/habits/{id}/occurrences/{date}` | Marca como realizado ou reabre ocorrência válida até hoje |
+| `GET /api/routine` | Rotina do dia (`date` opcional, padrão hoje em `America/Sao_Paulo`) |
 
-Tarefas inexistentes ou de outra conta retornam 404. Autenticação ausente retorna 401 na consulta protegida. Uma escrita com token CSRF ausente ou inválido retorna 403. O limite de login retorna 429 e `Retry-After`.
+Registros inexistentes ou de outra conta retornam 404. Autenticação ausente retorna 401 na consulta protegida. Uma escrita com token CSRF ausente ou inválido retorna 403. O limite de login retorna 429 e `Retry-After`. Na frequência `DAILY`, a API padroniza `weekdays` como lista vazia (`[]`) na saída e aceita lista vazia ou nula na entrada.
 
 ## Referência técnica
 

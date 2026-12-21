@@ -4,6 +4,15 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-010 — Hábitos e rotinas recorrentes
+
+- Migração Flyway `V2__habits_and_routines.sql` aditiva com tabelas `habit`, `habit_schedule` e `habit_occurrence` (restrição única por hábito e data), sem alterar `V1`.
+- Pacote `br.com.kairos.habit` com CRUD de hábitos (nome, descrição, categoria personalizável, horário, duração, data de início, frequência diária ou semanal), pausa, retomada, arquivamento, rotina diária, histórico individual e conclusão/reabertura de ocorrências.
+- Linha do tempo de recorrência que preserva o histórico passado em alterações de frequência, pausas e arquivamentos, com tratamento consistente para hábitos com data de início futura e padronização do contrato `DAILY` (`weekdays: []`).
+- Fuso horário padrão `America/Sao_Paulo` em `TimeConfig` (configurável por `kairos.timezone`) e tratamento HTTP 409 para conflitos de integridade em `ApiErrors`.
+- Interface web responsiva com navegação entre **Hoje**, **Tarefas** e **Hábitos**, consulta a datas anteriores, painel de histórico individual com correção de ocorrências passadas válidas e integração visual com tarefas pendentes, preservando todos os fluxos da KR-009.
+- Suíte ampliada para 14 testes automatizados aprovados em H2 e PostgreSQL 17.9 dedicado a testes.
+
 ### KR-009.1 — MVP web
 
 - Aplicação web em Java 21, Spring Boot e Maven Wrapper, com PostgreSQL separado e migração inicial Flyway.

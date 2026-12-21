@@ -8,9 +8,9 @@
 | Desenvolvedor | Gustavo Amaral |
 | Última atualização | 21/12/2026 |
 | Fase atual | MVP web para uso pessoal |
-| Atividade atual | KR-009 — Consolidação do MVP web implementado na KR-009.1 |
-| Etapa atual | MVP local com aceitação funcional inicial de Gustavo |
-| Situação | Branch `feat/kr009-web-mvp`. Protótipo e documentação de transição preservados no checkpoint `2df61aa`. Operação além do ambiente local segue em avaliação. |
+| Atividade atual | KR-010 — Hábitos e rotinas recorrentes |
+| Etapa atual | Implementação e validação técnica local concluídas (H2, PostgreSQL 17.9 e ambiente local) |
+| Situação | KR-009 concluída e publicada na `main` (`17a4fbd`). KR-010 em validação na branch `feat/kr010-habits-and-routines`. Operação além do ambiente local planejada para a KR-015. |
 
 ## 2. Ambiente de desenvolvimento
 
@@ -30,6 +30,14 @@
 | Codificação do PROJECT_STATUS.md | UTF-8 verificada |
 
 ## 3. Histórico de atividades
+
+### KR-010 — Hábitos e rotinas recorrentes
+
+- Retomada na branch `feat/kr010-habits-and-routines` a partir da KR-009 publicada na `main` (`17a4fbd`), aproveitando integralmente o backend inicial criado anteriormente e corrigindo regras de hábitos com início futuro e o contrato da frequência `DAILY` (`weekdays: []`).
+- Implementação da migração Flyway aditiva `V2__habits_and_routines.sql` (`habit`, `habit_schedule`, `habit_occurrence`), módulo `br.com.kairos.habit`, relógio `America/Sao_Paulo` em `TimeConfig` e tratamento de conflito de integridade (`409`) em `ApiErrors`.
+- Interface web responsiva com navegação **Hoje**, **Tarefas** e **Hábitos**, consulta de rotina em datas anteriores, estados pendente/realizado/não realizado, histórico individual (com correção de ocorrências passadas válidas, inclusive após arquivamento) e integração visual com tarefas pendentes, preservando a KR-009.
+- Validação automatizada com 14 testes (unitários e HTTP de ponta a ponta com dados fictícios) aprovados tanto em H2 quanto em PostgreSQL 17.9 descartável, sem falhas, erros ou ignorados.
+- Desenvolvimento assistido por agentes de IA (início em Claude Sonnet 5.5 e continuidade/conclusão nesta sessão), com direção de requisitos, regras de negócio e validação final por Gustavo Amaral.
 
 ### KR-009.1 — MVP web para uso pessoal
 
@@ -233,6 +241,7 @@ Ainda não há persistência permanente de dados, autenticação ou versão ofic
 | DT-016 | Preservar os identificadores históricos `TK-000` a `TK-008` e adotar o prefixo `KR` para todas as atividades futuras (`TK-008`). |
 | DT-017 | Priorizar o MVP web local em Java 21 e monólito modular, com agentes responsáveis predominantemente pela implementação autorizada (KR-009.1). |
 | DT-018 | Usar PostgreSQL dedicado com Flyway, sessão de servidor e provisionamento de contas pelo terminal (KR-009.1). |
+| DT-019 | Modelar recorrência de hábitos como linha do tempo (`habit_schedule`), persistindo apenas ocorrências realizadas (`habit_occurrence`) com restrição única e fuso padrão `America/Sao_Paulo`, e padronizar `DAILY` com `weekdays: []` (KR-010). |
 
 ## 7. Segurança e privacidade no protótipo de console
 
@@ -401,7 +410,7 @@ Não foi necessário modificar a codificação desse arquivo.
 
 ## 11. Próxima atividade
 
-Após a aceitação inicial, acompanhar o uso pessoal e registrar regressões encontradas. HTTPS, operação fora do loopback, monitoramento, backup e restauração do PostgreSQL seguem pendentes de validação. As atividades de console permanecem no histórico.
+Revisão funcional da KR-010 por Gustavo na instância local (`http://127.0.0.1:8080`) e sequência do plano do MVP até 31/12/2026: **KR-011** (metas, hidratação e exercícios), **KR-012** (dashboard, histórico e indicadores), **KR-013** (design e UX), **KR-014** (qualidade e segurança) e **KR-015** (hospedagem, HTTPS, backup/restauração e monitoramento). As atividades de console permanecem no histórico.
 
 ## 12. Manutenção deste documento
 

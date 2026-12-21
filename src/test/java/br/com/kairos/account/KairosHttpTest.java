@@ -41,6 +41,9 @@ class KairosHttpTest {
     @Autowired
     ObjectMapper json;
 
+    @Autowired
+    java.time.Clock clock;
+
     @BeforeAll
     static void contasFicticias(@Autowired AccountService accounts) {
         accounts.provision("teste.alfa", PASSWORD);
@@ -60,6 +63,7 @@ class KairosHttpTest {
         assertThat(guest.get("/app.js").statusCode()).isEqualTo(200);
         assertThat(guest.get("/api/tasks").statusCode()).isEqualTo(401);
         assertThat(guest.get("/api/auth/session").statusCode()).isEqualTo(401);
+        assertThat(clock.getZone().getId()).isEqualTo("America/Sao_Paulo");
     }
 
     @Test
