@@ -1,17 +1,17 @@
-# TIKADO — Visão do Produto
+# KAIROS — Visão do Produto
 
 ## 1. Identificação
 
-- Produto: TIKADO
+- Produto: KAIROS (nome provisório; anteriormente denominado TIKADO)
 - Desenvolvedor: Gustavo Amaral
 - Segmento: gestão de hábitos, rotina e produtividade pessoal.
 - Status: desenvolvimento inicial.
 - Licenciamento inicial: repositório público com direitos autorais reservados, sem licença de código aberto.
-- Slogan provisório: Pequenas ações. Grandes evoluções.
+- Slogan principal: Faça o tempo ter propósito.
 
 ## 2. Visão do produto
 
-O TIKADO é um sistema de gestão pessoal que busca auxiliar usuários na organização de suas rotinas, no desenvolvimento de hábitos e no acompanhamento de metas.
+O KAIROS é um sistema de gestão pessoal que busca auxiliar usuários na organização de suas rotinas, no desenvolvimento de hábitos e no acompanhamento de metas.
 
 O produto pretende ir além de uma lista de tarefas, permitindo que o usuário compreenda suas dificuldades, identifique padrões de comportamento e encontre oportunidades de melhoria.
 
@@ -123,7 +123,7 @@ O assistente terá caráter orientativo e não substituirá profissionais de sa�
 
 Integrar organização, acompanhamento de progresso e análise de dificuldades em uma única aplicação.
 
-O TIKADO deverá ajudar o usuário a compreender não apenas o que realizou, mas também quais fatores podem estar dificultando sua evolução.
+O KAIROS deverá ajudar o usuário a compreender não apenas o que realizou, mas também quais fatores podem estar dificultando sua evolução.
 
 ## 8. Princípios do produto
 
@@ -155,14 +155,15 @@ A evolução técnica detalhada estará disponível no ROADMAP.md.
 
 ## 10. Limitações atuais
 
-O projeto encontra-se na Fase 01 (Fundamentos de Java) e dispõe apenas de um ponto de entrada inicial executável pelo terminal (`br.com.tikado.Main`), responsável por exibir mensagens de boas-vindas.
+O projeto encontra-se na Fase 01 (Fundamentos de Java) e dispõe de uma aplicação Java inicial executável pelo terminal (`br.com.kairos.Main`), em evolução com menu básico em console e estrutura inicial em memória (`Tarefa` e `GerenciadorTarefas`).
 
-Nenhuma funcionalidade de negócio, entrada de dados, persistência ou autenticação foi implementada até o momento.
+Ainda não há persistência permanente, validações completas de negócio, interface gráfica ou autenticação implementadas.
 
 As funcionalidades descritas neste documento representam o planejamento do produto, não funcionalidades disponíveis.
 
 ## 11. Decisões pendentes
 
+- Definição do nome definitivo do produto (`KAIROS` adotado como nome provisório na `TK-008`).
 - Identidade visual definitiva.
 - Regras de negócio detalhadas.
 - Definição do produto mínimo viável.

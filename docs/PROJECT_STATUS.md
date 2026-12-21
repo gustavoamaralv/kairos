@@ -1,16 +1,16 @@
-# TIKADO — Status do Projeto
+# KAIROS — Status do Projeto
 
 ## 1. Identificação
 
 | Informação | Valor |
 |---|---|
-| Projeto | TIKADO |
+| Projeto | KAIROS (nome provisório; anteriormente denominado TIKADO) |
 | Desenvolvedor | Gustavo Amaral |
-| Última atualização | 19/12/2026 |
+| Última atualização | 21/12/2026 |
 | Fase atual | 01 — Fundamentos de Java |
-| Atividade atual | TK-003 |
-| Etapa atual | Consolidação documental |
-| Situação | TK-002 encerrada (`7703685` em `origin/main`); primeiro programa Java (`br.com.tikado.Main`) implementado, testado e preparado na Staging Area, aguardando publicação final da TK-003 |
+| Atividade atual | TK-008 (em consolidação final) / Retomada da TK-007 |
+| Etapa atual | Migração local, diretório raiz e repositório remoto concluídos na TK-008 (pendente de revisão final, sincronização ChatGPT, commit e push); TK-007 pronta para retomada |
+| Situação | TK-003 encerrada (`d83de75` em `origin/main`); migração de TIKADO para KAIROS (`TK-008`, pacote `br.com.kairos`, slogan `"Faça o tempo ter propósito."`, diretório `kairos/` e remoto `gustavoamaralv/kairos`) executada e validada na IDE, restando revisão final, sincronização das fontes do ChatGPT, commit e push; código não commitado da `TK-007` (`Main`, `Tarefa` e `GerenciadorTarefas`) preservado para retomada; prefixo `KR` adotado para atividades futuras |
 | Fases concluídas | 0 de 12 |
 
 ## 2. Ambiente de desenvolvimento
@@ -27,7 +27,7 @@
 | Frameworks | Nenhum |
 | Banco de dados | Não configurado |
 | Repositório local | Inicializado |
-| Repositório remoto | https://github.com/gustavoamaralv/tikado (origin/main) |
+| Repositório remoto | https://github.com/gustavoamaralv/kairos.git (`origin/main`) |
 | Codificação do PROJECT_STATUS.md | UTF-8 verificada |
 
 ## 3. Histórico de atividades
@@ -103,24 +103,59 @@ Checklist:
 
 ### TK-003 — Primeiro programa Java
 
-Status: Em consolidação documental (implementação e avaliação concluídas; encerramento formal condicionado ao commit e push).
+Status: Concluída (`d83de75` em `origin/main`).
 
 Checklist:
 
 - [x] Diagnosticar e remover bloqueio residual `.git/index.lock` após investigação de processos Git, sem perda de alterações.
-- [x] Criar o pacote `br.com.tikado` em `src/`.
+- [x] Criar o pacote inicial `br.com.tikado` em `src/` (posteriormente migrado para `br.com.kairos` na `TK-008`).
 - [x] Implementar a classe `Main.java` com o método `main`.
 - [x] Compilar e executar o programa exibindo duas mensagens de boas-vindas no console.
 - [x] Realizar teste intencional de erro de sintaxe (remoção de pontos e vírgulas), diagnosticar, corrigir e retestar.
 - [x] Concluir avaliação conceitual e prática de aprendizado da atividade.
 - [x] Preparar `src/br/com/tikado/Main.java` na Staging Area.
 - [x] Consolidar a documentação da TK-003 no diretório de trabalho.
-- [ ] Atualizar Staging Area com a documentação consolidada, realizar commit e publicar no GitHub (`git push`).
+- [x] Atualizar Staging Area com a documentação consolidada, realizar commit (`d83de75`) e publicar no GitHub (`git push`).
+
+### TK-007 — Menu interativo e estrutura inicial de tarefas
+
+Status: Em andamento — atividade a ser retomada (alterações locais e pendências técnicas preservadas integralmente durante a `TK-008`).
+
+Progresso atual preservado no código-fonte:
+
+- Criação da classe de modelo `br.com.kairos.model.Tarefa` com atributos (`nome`, `horario`, `duracaoMinutos`, `concluida`), construtor, getters, setters e métodos `concluir()` e `reabrir()`.
+- Criação da classe de serviço `br.com.kairos.service.GerenciadorTarefas` com armazenamento em memória (`ArrayList<Tarefa>`) e operações `adicionarTarefa`, `quantidadeTarefas` e `listarTarefas`.
+- Evolução de `br.com.kairos.Main` com `Scanner`, exibição de menu (`exibirMenu()`) e estrutura `switch` inicial para cadastro, listagem, consulta de quantidade e encerramento.
+
+Pendências técnicas para retomada:
+
+- Tratar a quebra de linha residual no buffer do `Scanner` após `sc.nextInt()` antes da leitura com `sc.nextLine()` no cadastro de tarefas.
+- Exibir no console o valor retornado por `gerenciador.quantidadeTarefas()` na opção `3`.
+- Implementar o laço de repetição contínuo do menu e as validações básicas de entrada.
+
+### TK-008 — Renomeação integral do projeto TIKADO para KAIROS
+
+Status: Em consolidação final (migração local, diretório raiz, IDE e repositório remoto concluídos; pendentes revisão final, sincronização das fontes do ChatGPT, commit e push).
+
+Entregas realizadas:
+
+- [x] Verificação do estado inicial do Git (`main` alinhada a `origin/main` em `d83de75`) e preservação integral das alterações não commitadas da `TK-007`.
+- [x] Mapeamento completo das referências a `TIKADO`, `Tikado` e `tikado` no código, configurações e documentação.
+- [x] Migração dos pacotes e diretórios Java de `br.com.tikado` para `br.com.kairos` (`Main.java`, `model/Tarefa.java` e `service/GerenciadorTarefas.java`), atualizando `package` e `import`.
+- [x] Atualização das mensagens de console em `Main.java` para a identidade `KAIROS` e o slogan `"Faça o tempo ter propósito."`, sem alterar regras de negócio ou lógica da `TK-007`.
+- [x] Renomeação do arquivo de módulo local do IntelliJ (`tikado.iml` -> `kairos.iml`) e atualização da referência em `.idea/modules.xml`.
+- [x] Atualização integral dos oito documentos Markdown do projeto, preservando identificadores históricos `TK-000` a `TK-008` e adotando o prefixo `KR` para atividades futuras.
+- [x] Validação de compilação, execução com dados fictícios, codificação UTF-8 sem BOM, links internos e integridade do Git (`git diff --check` e `git status`).
+- [x] Renomeação do repositório público no GitHub para `gustavoamaralv/kairos` (preservando visibilidade pública e os três commits existentes) e atualização da URL do remoto `origin` para `https://github.com/gustavoamaralv/kairos.git`.
+- [x] Renomeação do diretório raiz local para `kairos/`, reabertura no IntelliJ IDEA com reconhecimento correto dos pacotes, compilação/execução bem-sucedidas (incluindo a opção `0`) e verificação de `git status` sem conflitos.
+- [ ] Revisão final das alterações da `TK-008`.
+- [ ] Sincronização das fontes atualizadas no projeto ChatGPT.
+- [ ] Realização de commit e push no GitHub.
 
 ## 4. Estrutura atual
 
 ```text
-tikado/
+kairos/
 ├── .git/
 ├── .idea/
 ├── docs/
@@ -131,27 +166,35 @@ tikado/
 ├── src/
 │   └── br/
 │       └── com/
-│           └── tikado/
+│           └── kairos/
+│               ├── model/
+│               │   └── Tarefa.java
+│               ├── service/
+│               │   └── GerenciadorTarefas.java
 │               └── Main.java
 ├── .gitignore
 ├── AGENTS.md
 ├── CHANGELOG.md
 ├── README.md
 ├── SECURITY.md
-└── tikado.iml
+└── kairos.iml
 ```
 
-Os arquivos de configuração local do IntelliJ e os artefatos de compilação (`out/`, `*.class`) estão excluídos do versionamento.
+Os arquivos de configuração local do IntelliJ (`.idea/` e `*.iml`) e os artefatos de compilação (`out/`, `*.class`) estão excluídos do versionamento.
 
-A pasta `src/` contém o pacote base `br.com.tikado` e o ponto de entrada inicial `Main.java` (atualmente preparado na Staging Area para o commit da TK-003).
+A pasta `src/` contém o pacote base `br.com.kairos` com o ponto de entrada `Main.java` e os subpacotes `br.com.kairos.model` (`Tarefa.java`) e `br.com.kairos.service` (`GerenciadorTarefas.java`), referentes à atividade `TK-007` em andamento.
 
 ## 5. Funcionalidades implementadas
 
-Nenhuma funcionalidade de negócio foi implementada até o momento.
+O projeto dispõe de uma aplicação inicial executável em console (`br.com.kairos.Main`), em desenvolvimento na `TK-007`, contendo:
 
-O projeto dispõe de um ponto de entrada inicial executável em console (`br.com.tikado.Main`), que exibe duas mensagens de boas-vindas (`"Bem-vindo ao TIKADO!"` e `"Pequenas ações. Grandes evoluções."`).
+- Exibição de boas-vindas (`"Bem-vindo ao KAIROS!"`) e slogan principal (`"Faça o tempo ter propósito."`).
+- Menu inicial em console (`1 - Cadastrar tarefa`, `2 - Listar tarefas`, `3 - Quantidade de tarefas`, `0 - Sair`) com leitura via `Scanner` e estrutura `switch` de execução única (ainda sem laço de repetição contínuo).
+- Classes iniciais em memória `Tarefa` e `GerenciadorTarefas` (`ArrayList<Tarefa>`).
 
-Ainda não existe interação com o usuário, persistência de dados ou versão oficialmente lançada.
+Observação sobre a `TK-007` em andamento (preservada sem alteração de lógica na `TK-008`): no estado atual do código autoral em progresso, a leitura de `sc.nextInt()` da opção do menu seguida imediatamente de `sc.nextLine()` no cadastro consome a quebra de linha pendente, e a opção `3` invoca `gerenciador.quantidadeTarefas()` sem imprimir o retorno no console — pontos naturais a serem tratados pelo desenvolvedor na retomada da `TK-007`.
+
+Ainda não há persistência permanente de dados, autenticação ou versão oficialmente lançada.
 
 ## 6. Decisões técnicas
 
@@ -168,7 +211,11 @@ Ainda não existe interação com o usuário, persistência de dados ou versão 
 | DT-009 | Utilizar agentes de IA seletivamente. |
 | DT-010 | Adotar desenvolvimento incremental orientado ao aprendizado. |
 | DT-011 | Manter repositório público com direitos autorais reservados, sem licença de código aberto inicialmente. |
-| DT-012 | Adotar `br.com.tikado` como pacote raiz da aplicação Java. |
+| DT-012 | Adotar inicialmente `br.com.tikado` como pacote raiz da aplicação Java (substituída pela `DT-015` na `TK-008`). |
+| DT-013 | Adotar `KAIROS` como nome provisório do produto em substituição a `TIKADO`, preservando o histórico Git e registros anteriores para rastreabilidade (`TK-008`). |
+| DT-014 | Adotar `"Faça o tempo ter propósito."` como slogan principal do produto (`TK-008`). |
+| DT-015 | Migrar o pacote raiz Java de `br.com.tikado` para `br.com.kairos` e seus subpacotes (`TK-008`). |
+| DT-016 | Preservar os identificadores históricos `TK-000` a `TK-008` e adotar o prefixo `KR` para todas as atividades futuras (`TK-008`). |
 
 ## 7. Segurança e privacidade
 
@@ -190,13 +237,14 @@ A estratégia de segurança ainda é preliminar e não representa uma auditoria 
 
 ### Aplicação
 
-- Aplicação executável: ponto de entrada inicial em console (`br.com.tikado.Main`), sem regras de negócio.
-- Testes manuais realizados (TK-003): compilação e execução da classe `Main` confirmadas pelo desenvolvedor e verificadas em compilação isolada (`javac` / `java`), exibindo as duas mensagens de boas-vindas esperadas; teste negativo intencional de erro de sintaxe (remoção de `;`), diagnóstico da falha de compilação, correção e reteste bem-sucedido confirmados pelo desenvolvedor.
+- Aplicação executável: aplicação inicial em console (`br.com.kairos.Main`), com modelo `Tarefa` e serviço em memória `GerenciadorTarefas` (`TK-007` em andamento).
+- Testes manuais realizados (TK-003): compilação e execução da classe `Main` original confirmadas pelo desenvolvedor e publicadas no commit `d83de75`.
+- Testes de migração e validação realizados (TK-008): compilação integral com `javac -encoding UTF-8` dos três arquivos em `br.com.kairos` sem erros ou avisos; execução em console de `br.com.kairos.Main` com entradas fictícias validando os fluxos existentes do menu (`0 - Sair`, `1 - Cadastrar tarefa`, `2 - Listar tarefas`, `3 - Quantidade de tarefas` e opção inválida) e confirmando a exibição das novas mensagens do `KAIROS` e do slogan `"Faça o tempo ter propósito."`, sem regressão sobre o estado em andamento da `TK-007`.
 - Testes unitários: ainda inexistentes.
 - Testes automatizados: ainda inexistentes.
 - Build da aplicação: compilação Java 21 verificada sem erros.
-- Code review de implementação: inspeção do arquivo `src/br/com/tikado/Main.java` preparado na Staging Area confirmou declaração correta de pacote, assinatura padrão do método `main`, legibilidade e codificação UTF-8.
-- Agentes técnicos utilizados seletivamente para revisão, preparação das correções REV-001 a REV-006 e consolidações documentais diretamente no workspace local do IntelliJ IDEA. A implementação de `Main.java` foi realizada integralmente pelo desenvolvedor.
+- Code review de implementação: inspeção do arquivo `src/br/com/tikado/Main.java` na `TK-003` (`d83de75`) e verificação pós-migração dos pacotes `br.com.kairos`, `br.com.kairos.model` e `br.com.kairos.service` na `TK-008`, confirmando declarações de pacotes, imports, legibilidade e codificação UTF-8 sem BOM.
+- Agentes técnicos utilizados seletivamente para revisão, preparação das correções REV-001 a REV-006, consolidações documentais e execução da migração estrutural de identidade `TK-008`. As implementações de código da aplicação (`TK-003` e `TK-007` em andamento) são de autoria do desenvolvedor.
 
 ### Verificações realizadas
 
@@ -264,18 +312,33 @@ Informações confirmadas pelo desenvolvedor:
 
 - Criação autoral do pacote `br.com.tikado` e da classe `Main.java`, seguida de compilação e execução bem-sucedidas.
 - Realização de teste intencional de erro de sintaxe pela remoção de pontos e vírgulas, diagnóstico da mensagem do compilador, correção do código e reteste com sucesso.
-- Conclusão e aprovação na avaliação conceitual e prática da `TK-003`.
+- Conclusão e aprovação na avaliação conceitual e prática da `TK-003`, seguida da publicação do commit `d83de75` (`feat: add initial Main class and update project documentation`) em `origin/main`.
+
+### Migração de identidade TIKADO para KAIROS (TK-008)
+
+Resultados verificados diretamente no repositório local e terminal:
+
+- Estado inicial do Git verificado antes da migração: branch `main` alinhada a `origin/main` no commit `d83de75`, com alterações locais não commitadas da `TK-007` em `Main.java`, `model/Tarefa.java` e `service/GerenciadorTarefas.java`.
+- Renomeação estrutural concluída de `src/br/com/tikado/` para `src/br/com/kairos/` (incluindo `model/` e `service/`), remoção dos diretórios antigos vazios, limpeza de `out/production/tikado` e renomeação de `tikado.iml` para `kairos.iml` com atualização em `.idea/modules.xml`.
+- Compilação Java 21 (`javac -encoding UTF-8`) e testes funcionais em console com dados fictícios executados com sucesso em `br.com.kairos.Main`.
+- Verificação de links internos, codificação UTF-8 sem BOM, `git diff --check`, `git status`, URL remota `origin` (`https://github.com/gustavoamaralv/kairos.git`) e varredura de referências residuais a `tikado` (preservadas apenas em registros históricos).
+
+Informações confirmadas pelo desenvolvedor:
+
+- Repositório no GitHub renomeado para `gustavoamaralv/kairos`, mantendo visibilidade pública e histórico dos três commits (`99fee7a`, `7703685` e `d83de75`).
+- Remoto `origin` atualizado para `https://github.com/gustavoamaralv/kairos.git` e diretório local renomeado para `kairos/`.
+- Projeto reaberto no IntelliJ IDEA com estrutura de pacotes reconhecida corretamente, compilação e execução da aplicação bem-sucedidas (incluindo a opção `0`) e `git status` apresentando os arquivos esperados sem conflitos.
 
 ## 9. Controle de versões
 
 | Item | Situação |
 |---|---|
 | Repositório local | Inicializado |
-| Branch principal | main (vinculada e alinhada a origin/main no commit `7703685`) |
-| Commits realizados | 2 (`99fee7a` e `7703685` publicados em `origin/main`) |
-| Repositório remoto | Configurado (`https://github.com/gustavoamaralv/tikado`) |
-| Publicação no GitHub | `TK-002` publicada (`7703685`); commit e push da `TK-003` pendentes |
-| Staging Area atual | Somente `src/br/com/tikado/Main.java` preparado; documentos da `TK-003` no Working Directory |
+| Branch principal | main (vinculada e alinhada a origin/main no commit `d83de75`) |
+| Commits realizados | 3 (`99fee7a`, `7703685` e `d83de75` publicados em `origin/main`) |
+| Repositório remoto | Configurado (`https://github.com/gustavoamaralv/kairos.git`, visibilidade pública e 3 commits preservados) |
+| Publicação no GitHub | `TK-003` publicada (`d83de75`); alterações da `TK-008` e da `TK-007` (em andamento) locais, aguardando revisão final, commit e push |
+| Árvore de trabalho / Staging Area | Renomeação `Main.java` rastreada no índice e classes `Tarefa.java` / `GerenciadorTarefas.java` + 8 documentos Markdown modificados localmente em `br.com.kairos` |
 | Versão oficialmente lançada | Nenhuma |
 
 ### Histórico da Staging Area e publicação inicial
@@ -286,7 +349,7 @@ Após a aplicação do patch REV-001 a REV-006 e da revisão pré-publicação (
 
 Antes da preparação da `TK-003`, foi identificado um bloqueio residual `.git/index.lock` de origem exata desconhecida; após investigação para confirmar a ausência de processos Git em execução, o arquivo de bloqueio foi removido sem indícios de corrupção ou perda de alterações.
 
-No estado atual da `TK-003`, apenas `src/br/com/tikado/Main.java` encontra-se preparado na Staging Area, enquanto os sete documentos atualizados nesta consolidação permanecem no diretório de trabalho (`Working Directory`), aguardando revisão do desenvolvedor, `git add`, `git commit` e `git push`.
+No encerramento da `TK-003`, o commit `d83de75` publicou `src/br/com/tikado/Main.java` e a documentação consolidada em `origin/main`. Posteriormente, durante a `TK-007`, o desenvolvedor iniciou localmente `Tarefa.java`, `GerenciadorTarefas.java` e o menu em `Main.java`. Na `TK-008`, toda a estrutura e documentação foram migradas para `KAIROS` (`br.com.kairos`), mantendo as alterações da `TK-007` intactas e sem realizar commit ou push automáticos.
 
 ### Codificação de caracteres
 
@@ -305,29 +368,29 @@ Não foi necessário modificar a codificação desse arquivo.
 | Item | Situação |
 |---|---|
 | Licença do projeto | Definida inicialmente (DT-011: direitos autorais reservados, sem licença aberta); reavaliação comercial futura pendente |
-| Repositório remoto | Configurado (`https://github.com/gustavoamaralv/tikado`) |
-| Primeiro commit e encerramento da TK-002 | Concluídos (`99fee7a` e `7703685` em `origin/main`, com fontes do ChatGPT sincronizadas) |
-| Bloqueio residual `.git/index.lock` | Resolvido sem perda de alterações (origem exata desconhecida; monitorar eventual recorrência de fechamento abrupto de terminais ou processos Git da IDE) |
-| Publicação da TK-003 (código e documentação) | Pendente de `git add` dos documentos atualizados, `git commit` e `git push` (`Main.java` já preparado na Staging Area) |
-| Fontes do projeto ChatGPT | Sincronizadas até a `TK-002`; pendentes de atualização após a publicação da `TK-003` |
+| Repositório remoto e diretório raiz | Concluídos: repositório público renomeado para `gustavoamaralv/kairos`, `origin` atualizado para `https://github.com/gustavoamaralv/kairos.git`, diretório local renomeado para `kairos/` e projeto validado no IntelliJ IDEA |
+| Primeiro commit e encerramento da TK-002 e TK-003 | Concluídos (`99fee7a`, `7703685` e `d83de75` em `origin/main`) |
+| Bloqueio residual `.git/index.lock` | Resolvido na `TK-003` sem perda de alterações |
+| Renomeação integral para KAIROS (TK-008) | Em consolidação final: migração técnica, diretório local, IDE e repositório GitHub concluídos; pendentes revisão final, sincronização das fontes do ChatGPT, commit e push (definindo a separação em relação aos arquivos em andamento da `TK-007`) |
+| Retomada da TK-007 (menu interativo) | Atividade a ser retomada em `br.com.kairos` após o fechamento da `TK-008`; pendências técnicas mantidas: limpeza de buffer `Scanner` após `nextInt()`, exibição do retorno na opção `3`, laço de repetição do menu e validações |
+| Fontes do projeto ChatGPT | Pendentes de sincronização com a documentação consolidada da `TK-008` |
 | Criação e revisão da documentação inicial | Concluídas |
 | Avaliação de aprendizado da TK-002 | Concluída e aprovada |
 | Avaliação conceitual e prática da TK-003 | Concluída e aprovada (confirmado pelo desenvolvedor) |
-| Seção Estado atual do `SECURITY.md` | Atualizada na `TK-003` para registrar o programa inicial Java executável em console, sem funcionalidades de negócio, autenticação, persistência ou serviços externos |
+| Seção Estado atual do `SECURITY.md` | Atualizada na `TK-008` para refletir a identidade `KAIROS` (`br.com.kairos.Main`) e a estrutura inicial em memória sem autenticação, persistência ou serviços externos |
 | Armazenamento privado | Planejado |
 | Segurança da aplicação | Ainda não implementada |
 | MVP comercial | Ainda não definido |
 
 ## 11. Próxima atividade
 
-Concluir a publicação da `TK-003` no GitHub para encerrá-la formalmente e iniciar a `TK-004 — Variáveis e dados de tarefas`.
+Finalizar o encerramento operacional da `TK-008` (revisão final, sincronização das fontes do ChatGPT, commit e push), retomar e concluir a `TK-007 — Menu interativo e estrutura inicial de tarefas` e, nas atividades subsequentes, utilizar o prefixo `KR` (iniciando em `KR-009`).
 
 Sequência prevista:
 
-1. Revisar as alterações documentais no diretório de trabalho e confirmar `src/br/com/tikado/Main.java` na Staging Area.
-2. Realizar `git add` (conforme estratégia de commit único ou separado definida pelo desenvolvedor), `git commit` e `git push` para `origin/main`.
-3. Ressincronizar os documentos atualizados nas fontes do projeto ChatGPT.
-4. Iniciar a `TK-004 — Variáveis e dados de tarefas` (declaração de variáveis, tipos de dados em Java e representação inicial de informações de tarefas no console).
+1. Realizar a revisão final das alterações da `TK-008`, definir a estratégia de staging/commit em relação ao trabalho em andamento da `TK-007` e executar commit e push para `origin/main` (`https://github.com/gustavoamaralv/kairos.git`).
+2. Sincronizar os documentos atualizados nas fontes do projeto ChatGPT.
+3. Retomar a `TK-007` em `br.com.kairos`, tratando as pendências técnicas preservadas (limpeza do buffer do `Scanner` após `nextInt()`, impressão da quantidade de tarefas na opção `3`, laço contínuo do menu e validações), e seguir para a `KR-009`.
 
 ## 12. Manutenção deste documento
 

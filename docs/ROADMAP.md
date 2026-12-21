@@ -1,8 +1,8 @@
-# TIKADO — Roadmap de Desenvolvimento
+# KAIROS — Roadmap de Desenvolvimento
 
 ## 1. Objetivo
 
-Orientar o desenvolvimento progressivo do TIKADO, conciliando a construção de um produto funcional com o aprendizado de programação e engenharia de software.
+Orientar o desenvolvimento progressivo do KAIROS (anteriormente denominado TIKADO), conciliando a construção de um produto funcional com o aprendizado de programação e engenharia de software.
 
 Cada fase deverá acrescentar conhecimentos técnicos e funcionalidades ao sistema, respeitando o nível de aprendizado do desenvolvedor.
 
@@ -10,7 +10,7 @@ Cada fase deverá acrescentar conhecimentos técnicos e funcionalidades ao siste
 
 - Fases concluídas: 0 de 12.
 - Fase atual: 01 — Fundamentos de Java.
-- Situação: primeiro programa Java (`br.com.tikado.Main`) implementado e validado localmente; publicação da `TK-003` pendente para transição à `TK-004`.
+- Situação: migração de identidade de `TIKADO` para `KAIROS` (`TK-008`: pacote `br.com.kairos`, slogan `"Faça o tempo ter propósito."`, diretório `kairos/`, repositório remoto `gustavoamaralv/kairos` e prefixo `KR` para atividades futuras) em consolidação final (pendente de revisão final, sincronização das fontes do ChatGPT, commit e push); `TK-007` preservada no diretório de trabalho como atividade a ser retomada com suas pendências técnicas.
 
 ## 3. Fases de desenvolvimento
 
@@ -279,15 +279,16 @@ Durante todas as fases:
 | TK-000 | Definição do projeto | Concluída |
 | TK-001 | Criação do projeto Java | Concluída |
 | TK-002 | Configuração do Git, GitHub e documentação inicial | Concluída (`7703685`) |
-| TK-003 | Primeiro programa Java | Em consolidação documental (implementação e avaliação concluídas; commit e push pendentes) |
-| TK-004 | Variáveis e dados de tarefas | Próxima atividade planejada |
-| TK-005 | Interação com o usuário | Pendente |
-| TK-006 | Condicionais e validações | Pendente |
-| TK-007 | Menu interativo | Pendente |
-| TK-008 | Métodos e responsabilidades | Pendente |
-| TK-009 | Primeira versão funcional | Pendente |
+| TK-003 | Primeiro programa Java | Concluída (`d83de75`) |
+| TK-004 | Variáveis e dados de tarefas | Evoluída na implementação local em curso |
+| TK-005 | Interação com o usuário | Evoluída na implementação local em curso |
+| TK-006 | Condicionais e validações | Em evolução junto ao menu interativo |
+| TK-007 | Menu interativo e estrutura inicial de tarefas | Em andamento (atividade a ser retomada após fechamento da `TK-008`, com pendências técnicas preservadas) |
+| TK-008 | Renomeação integral do projeto TIKADO para KAIROS | Em consolidação final (código, pacotes, diretório local e repositório GitHub migrados; pendentes revisão final, sincronização ChatGPT, commit e push) |
+| KR-009 | Métodos, responsabilidades e consolidação do menu em console | Pendente |
+| KR-010 | Primeira versão funcional em terminal | Pendente |
 
-A `TK-002` foi formalmente encerrada com o commit `7703685` publicado em `origin/main`. A `TK-003` concluiu a implementação autoral de `br.com.tikado.Main`, os testes de compilação, execução e diagnóstico de sintaxe, a avaliação de aprendizado e a consolidação documental local, aguardando apenas commit e push no GitHub para seu encerramento formal e início da `TK-004 — Variáveis e dados de tarefas` (tipos primitivos, `String`, declaração/atribuição de variáveis e exibição estruturada de dados iniciais de tarefas no terminal).
+Os identificadores históricos `TK-000` a `TK-008` são preservados para rastreabilidade do histórico do projeto. A partir da conclusão da `TK-008`, todas as novas atividades passam a utilizar o prefixo `KR` (ex.: `KR-009`, `KR-010`). A `TK-007` permanece com seu identificador original até sua conclusão formal, pois já se encontrava em andamento no momento da migração.
 
 As atividades futuras serão detalhadas conforme o avanço do projeto.
 

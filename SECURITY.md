@@ -1,18 +1,18 @@
-# TIKADO — Política de Segurança
+# KAIROS — Política de Segurança
 
 ## 1. Objetivo
 
-Estabelecer diretrizes de segurança e privacidade para o desenvolvimento, manutenção e futura operação do TIKADO.
+Estabelecer diretrizes de segurança e privacidade para o desenvolvimento, manutenção e futura operação do KAIROS.
 
 A segurança deve ser considerada durante todas as fases do projeto, desde sua configuração inicial até uma possível comercialização.
 
 ## 2. Estado atual
 
-O TIKADO encontra-se em desenvolvimento inicial.
+O KAIROS (anteriormente denominado TIKADO) encontra-se em desenvolvimento inicial.
 
 Atualmente:
 
-- Possui um programa inicial Java executável em console (`br.com.tikado.Main`), sem funcionalidades de negócio, autenticação, persistência ou serviços externos.
+- Possui uma aplicação Java inicial executável em console (`br.com.kairos.Main`), com menu interativo em evolução e gerenciamento básico de tarefas em memória (`Tarefa` e `GerenciadorTarefas`), sem autenticação, persistência em disco/banco ou serviços externos.
 - Não possui autenticação.
 - Não possui banco de dados.
 - Não possui serviços publicados.
@@ -35,7 +35,7 @@ O projeto ainda não está preparado para utilização em produção.
 
 ## 4. Segurança do repositório
 
-O repositório principal do TIKADO será público.
+O repositório principal do KAIROS será público.
 
 É proibido versionar:
 
@@ -56,7 +56,7 @@ A exclusão de arquivos pelo .gitignore não substitui a revisão dos arquivos e
 
 A estratégia prevista consiste em:
 
-### Repositório público — tikado
+### Repositório público — kairos 
 
 - Código-fonte.
 - Documentação.
@@ -64,7 +64,7 @@ A estratégia prevista consiste em:
 - Configurações não sensíveis.
 - Dados fictícios, quando necessários.
 
-### Repositório privado — tikado-private
+### Repositório privado — kairos-private
 
 - Configurações não sensíveis específicas do ambiente pessoal.
 - Documentação privada, quando necessária.
@@ -93,7 +93,7 @@ Esses mecanismos serão introduzidos conforme a arquitetura e a maturidade do pr
 
 ## 7. Privacidade e proteção de dados
 
-O TIKADO deverá respeitar a privacidade dos usuários.
+O KAIROS deverá respeitar a privacidade dos usuários.
 
 Diretrizes previstas:
 
@@ -182,6 +182,6 @@ Excluir um arquivo em um novo commit não garante sua remoção do histórico do
 
 ## 14. Manutenção desta política
 
-Este documento deverá ser atualizado conforme novas tecnologias, funcionalidades, integrações e riscos forem incorporados ao TIKADO.
+Este documento deverá ser atualizado conforme novas tecnologias, funcionalidades, integrações e riscos forem incorporados ao KAIROS.
 
 As diretrizes aqui descritas representam compromissos de desenvolvimento e não uma certificação de segurança ou conformidade legal.

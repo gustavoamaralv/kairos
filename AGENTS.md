@@ -1,8 +1,8 @@
-# TIKADO — Diretrizes para Agentes de IA
+# KAIROS — Diretrizes para Agentes de IA
 
 ## 1. Contexto
 
-O TIKADO é um sistema de gestão de hábitos, tarefas, metas e rotina pessoal, desenvolvido por Gustavo Amaral.
+O KAIROS (nome provisório do produto, anteriormente denominado TIKADO) é um sistema de gestão de hábitos, tarefas, metas e rotina pessoal, desenvolvido por Gustavo Amaral.
 
 O projeto possui objetivos educacionais, profissionais, pessoais e potencialmente comerciais.
 
@@ -207,7 +207,7 @@ Relatórios dos agentes devem conter, quando aplicável:
 
 ## 14. Preservação do aprendizado
 
-O desenvolvedor deve conseguir compreender, explicar e defender as decisões técnicas do TIKADO.
+O desenvolvedor deve conseguir compreender, explicar e defender as decisões técnicas do KAIROS.
 
 Sempre que possível, os agentes devem orientar, revisar e recomendar melhorias, em vez de assumir a implementação.
 

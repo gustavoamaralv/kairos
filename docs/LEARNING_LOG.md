@@ -1,8 +1,8 @@
-# TIKADO — Registro de Aprendizado
+# KAIROS — Registro de Aprendizado
 
 ## 1. Objetivo
 
-Documentar a evolução técnica do desenvolvedor durante a construção do TIKADO, registrando conceitos estudados, atividades práticas e conhecimentos demonstrados.
+Documentar a evolução técnica do desenvolvedor durante a construção do KAIROS (anteriormente denominado TIKADO), registrando conceitos estudados, atividades práticas e conhecimentos demonstrados.
 
 O aprendizado será progressivo, acompanhando as fases do roadmap.
 
@@ -128,7 +128,7 @@ Conhecimentos em consolidação ou ainda não avaliados:
 
 ### TK-003 — Primeiro programa Java
 
-Status: Em consolidação documental (implementação e avaliação concluídas; publicação no GitHub pendente).
+Status: Concluída (`d83de75` publicado em `origin/main`; pacote original `br.com.tikado` posteriormente migrado para `br.com.kairos` na `TK-008`).
 
 Conceitos apresentados:
 
@@ -165,6 +165,17 @@ Conhecimentos em consolidação ou ainda não avaliados:
 - Autonomia contínua no fluxo completo do Git (Staging Area, commits e resolução de incidentes locais).
 - Variáveis, tipos de dados, operadores, entrada de dados e estruturas de controle em Java.
 - Raciocínio lógico aplicado às regras de negócio do sistema, implementação de funcionalidades e testes automatizados.
+
+### TK-008 — Renomeação integral do projeto para KAIROS
+
+Status: Em consolidação final (pendentes revisão final, sincronização das fontes do ChatGPT, commit e push; `TK-007` preservada como atividade a ser retomada).
+
+Conceitos e práticas envolvidos:
+
+- Refatoração estrutural de pacotes Java (`br.com.tikado` para `br.com.kairos`) mantendo correspondência estrita entre declarações `package`, `import` e árvore de diretórios em `src/`.
+- Preservação de alterações locais não commitadas (`TK-007`) durante migração de identidade.
+- Governança documental e rastreabilidade: preservação de identificadores históricos (`TK-000` a `TK-008`) e hashes de commits anteriores, adotando novo prefixo (`KR`) apenas para atividades futuras.
+- Alinhamento entre repositório remoto no GitHub (`gustavoamaralv/kairos`), URL do remoto `origin` (`git remote set-url`), diretório local do projeto e estrutura reconhecida na IDE.
 
 ## 3. Próximos conhecimentos
 

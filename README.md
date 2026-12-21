@@ -1,6 +1,6 @@
-# TIKADO
+# KAIROS
 
-**Pequenas ações. Grandes evoluções.**
+**Faça o tempo ter propósito.**
 
 Sistema de gestão de hábitos, tarefas, metas e rotina pessoal, desenvolvido progressivamente com Java e boas práticas de engenharia de software.
 
@@ -10,7 +10,7 @@ Sistema de gestão de hábitos, tarefas, metas e rotina pessoal, desenvolvido pr
 
 ## Sobre o projeto
 
-O TIKADO tem como objetivo auxiliar pessoas na organização de suas rotinas, no acompanhamento de hábitos e na evolução de suas metas pessoais.
+O KAIROS (nome provisório do produto, anteriormente denominado TIKADO) tem como objetivo auxiliar pessoas na organização de suas rotinas, no acompanhamento de hábitos e na evolução de suas metas pessoais.
 
 O projeto também possui caráter educacional, acompanhando a evolução do desenvolvedor desde os fundamentos de programação até a construção de uma aplicação completa.
 
@@ -57,7 +57,7 @@ A adoção dessas tecnologias ocorrerá progressivamente, conforme a evolução 
 - IntelliJ IDEA.
 - Git.
 
-O projeto conta com um ponto de entrada inicial executável em console (`br.com.tikado.Main`), que exibe mensagens de boas-vindas, ainda sem funcionalidades de negócio implementadas.
+O projeto conta com uma aplicação Java inicial executável em console (`br.com.kairos.Main`), em evolução na Fase 01 com menu básico e estrutura inicial de tarefas em memória (`Tarefa` e `GerenciadorTarefas`), ainda sem persistência ou funcionalidades completas de negócio.
 
 ## Segurança e privacidade
 
