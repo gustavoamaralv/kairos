@@ -4,6 +4,13 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-016.4 — Estados, motivos e histórico de atividades
+
+- Migração aditiva `V7` com estados explícitos (`PENDING`, `DONE`, `MISSED`, `CANCELLED`) em tarefas e ocorrências de hábitos e tabela `activity_state_change` para histórico auditável de transições.
+- Registro opcional de motivo estruturado (`MissedReason`) e observação (até 500 caracteres) ao marcar atividade como não realizada, com edição posterior registrada no histórico sem duplicar ocorrências nem alterar a recorrência do hábito.
+- Menu contextual integrado às listas de tarefas e hábitos para concluir, marcar como não realizada, cancelar, reabrir e consultar o histórico individual em desktop e celular.
+- Exclusão de atividades canceladas dos denominadores de indicadores e sequências, e contabilização imediata de ocorrências de hoje marcadas como realizadas ou não realizadas em `/api/progress` (mantendo fora do denominador apenas horários futuros ainda pendentes).
+
 ### KR-016.3 — Menu contextual de atividades
 
 - O calendário diário, semanal e mensal abre os detalhes de tarefas e ocorrências de hábitos. A contagem do mês dá acesso às atividades da data na grade compacta.

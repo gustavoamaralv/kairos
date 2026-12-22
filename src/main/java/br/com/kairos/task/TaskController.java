@@ -1,6 +1,8 @@
 package br.com.kairos.task;
 
 import br.com.kairos.account.AccountPrincipal;
+import br.com.kairos.activity.ActivityHistory;
+import br.com.kairos.activity.StateChange;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.ResponseEntity;
@@ -59,6 +61,17 @@ class TaskController {
     ResponseEntity<Void> delete(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id) {
         tasks.delete(user.accountId(), id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{id}/state")
+    TaskView changeState(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id,
+                         @Valid @RequestBody StateChange input) {
+        return tasks.changeState(user.accountId(), id, input);
+    }
+
+    @GetMapping("/{id}/history")
+    List<ActivityHistory.Entry> history(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id) {
+        return tasks.history(user.accountId(), id);
     }
 
     record Completion(@NotNull(message = "Informe o estado de conclusão.") Boolean completed) {

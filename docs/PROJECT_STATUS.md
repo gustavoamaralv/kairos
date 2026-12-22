@@ -8,9 +8,9 @@
 | Desenvolvedor | Gustavo Amaral |
 | Última atualização | 22/12/2026 |
 | Fase atual | MVP web para uso pessoal |
-| Atividade atual | KR-016.3 — Menu contextual de atividades |
-| Etapa atual | Aprovação funcional e visual concluída |
-| Situação | Gustavo aprovou o menu contextual. Os testes da entrega foram reaproveitados na consolidação, que preservou as seis migrações e o backend byte a byte. [Evidências](HANDOFF.md) |
+| Atividade atual | KR-016.4 — Estados, motivos e histórico de atividades |
+| Etapa atual | Aprovação funcional concluída (consolidação preparada) |
+| Situação | Gustavo aprovou a validação funcional dos estados, motivos, histórico e da consistência dos indicadores (40% com ocorrência futura `MISSED` e 50% após reabertura para `PENDING`). `V1`–`V6` preservadas byte a byte e `V7` validada em H2 e PostgreSQL 17.9 descartável; aguardando autorização para commit, integração à `main`, push e atualização local. [Evidências](HANDOFF.md) |
 
 ## 2. Ambiente de desenvolvimento
 

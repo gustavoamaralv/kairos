@@ -1,6 +1,8 @@
 package br.com.kairos.habit;
 
 import br.com.kairos.account.AccountPrincipal;
+import br.com.kairos.activity.ActivityHistory;
+import br.com.kairos.activity.StateChange;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -81,6 +83,19 @@ class HabitController {
                               @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                               @Valid @RequestBody Completion input) {
         return routine.setCompletion(user.accountId(), id, date, input.completed());
+    }
+
+    @PatchMapping("/{id}/occurrences/{date}/state")
+    RoutineItem changeState(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id,
+                            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                            @Valid @RequestBody StateChange input) {
+        return routine.changeState(user.accountId(), id, date, input);
+    }
+
+    @GetMapping("/{id}/occurrences/{date}/history")
+    List<ActivityHistory.Entry> occurrenceHistory(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id,
+                                                   @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return routine.occurrenceHistory(user.accountId(), id, date);
     }
 
     record Completion(@NotNull(message = "Informe o estado de conclusão.") Boolean completed) {

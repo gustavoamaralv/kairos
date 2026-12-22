@@ -1,5 +1,8 @@
 package br.com.kairos.habit;
 
+import br.com.kairos.activity.ActivityHistory;
+import br.com.kairos.activity.ActivityState;
+import br.com.kairos.activity.StateChange;
 import br.com.kairos.progress.Streaks;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -15,13 +18,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Rotina diária, histórico e registro de realização. Ocorrências pendentes e não realizadas não são gravadas:
- * derivam da recorrência e da data, o que impede duplicidade e preserva dias não programados.
- */
+import static br.com.kairos.activity.ActivityHistory.Subject.OCCURRENCE;
+import static br.com.kairos.activity.ActivityState.*;
+
+/** Combina a recorrência com o estado explícito de cada ocorrência. */
 @Service
 public class RoutineService {
     private static final int PAST_WINDOW_DAYS = 730;
@@ -34,13 +36,15 @@ public class RoutineService {
     private final HabitScheduleRepository schedules;
     private final HabitOccurrenceRepository occurrences;
     private final Clock clock;
+    private final ActivityHistory changes;
 
     RoutineService(HabitRepository habits, HabitScheduleRepository schedules,
-                   HabitOccurrenceRepository occurrences, Clock clock) {
+                   HabitOccurrenceRepository occurrences, Clock clock, ActivityHistory changes) {
         this.habits = habits;
         this.schedules = schedules;
         this.occurrences = occurrences;
         this.clock = clock;
+        this.changes = changes;
     }
 
     @Transactional(readOnly = true)
@@ -95,13 +99,13 @@ public class RoutineService {
             int completed = 0;
             int completedAsScheduled = 0;
             for (RoutineItem item : items) {
-                boolean done = item.state() == OccurrenceState.DONE;
+                boolean done = item.state() == DONE;
                 if (done) {
                     completed++;
                 }
                 boolean upcoming = date.equals(today) && item.scheduledTime() != null
-                        && item.scheduledTime().isAfter(time) && !done;
-                if (item.scheduled() && !upcoming) {
+                        && item.scheduledTime().isAfter(time) && item.state() == PENDING;
+                if (item.scheduled() && !upcoming && item.state() != CANCELLED) {
                     scheduled++;
                     if (done) {
                         completedAsScheduled++;
@@ -121,25 +125,25 @@ public class RoutineService {
         List<Long> ids = candidates.stream().map(Habit::id).toList();
         Map<Long, List<HabitSchedule>> timelines = schedules.findAllByHabitIdIn(ids).stream()
                 .collect(Collectors.groupingBy(HabitSchedule::habitId));
-        Map<LocalDate, Set<Long>> doneByDate = from.isAfter(today) ? Map.of()
-                : occurrences.findAllByHabitIdInAndOccurrenceDateBetween(ids, from, to).stream()
+        Map<LocalDate, Map<Long, ActivityState>> statesByDate =
+                occurrences.findAllByHabitIdInAndOccurrenceDateBetween(ids, from, to).stream()
                         .collect(Collectors.groupingBy(HabitOccurrence::occurrenceDate,
-                                Collectors.mapping(HabitOccurrence::habitId, Collectors.toSet())));
+                                Collectors.toMap(HabitOccurrence::habitId, HabitOccurrence::state)));
         Map<LocalDate, List<RoutineItem>> days = new LinkedHashMap<>();
         for (LocalDate date : from.datesUntil(to.plusDays(1)).toList()) {
-            days.put(date, itemsForDay(date, today, candidates, timelines, doneByDate.getOrDefault(date, Set.of())));
+            days.put(date, itemsForDay(date, candidates, timelines, statesByDate.getOrDefault(date, Map.of())));
         }
         return days;
     }
 
-    private static List<RoutineItem> itemsForDay(LocalDate date, LocalDate today, List<Habit> candidates,
-                                                Map<Long, List<HabitSchedule>> timelines, Set<Long> done) {
+    private static List<RoutineItem> itemsForDay(LocalDate date, List<Habit> candidates,
+                                                Map<Long, List<HabitSchedule>> timelines,
+                                                Map<Long, ActivityState> states) {
         List<RoutineItem> items = new ArrayList<>();
         for (Habit habit : candidates) {
             boolean scheduled = ScheduleRule.isScheduled(date, habit.startDate(), timelines.getOrDefault(habit.id(), List.of()));
-            boolean completed = done.contains(habit.id());
-            if (scheduled || completed) {
-                items.add(item(habit, date, today, scheduled, completed));
+            if (scheduled || states.containsKey(habit.id())) {
+                items.add(item(habit, scheduled, states.getOrDefault(habit.id(), PENDING)));
             }
         }
         items.sort(Comparator.comparing(RoutineItem::scheduledTime, Comparator.nullsLast(Comparator.naturalOrder()))
@@ -166,13 +170,11 @@ public class RoutineService {
             return entries;
         }
         List<HabitSchedule> timeline = schedules.findAllByHabitId(habitId);
-        Set<LocalDate> done = occurrences.findAllByHabitIdAndOccurrenceDateBetween(habitId, from, to).stream()
-                .map(HabitOccurrence::occurrenceDate).collect(Collectors.toSet());
+        var states = statesBetween(habitId, from, to);
         for (LocalDate day = to; !day.isBefore(from); day = day.minusDays(1)) {
             boolean scheduled = ScheduleRule.isScheduled(day, habit.startDate(), timeline);
-            boolean completed = done.contains(day);
-            if (scheduled || completed) {
-                entries.add(new HistoryEntry(day, state(day, today, completed), scheduled));
+            if (scheduled || states.containsKey(day)) {
+                entries.add(new HistoryEntry(day, states.getOrDefault(day, PENDING), scheduled));
             }
         }
         return entries;
@@ -187,14 +189,19 @@ public class RoutineService {
             return streaks.summary();
         }
         List<HabitSchedule> timeline = schedules.findAllByHabitId(habitId);
-        Set<LocalDate> done = occurrences.findAllByHabitIdAndOccurrenceDateBetween(habitId, habit.startDate(), today)
-                .stream().map(HabitOccurrence::occurrenceDate).collect(Collectors.toSet());
+        var states = statesBetween(habitId, habit.startDate(), today);
         for (LocalDate date = habit.startDate(); !date.isAfter(today); date = date.plusDays(1)) {
-            if (ScheduleRule.isScheduled(date, habit.startDate(), timeline)) {
-                streaks.record(done.contains(date), date.isBefore(today));
+            ActivityState state = states.getOrDefault(date, PENDING);
+            if (state != CANCELLED && ScheduleRule.isScheduled(date, habit.startDate(), timeline)) {
+                streaks.record(state == DONE, state == MISSED || date.isBefore(today));
             }
         }
         return streaks.summary();
+    }
+
+    private Map<LocalDate, ActivityState> statesBetween(long habitId, LocalDate from, LocalDate to) {
+        return occurrences.findAllByHabitIdAndOccurrenceDateBetween(habitId, from, to).stream()
+                .collect(Collectors.toMap(HabitOccurrence::occurrenceDate, HabitOccurrence::state));
     }
 
     @Transactional(readOnly = true)
@@ -202,49 +209,59 @@ public class RoutineService {
         Habit habit = ownedHabit(ownerId, habitId);
         return date.isBefore(LocalDate.now(clock))
                 && ScheduleRule.isScheduled(date, habit.startDate(), schedules.findAllByHabitId(habitId))
-                && !occurrences.existsByHabitIdAndOccurrenceDate(habitId, date);
+                && occurrences.findByHabitIdAndOccurrenceDate(habitId, date)
+                        .map(occurrence -> occurrence.state() == PENDING || occurrence.state() == MISSED)
+                        .orElse(true);
     }
 
     @Transactional
     RoutineItem setCompletion(long ownerId, long habitId, LocalDate date, boolean completed) {
-        Habit habit = ownedHabit(ownerId, habitId);
+        return changeState(ownerId, habitId, date, new StateChange(completed ? DONE : PENDING, null, null, null));
+    }
+
+    @Transactional
+    RoutineItem changeState(long ownerId, long habitId, LocalDate date, StateChange change) {
+        Habit habit = habits.findLockedByIdAndOwnerId(habitId, ownerId).orElseThrow(RoutineService::missingHabit);
         LocalDate today = LocalDate.now(clock);
-        if (date.isAfter(today)) {
+        if (date.isAfter(today) && (change.state() == DONE || change.state() == MISSED)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não é possível registrar uma data futura.");
         }
-        if (date.isBefore(habit.startDate())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A data é anterior ao início do hábito.");
+        if (date.isBefore(habit.startDate()) || date.isAfter(today.plusDays(FUTURE_WINDOW_DAYS))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Data fora do período permitido.");
         }
-        boolean recorded = occurrences.existsByHabitIdAndOccurrenceDate(habitId, date);
+        var found = occurrences.findByHabitIdAndOccurrenceDate(habitId, date);
         boolean scheduled = ScheduleRule.isScheduled(date, habit.startDate(), schedules.findAllByHabitId(habitId));
-        if (completed && !recorded) {
-            if (!scheduled) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "O hábito não está programado nesta data.");
-            }
-            occurrences.save(new HabitOccurrence(habitId, date, clock.instant()));
-            recorded = true;
-        } else if (!completed && recorded) {
-            occurrences.deleteByHabitIdAndOccurrenceDate(habitId, date);
-            recorded = false;
+        if (!scheduled && found.isEmpty() && change.state() != PENDING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "O hábito não está programado nesta data.");
         }
-        return item(habit, date, today, scheduled, recorded);
+        ActivityState previous = found.map(HabitOccurrence::state).orElse(PENDING);
+        change.validateFrom(previous);
+        if (found.isPresent() || change.state() != PENDING) {
+            var occurrence = found.orElseGet(() -> occurrences.save(new HabitOccurrence(habitId, date)));
+            changes.record(OCCURRENCE, occurrence.id(), previous, change);
+            occurrence.changeState(change.state(), clock.instant());
+        }
+        return item(habit, scheduled, change.state());
     }
 
-    private static RoutineItem item(Habit habit, LocalDate date, LocalDate today, boolean scheduled,
-                                    boolean completed) {
+    @Transactional(readOnly = true)
+    List<ActivityHistory.Entry> occurrenceHistory(long ownerId, long habitId, LocalDate date) {
+        ownedHabit(ownerId, habitId);
+        return occurrences.findByHabitIdAndOccurrenceDate(habitId, date)
+                .map(occurrence -> changes.list(OCCURRENCE, occurrence.id()))
+                .orElseGet(List::of);
+    }
+
+    private static RoutineItem item(Habit habit, boolean scheduled, ActivityState state) {
         return new RoutineItem(habit.id(), habit.name(), habit.description(), habit.category(),
-                habit.scheduledTime(), habit.durationMinutes(), state(date, today, completed), scheduled, habit.status());
-    }
-
-    private static OccurrenceState state(LocalDate date, LocalDate today, boolean completed) {
-        if (completed) {
-            return OccurrenceState.DONE;
-        }
-        return date.isBefore(today) ? OccurrenceState.MISSED : OccurrenceState.PENDING;
+                habit.scheduledTime(), habit.durationMinutes(), state, scheduled, habit.status());
     }
 
     private Habit ownedHabit(long ownerId, long id) {
-        return habits.findByIdAndOwnerId(id, ownerId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Hábito não encontrado."));
+        return habits.findByIdAndOwnerId(id, ownerId).orElseThrow(RoutineService::missingHabit);
+    }
+
+    private static ResponseStatusException missingHabit() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Hábito não encontrado.");
     }
 }

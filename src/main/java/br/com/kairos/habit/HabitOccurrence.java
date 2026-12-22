@@ -1,7 +1,10 @@
 package br.com.kairos.habit;
 
+import br.com.kairos.activity.ActivityState;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -10,7 +13,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
 
-/** Registro de um hábito realizado em uma data. A reabertura remove o registro. */
+/** Estado explícito de uma ocorrência. A linha permanece disponível para o histórico após a reabertura. */
 @Entity
 @Table(name = "habit_occurrence")
 class HabitOccurrence {
@@ -24,16 +27,33 @@ class HabitOccurrence {
     @Column(nullable = false, updatable = false)
     private LocalDate occurrenceDate;
 
-    @Column(nullable = false, updatable = false)
     private Instant completedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private ActivityState state = ActivityState.PENDING;
 
     protected HabitOccurrence() {
     }
 
-    HabitOccurrence(long habitId, LocalDate occurrenceDate, Instant completedAt) {
+    HabitOccurrence(long habitId, LocalDate occurrenceDate) {
         this.habitId = habitId;
         this.occurrenceDate = occurrenceDate;
-        this.completedAt = completedAt;
+    }
+
+    long id() {
+        return id;
+    }
+
+    ActivityState state() {
+        return state;
+    }
+
+    void changeState(ActivityState state, Instant at) {
+        if (state == ActivityState.DONE && this.state != state) {
+            completedAt = at;
+        }
+        this.state = state;
     }
 
     long habitId() {

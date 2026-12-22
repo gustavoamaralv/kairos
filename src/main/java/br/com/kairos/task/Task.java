@@ -1,7 +1,10 @@
 package br.com.kairos.task;
 
+import br.com.kairos.activity.ActivityState;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -34,6 +37,10 @@ class Task {
     @Column(nullable = false)
     private boolean completed;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private ActivityState state = ActivityState.PENDING;
+
     @Version
     private long version;
 
@@ -53,11 +60,16 @@ class Task {
         durationMinutes = input.durationMinutes();
     }
 
-    void setCompleted(boolean completed) {
-        this.completed = completed;
+    ActivityState state() {
+        return state;
+    }
+
+    void changeState(ActivityState state) {
+        this.state = state;
+        completed = state == ActivityState.DONE;
     }
 
     TaskView view() {
-        return new TaskView(id, title, notes, scheduledDate, scheduledTime, durationMinutes, completed);
+        return new TaskView(id, title, notes, scheduledDate, scheduledTime, durationMinutes, completed, state);
     }
 }

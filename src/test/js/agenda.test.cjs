@@ -115,16 +115,132 @@ test('atividades perto da meia-noite preservam o início e terminam dentro da gr
     assert.equal(blocks[4].end, 1440);
 });
 
-test('atraso de tarefa depende da programação e o estado do hábito vem da rotina', () => {
+test('atraso e estados explícitos de tarefas e ocorrências preservam rótulos por tipo', () => {
+    const stateLabelsMatch = source.match(/^const STATE_LABELS = [^;]+;/m);
+    assert.ok(stateLabelsMatch, 'STATE_LABELS');
     const context = vm.createContext({ serverToday: '2027-01-04' });
-    vm.runInContext(appFunctions('plannerState'), context);
-    const state = item => context.plannerState(item, '12:00');
+    vm.runInContext(`${stateLabelsMatch[0]}\n${appFunctions('plannerState', 'plannerStateLabel')}`, context);
+    const state = (item, date) => context.plannerState(item, '12:00', date);
+    const label = (habit, value) => context.plannerStateLabel(habit, value);
+
     assert.equal(state({ habitId: 1, state: 'PENDING', scheduledTime: '09:00' }), 'PENDING');
-    assert.equal(state({ habitId: 1, state: 'MISSED' }), 'MISSED');
+    assert.equal(state({ habitId: 1, state: 'PENDING', scheduledTime: '09:00' }, '2027-01-04'), 'LATE');
+    assert.equal(state({ habitId: 1, state: 'PENDING', scheduledTime: '12:00' }, '2027-01-04'), 'PENDING');
+    assert.equal(state({ habitId: 1, state: 'PENDING' }, '2027-01-03'), 'LATE');
+    assert.equal(state({ habitId: 1, state: 'MISSED' }, '2027-01-03'), 'MISSED');
+    assert.equal(state({ habitId: 1, state: 'CANCELLED' }, '2027-01-03'), 'CANCELLED');
+    assert.equal(state({ habitId: 1, state: 'DONE' }, '2027-01-03'), 'DONE');
+
     assert.equal(state({ scheduledDate: '2027-01-03' }), 'LATE');
-    assert.equal(state({ scheduledDate: '2027-01-04', scheduledTime: '11:59:00' }), 'LATE');
-    assert.equal(state({ scheduledDate: '2027-01-04', scheduledTime: '12:00:00' }), 'PENDING');
-    assert.equal(state({ scheduledDate: '2027-01-04' }), 'PENDING');
-    assert.equal(state({ scheduledDate: '2027-01-05', scheduledTime: '01:00' }), 'PENDING');
-    assert.equal(state({ completed: true, scheduledDate: '2027-01-03' }), 'DONE');
+    assert.equal(state({ state: 'PENDING', scheduledDate: '2027-01-04', scheduledTime: '11:59:00' }), 'LATE');
+    assert.equal(state({ state: 'PENDING', scheduledDate: '2027-01-04', scheduledTime: '12:00:00' }), 'PENDING');
+    assert.equal(state({ state: 'PENDING', scheduledDate: '2027-01-04' }), 'PENDING');
+    assert.equal(state({ state: 'PENDING', scheduledDate: '2027-01-05', scheduledTime: '01:00' }), 'PENDING');
+    assert.equal(state({ state: 'MISSED', scheduledDate: '2027-01-03' }), 'MISSED');
+    assert.equal(state({ state: 'CANCELLED', scheduledDate: '2027-01-03' }), 'CANCELLED');
+    assert.equal(state({ completed: true, state: 'DONE', scheduledDate: '2027-01-03' }), 'DONE');
+
+    assert.deepEqual(
+        ['PENDING', 'LATE', 'DONE', 'MISSED', 'CANCELLED'].map(s => [label(true, s), label(false, s)]),
+        [
+            ['Pendente', 'Pendente'],
+            ['Atrasado', 'Atrasada'],
+            ['Realizado', 'Concluída'],
+            ['Não realizado', 'Não realizada'],
+            ['Cancelado', 'Cancelada'],
+        ]
+    );
+});
+
+test('progresso diário da agenda exclui atividades canceladas do denominador', () => {
+    const percentMatch = source.match(/^const percentFormatter = [^;]+;/m);
+    assert.ok(percentMatch, 'percentFormatter');
+    const agendaCount = { textContent: '' };
+    const fill = {
+        style: { width: '' },
+        classes: new Set(),
+        classList: {
+            toggle(name, active) {
+                if (active) fill.classes.add(name);
+                else fill.classes.delete(name);
+            },
+        },
+    };
+    const track = {
+        firstElementChild: fill,
+        attrs: {},
+        setAttribute(name, value) {
+            track.attrs[name] = value;
+        },
+    };
+    const elements = {
+        'calendar-tasks': { checked: true },
+        'calendar-habits': { checked: true },
+        'agenda-count': agendaCount,
+        'planner-progress': track,
+    };
+    const context = vm.createContext({
+        Intl,
+        serverToday: '2027-01-04',
+        todayRoutine: [
+            { habitId: 1, state: 'DONE' },
+            { habitId: 2, state: 'MISSED' },
+            { habitId: 3, state: 'CANCELLED' },
+        ],
+        tasks: [
+            { id: 10, scheduledDate: '2027-01-04', state: 'DONE', completed: true },
+            { id: 11, scheduledDate: '2027-01-04', state: 'CANCELLED', completed: false },
+            { id: 12, scheduledDate: '2027-01-05', state: 'DONE', completed: true },
+        ],
+        find: id => elements[id],
+    });
+    vm.runInContext(
+        `${percentMatch[0]}\n${appFunctions('formatPercent', 'applyProgress', 'filterCalendarItems', 'renderPlannerProgress')}`,
+        context
+    );
+    context.renderPlannerProgress();
+    assert.equal(agendaCount.textContent, '2 de 3 atividades concluídas');
+    assert.equal(track.attrs['aria-valuenow'], '67');
+    assert.equal(track.attrs['aria-valuetext'], '66,7%');
+
+    context.todayRoutine = [{ habitId: 3, state: 'CANCELLED' }];
+    context.tasks = [{ id: 11, scheduledDate: '2027-01-04', state: 'CANCELLED', completed: false }];
+    context.renderPlannerProgress();
+    assert.equal(agendaCount.textContent, 'Nenhuma atividade para hoje');
+    assert.equal(fill.style.width, '0%');
+    assert.equal(track.attrs['aria-valuenow'], '0');
+});
+
+test('resumo da rotina contabiliza não realizados e exclui cancelados da taxa dos programados', () => {
+    const percentMatch = source.match(/^const percentFormatter = [^;]+;/m);
+    assert.ok(percentMatch, 'percentFormatter');
+    const elements = {
+        'routine-summary': { textContent: '' },
+        'routine-empty': { hidden: false },
+        'routine-empty-text': { textContent: '' },
+    };
+    const context = vm.createContext({
+        Intl,
+        routine: {
+            date: '2027-01-04',
+            today: '2027-01-04',
+            items: [
+                { habitId: 1, scheduled: true, state: 'DONE' },
+                { habitId: 2, scheduled: true, state: 'MISSED' },
+                { habitId: 3, scheduled: true, state: 'PENDING' },
+                { habitId: 4, scheduled: true, state: 'CANCELLED' },
+            ],
+        },
+        routineList: { replaceChildren() {} },
+        syncCalendarControls() {},
+        renderRoutineItem: item => item,
+        renderTodayTasks() {},
+        find: id => elements[id],
+    });
+    vm.runInContext(`${percentMatch[0]}\n${appFunctions('formatPercent', 'plural', 'renderRoutine')}`, context);
+    context.renderRoutine();
+    assert.equal(
+        elements['routine-summary'].textContent,
+        '3 programados · 1 realizado · 1 pendente · 1 não realizado · 33,3% dos programados'
+    );
 });

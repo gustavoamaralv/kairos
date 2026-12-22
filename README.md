@@ -10,7 +10,7 @@ Na **Visão Geral**, alterne entre **Dia**, **Semana** e **Mês** e filtre taref
 
 [Design System e navegação da KR-013.1](docs/DESIGN_SYSTEM.md)
 
-Gustavo aprovou o calendário integrado, a escala temporal e o novo layout da Visão Geral. O protótipo de console da fase de fundamentos de Java está em `src/br`. [Status e evidências](docs/PROJECT_STATUS.md)
+Gustavo aprovou o calendário integrado, o menu contextual e os estados, motivos e histórico de atividades (`KR-016.4`). O protótipo de console da fase de fundamentos de Java está em `src/br`. [Status e evidências](docs/PROJECT_STATUS.md)
 
 ## Sobre o projeto
 
@@ -31,7 +31,7 @@ O projeto também possui caráter educacional, acompanhando a evolução do dese
 - Navegação responsiva com Visão geral, Minha rotina, Tarefas, Hábitos, Metas, Hidratação, Exercícios e Progresso.
 - Criação, edição, exclusão, conclusão e reabertura de tarefas com data opcional, horário, duração, anotações e filtros.
 - Gerenciamento de hábitos recorrentes (diários ou em dias específicos da semana), com categoria personalizável, data de início, pausa, retomada e arquivamento.
-- Rotina diária com consulta a datas anteriores, estados pendente/realizado/não realizado, histórico individual e isolamento integral por conta.
+- Rotina diária e tarefas com estados pendente, realizado, não realizado (com motivo e observação opcionais) e cancelado, consulta a datas anteriores, histórico individual de transições e isolamento integral por conta.
 
 ## Funcionalidades planejadas
 

@@ -5,9 +5,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 interface HabitOccurrenceRepository extends JpaRepository<HabitOccurrence, Long> {
-    boolean existsByHabitIdAndOccurrenceDate(long habitId, LocalDate date);
+    Optional<HabitOccurrence> findByHabitIdAndOccurrenceDate(long habitId, LocalDate date);
 
     boolean existsByHabitIdAndOccurrenceDateBefore(long habitId, LocalDate date);
 
@@ -15,5 +16,4 @@ interface HabitOccurrenceRepository extends JpaRepository<HabitOccurrence, Long>
 
     List<HabitOccurrence> findAllByHabitIdAndOccurrenceDateBetween(long habitId, LocalDate from, LocalDate to);
 
-    void deleteByHabitIdAndOccurrenceDate(long habitId, LocalDate date);
 }

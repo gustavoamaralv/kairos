@@ -36,8 +36,13 @@ const todayWaterButtons = [...document.querySelectorAll('[data-today-water]')];
 const hydrationWaterButtons = [...document.querySelectorAll('[data-water-ml]')];
 
 const WEEKDAY_LABELS = { 1: 'Seg', 2: 'Ter', 3: 'Qua', 4: 'Qui', 5: 'Sex', 6: 'Sáb', 7: 'Dom' };
-const STATE_LABELS = { DONE: 'Realizado', PENDING: 'Pendente', MISSED: 'Não realizado' };
-const STATE_CLASSES = { DONE: 'badge-done', PENDING: 'badge-pending', MISSED: 'badge-missed' };
+const STATE_LABELS = { DONE: 'Realizado', PENDING: 'Pendente', MISSED: 'Não realizado', CANCELLED: 'Cancelado', LATE: 'Atrasado' };
+const STATE_CLASSES = { DONE: 'badge-done', PENDING: 'badge-pending', MISSED: 'badge-missed', CANCELLED: 'badge-cancelled', LATE: 'badge-missed' };
+const MISSED_REASONS = {
+    SEM_TEMPO: 'Falta de tempo', CANSACO: 'Cansaço ou indisposição', ESQUECIMENTO: 'Esquecimento',
+    IMPREVISTO: 'Imprevisto', MUDANCA_PRIORIDADE: 'Mudança de prioridade', PROCRASTINACAO: 'Procrastinação',
+    SEM_MOTIVACAO: 'Falta de motivação', OUTRO: 'Outro',
+};
 const STATUS_LABELS = { ACTIVE: 'Ativo', PAUSED: 'Pausado', ARCHIVED: 'Arquivado' };
 const STATUS_CLASSES = { ACTIVE: 'badge-active', PAUSED: 'badge-paused', ARCHIVED: 'badge-archived' };
 const GOAL_STATUS_LABELS = { ACTIVE: 'Ativa', ARCHIVED: 'Arquivada' };
@@ -574,7 +579,7 @@ function renderRoutine() {
             summaryParts.push(plural(missedCount, 'não realizado', 'não realizados'));
         }
     }
-    const scheduled = routine.items.filter((item) => item.scheduled);
+    const scheduled = routine.items.filter((item) => item.scheduled && item.state !== 'CANCELLED');
     if (scheduled.length) {
         summaryParts.unshift(plural(scheduled.length, 'programado', 'programados'));
         if (!isFuture) {
@@ -595,8 +600,9 @@ function renderRoutineItem(item, isFuture, date = selectedDate) {
     const row = find('routine-template').content.firstElementChild.cloneNode(true);
     row.querySelector('h3').textContent = item.name;
     const badge = row.querySelector('.state-badge');
-    badge.textContent = STATE_LABELS[item.state] ?? item.state;
-    badge.classList.add(STATE_CLASSES[item.state] ?? 'badge-pending');
+    const displayState = plannerState(item, undefined, date);
+    badge.textContent = STATE_LABELS[displayState];
+    badge.classList.add(STATE_CLASSES[displayState]);
 
     const meta = [];
     if (item.category) meta.push(item.category);
@@ -610,14 +616,16 @@ function renderRoutineItem(item, isFuture, date = selectedDate) {
     notes.hidden = !item.description;
 
     const toggle = row.querySelector('.routine-toggle');
-    if (isFuture) {
+    if (isFuture && item.state === 'PENDING') {
         toggle.textContent = 'Data futura';
         toggle.disabled = true;
     } else {
-        const isDone = item.state === 'DONE';
-        toggle.textContent = isDone ? 'Reabrir' : 'Realizar';
+        toggle.textContent = item.state === 'PENDING' ? 'Realizar' : 'Reabrir';
         toggle.setAttribute('aria-label', `${toggle.textContent} ${item.name}`);
-        toggle.addEventListener('click', () => run(toggle, async () => notice(await toggleOccurrence(item, date))));
+        toggle.hidden = !item.scheduled && item.state === 'PENDING';
+        toggle.addEventListener('click', () => run(toggle, async () => {
+            notice(await changeActivity(item, date, item.state === 'PENDING' ? 'DONE' : 'PENDING'));
+        }));
     }
 
     const historyBtn = row.querySelector('.routine-history');
@@ -628,16 +636,6 @@ function renderRoutineItem(item, isFuture, date = selectedDate) {
     }));
 
     return row;
-}
-
-async function toggleOccurrence(item, date, inCalendar = false) {
-    const updated = await request(`/api/habits/${item.habitId}/occurrences/${date}`, {
-        method: 'PATCH', body: { completed: item.state !== 'DONE' },
-    });
-    if (inCalendar && calendarMode !== 'day') await loadCalendarPeriod(calendarMode, calendarDate);
-    else await loadTodayContext(date);
-    if (historyHabitId === item.habitId) await loadHistory(item.habitId);
-    return updated.state === 'DONE' ? 'Hábito marcado como realizado.' : 'Ocorrência reaberta.';
 }
 
 function renderTodayHydration() {
@@ -751,7 +749,7 @@ function updateClock() {
     marker.hidden = !current;
     if (current) marker.style.top = dayOffset(timeMinutes(now));
     if (current) {
-        find('hours').querySelectorAll('.planner-event[data-kind="task"]:not([data-state="DONE"])').forEach(button => {
+        find('hours').querySelectorAll('.planner-event:is([data-state="PENDING"], [data-state="LATE"])').forEach(button => {
             const state = button.dataset.time < now ? 'LATE' : 'PENDING';
             if (button.dataset.state !== state) labelPlannerEvent(button, state);
         });
@@ -769,18 +767,17 @@ function dayOffset(minutes) {
     return `${minutes / 1440 * 100}%`;
 }
 
-function plannerState(item, now = dayClock.format(new Date())) {
-    if (item.habitId != null) return item.state;
-    if (item.completed) return 'DONE';
-    if (item.scheduledDate && (item.scheduledDate < serverToday ||
-        (item.scheduledDate === serverToday && item.scheduledTime?.slice(0, 5) < now))) return 'LATE';
+function plannerState(item, now = dayClock.format(new Date()), date = item.scheduledDate) {
+    const state = item.state ?? (item.completed ? 'DONE' : 'PENDING');
+    if (state !== 'PENDING') return state;
+    if (date && (date < serverToday ||
+        (date === serverToday && item.scheduledTime?.slice(0, 5) < now))) return 'LATE';
     return 'PENDING';
 }
 
 function plannerStateLabel(habit, state) {
     if (habit) return STATE_LABELS[state];
-    if (state === 'DONE') return 'Concluída';
-    return state === 'LATE' ? 'Atrasada' : 'Pendente';
+    return { DONE: 'Concluída', PENDING: 'Pendente', MISSED: 'Não realizada', CANCELLED: 'Cancelada', LATE: 'Atrasada' }[state];
 }
 
 function labelPlannerEvent(button, state) {
@@ -894,10 +891,91 @@ function activityAction(list, label, icon, tone, handler) {
     list.append(button);
 }
 
+function activityPath(item, date) {
+    return item.habitId == null ? `/api/tasks/${item.id}` : `/api/habits/${item.habitId}/occurrences/${date}`;
+}
+
+async function changeActivity(item, date, state, extra = {}) {
+    const updated = await request(activityPath(item, date) + '/state', {
+        method: 'PATCH', body: { state, expectedState: item.state, ...extra },
+    });
+    const habit = item.habitId != null;
+    if (habit) {
+        if (calendarMode !== 'day') await loadCalendarPeriod(calendarMode, calendarDate);
+        else await loadTodayContext(selectedDate);
+        if (historyHabitId === item.habitId) await loadHistory(item.habitId);
+    } else {
+        replaceTask(updated);
+        renderTasks();
+        renderTodayTasks();
+    }
+    return 'Estado atualizado: ' + plannerStateLabel(habit, updated.state) + '.';
+}
+
+function showMissedForm(item, date, trigger, entry, save) {
+    const form = progressElement('form', null, 'activity-form');
+    const reasonLabel = progressElement('label', 'Motivo (opcional)');
+    const reason = progressElement('select');
+    reason.add(new Option('Sem motivo', ''));
+    for (const [value, label] of Object.entries(MISSED_REASONS)) reason.add(new Option(label, value));
+    reason.value = entry?.reason ?? '';
+    reasonLabel.append(reason);
+    const detailsLabel = progressElement('label', 'Observação (opcional)');
+    const details = progressElement('textarea');
+    details.rows = 3;
+    details.maxLength = 500;
+    details.value = entry?.details ?? '';
+    detailsLabel.append(details);
+    const buttons = progressElement('div', null, 'form-actions');
+    const submit = progressElement('button', 'Registrar');
+    submit.type = 'submit';
+    const back = progressElement('button', 'Voltar', 'quiet');
+    back.type = 'button';
+    back.addEventListener('click', () => openActivity(item, date, trigger));
+    buttons.append(submit, back);
+    form.append(reasonLabel, detailsLabel, buttons);
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        save(submit, () => changeActivity(item, date, 'MISSED', {
+            reason: reason.value || null, details: details.value,
+        }));
+    });
+    showActivity(trigger, 'Não realizada', item.title ?? item.name, form);
+    reason.focus();
+}
+
+async function showActivityHistory(item, date, trigger) {
+    const entries = await request(activityPath(item, date) + '/history');
+    const habit = item.habitId != null;
+    const content = progressElement('div');
+    const list = progressElement('ol', null, 'activity-history');
+    if (!entries.length) content.append(progressElement('p', 'Nenhuma alteração registrada.', 'panel-meta'));
+    const timestamp = new Intl.DateTimeFormat('pt-BR', {
+        timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'medium',
+    });
+    for (const entry of entries) {
+        const row = progressElement('li');
+        const current = plannerStateLabel(habit, entry.newState);
+        const previous = entry.previousState && plannerStateLabel(habit, entry.previousState);
+        const description = previous === current ? `${current} · Detalhes atualizados`
+            : previous ? `${previous} → ${current}` : current;
+        const time = progressElement('time', timestamp.format(new Date(entry.changedAt)), 'panel-meta');
+        time.dateTime = entry.changedAt;
+        row.append(time, progressElement('strong', description));
+        if (entry.reason) row.append(progressElement('span', MISSED_REASONS[entry.reason]));
+        if (entry.details) row.append(progressElement('span', entry.details, 'activity-history-details'));
+        list.append(row);
+    }
+    if (entries.length) content.append(list);
+    activityAction(content, 'Voltar', '↶', '', () => openActivity(item, date, trigger));
+    showActivity(trigger, 'Histórico de estados', item.title ?? item.name, content);
+}
+
 function openActivity(item, date, trigger) {
     if (busy) return;
     const habit = item.habitId != null;
-    const state = plannerState(item);
+    const state = plannerState(item, undefined, habit ? date : item.scheduledDate);
+    const pending = state === 'PENDING' || state === 'LATE';
     const content = document.createDocumentFragment();
     const facts = progressElement('dl', null, 'activity-facts');
     const values = [
@@ -920,12 +998,32 @@ function openActivity(item, date, trigger) {
         closeActivity();
         notice(message);
     });
-    if (habit) {
-        if (date <= serverToday && (item.scheduled || state === 'DONE')) {
-            activityAction(actions, state === 'DONE' ? 'Reabrir ocorrência' : 'Concluir ocorrência',
-                state === 'DONE' ? '↶' : '✓', state === 'DONE' ? 'activity-attention' : 'activity-success',
-                button => mutate(button, () => toggleOccurrence(item, date, true)));
+    if (pending) {
+        if (!habit || date <= serverToday && item.scheduled) {
+            activityAction(actions, habit ? 'Concluir ocorrência' : 'Concluir', '✓', 'activity-success',
+                button => mutate(button, () => changeActivity(item, date, 'DONE')));
+            activityAction(actions, 'Marcar como não realizada', '!', 'activity-attention',
+                () => showMissedForm(item, date, trigger, null, mutate));
         }
+        if (!habit || item.scheduled) {
+            activityAction(actions, habit ? 'Cancelar ocorrência' : 'Cancelar tarefa', '×', 'activity-attention',
+                button => mutate(button, () => changeActivity(item, date, 'CANCELLED')));
+        }
+    } else {
+        activityAction(actions, habit ? 'Reabrir ocorrência' : 'Reabrir', '↶', 'activity-attention',
+            button => mutate(button, () => changeActivity(item, date, 'PENDING')));
+        if (state === 'MISSED') {
+            activityAction(actions, 'Editar motivo e observação', '✎', '', async button => {
+                let entry;
+                await run(button, async () => {
+                    [entry] = await request(activityPath(item, date) + '/history');
+                });
+                if (entry?.newState === 'MISSED' && activityDialog.open) showMissedForm(item, date, trigger, entry, mutate);
+            });
+        }
+    }
+    activityAction(actions, 'Ver histórico', '≡', '', button => run(button, () => showActivityHistory(item, date, trigger)));
+    if (habit) {
         if (item.habitStatus !== 'ARCHIVED') {
             const series = progressElement('div', null, 'activity-series');
             const description = progressElement('p', 'Afeta a programação do hábito.', 'panel-meta');
@@ -945,9 +1043,6 @@ function openActivity(item, date, trigger) {
             content.append(series);
         }
     } else {
-        activityAction(actions, item.completed ? 'Reabrir' : 'Concluir', item.completed ? '↶' : '✓',
-            item.completed ? 'activity-attention' : 'activity-success',
-            button => mutate(button, () => toggleTask(item)));
         const edit = focusId => {
             if (busy) return;
             closeActivity();
@@ -959,7 +1054,7 @@ function openActivity(item, date, trigger) {
             if (!busy && confirmTaskDeletion(item)) mutate(button, () => deleteTask(item));
         });
     }
-    showActivity(trigger, `${habit ? 'Ocorrência de hábito' : 'Tarefa'} · ${formatFullDate(date)}`,
+    showActivity(trigger, `${habit ? 'Ocorrência de hábito' : 'Tarefa'} · ${date ? formatFullDate(date) : 'Sem data'}`,
         item.title ?? item.name, content);
 }
 
@@ -988,7 +1083,7 @@ function plannerEvent(block, date) {
     }
     surface.append(progressElement('strong', name), label);
     button.append(surface);
-    labelPlannerEvent(button, plannerState(item));
+    labelPlannerEvent(button, plannerState(item, undefined, date));
     button.setAttribute('aria-haspopup', 'dialog');
     button.addEventListener('click', () => openActivity(item, date, button));
     return button;
@@ -1118,7 +1213,7 @@ function calendarEntry(item, date) {
     const button = progressElement('button', name, 'calendar-entry');
     button.type = 'button';
     button.dataset.kind = habit ? 'habit' : 'task';
-    button.dataset.state = plannerState(item);
+    button.dataset.state = plannerState(item, undefined, item.habitId != null ? date : item.scheduledDate);
     button.title = `${time} · ${name} · ${plannerStateLabel(habit, button.dataset.state)}`;
     button.setAttribute('aria-label', `${button.title}, ${habit ? 'hábito' : 'tarefa'}, ${formatCompactDate(date)}`);
     button.setAttribute('aria-haspopup', 'dialog');
@@ -1285,7 +1380,8 @@ function renderAgenda() {
 }
 
 function renderPlannerProgress() {
-    const activities = filterCalendarItems([...todayRoutine, ...tasks.filter(task => task.scheduledDate === serverToday)]);
+    const activities = filterCalendarItems([...todayRoutine, ...tasks.filter(task => task.scheduledDate === serverToday)])
+        .filter(item => item.state !== 'CANCELLED');
     const done = activities.filter(item => item.completed || item.state === 'DONE').length;
     find('agenda-count').textContent = activities.length ? done + ' de ' + activities.length + ' atividades concluídas' : 'Nenhuma atividade para hoje';
     const progress = find('planner-progress');
@@ -1302,11 +1398,11 @@ function renderTodayTasks({ agenda = true } = {}) {
         else delete find('hours').dataset.date;
     }
     if (!find('day-extras').open || find('day-extras').hidden) return;
-    const openTasks = tasks.filter((task) => !task.completed);
+    const openTasks = tasks.filter((task) => task.state === 'PENDING');
     const completed = tasks.filter((task) => task.completed);
     find('today-tasks-summary').textContent =
         `${plural(openTasks.length, 'pendente', 'pendentes')} · ${plural(completed.length, 'concluída', 'concluídas')}`;
-    const visible = [...openTasks, ...completed];
+    const visible = [...openTasks, ...completed, ...tasks.filter(task => ['MISSED', 'CANCELLED'].includes(task.state))];
     todayTasksList.replaceChildren(...visible.map((task) => {
         const row = find('today-task-template').content.firstElementChild.cloneNode(true);
         row.querySelector('.compact-title').textContent = task.title;
@@ -1315,8 +1411,8 @@ function renderTodayTasks({ agenda = true } = {}) {
         if (task.scheduledTime) meta.push(task.scheduledTime.slice(0, 5));
         if (task.durationMinutes) meta.push(`${task.durationMinutes} min`);
         const completeBtn = row.querySelector('.compact-complete');
-        completeBtn.hidden = task.completed;
-        if (task.completed) meta.push('Concluída');
+        completeBtn.hidden = task.state !== 'PENDING';
+        meta.push(plannerStateLabel(false, plannerState(task)));
         row.querySelector('.compact-meta').textContent = meta.join(' · ');
         completeBtn.setAttribute('aria-label', `Concluir ${task.title}`);
         completeBtn.addEventListener('click', () => run(completeBtn, async () => {
@@ -1529,13 +1625,7 @@ function replaceTask(updated) {
 }
 
 async function toggleTask(task) {
-    const updated = await request(`/api/tasks/${task.id}/completion`, {
-        method: 'PATCH', body: { completed: !task.completed },
-    });
-    replaceTask(updated);
-    renderTasks();
-    renderTodayTasks();
-    return updated.completed ? 'Tarefa concluída.' : 'Tarefa reaberta.';
+    return changeActivity(task, task.scheduledDate, task.state === 'PENDING' ? 'DONE' : 'PENDING');
 }
 
 function confirmTaskDeletion(task) {
@@ -1554,7 +1644,7 @@ async function deleteTask(task) {
 function renderTask(task) {
     const row = find('task-template').content.firstElementChild.cloneNode(true);
     row.querySelector('h3').textContent = task.title;
-    const details = [task.completed ? 'Concluída' : 'Pendente',
+    const details = [plannerStateLabel(false, plannerState(task)),
         task.scheduledDate ? formatCompactDate(task.scheduledDate) : 'Sem data'];
     if (task.scheduledTime) details.push(task.scheduledTime.slice(0, 5));
     if (task.durationMinutes) details.push(`${task.durationMinutes} min`);
@@ -1563,7 +1653,7 @@ function renderTask(task) {
     notes.textContent = task.notes ?? '';
     notes.hidden = !task.notes;
     const toggle = row.querySelector('.toggle');
-    toggle.textContent = task.completed ? 'Reabrir' : 'Concluir';
+    toggle.textContent = task.state === 'PENDING' ? 'Concluir' : 'Reabrir';
     toggle.setAttribute('aria-label', `${toggle.textContent} ${task.title}`);
     toggle.addEventListener('click', () => run(toggle, async () => {
         const message = await toggleTask(task);
@@ -1575,6 +1665,9 @@ function renderTask(task) {
     edit.addEventListener('click', () => {
         if (!busy) editTask(task);
     });
+    const actions = row.querySelector('.task-menu');
+    actions.setAttribute('aria-label', `Ações de ${task.title}`);
+    actions.addEventListener('click', () => openActivity(task, task.scheduledDate, actions));
     const remove = row.querySelector('.delete');
     remove.setAttribute('aria-label', `Excluir ${task.title}`);
     remove.addEventListener('click', () => {
@@ -1589,9 +1682,10 @@ function renderTask(task) {
 }
 
 function renderTasks() {
-    const pending = tasks.filter((task) => !task.completed).length;
+    const pending = tasks.filter((task) => task.state === 'PENDING').length;
     find('summary').textContent = `${plural(pending, 'pendente', 'pendentes')} · ${tasks.length} no total`;
-    const visible = tasks.filter((task) => taskFilter === 'all' || task.completed === (taskFilter === 'done'));
+    const visible = tasks.filter((task) => taskFilter === 'all' ||
+        task.state === (taskFilter === 'done' ? 'DONE' : 'PENDING'));
     taskList.replaceChildren(...visible.map(task => renderTask(task)));
     const empty = find('empty');
     empty.hidden = visible.length > 0;
@@ -1827,21 +1921,19 @@ function renderHistory() {
         badge.textContent = STATE_LABELS[entry.state] ?? entry.state;
         badge.classList.add(STATE_CLASSES[entry.state] ?? 'badge-pending');
 
-        reflectionAction(row, 'HABIT', habit.id, entry.date, habitInsights,
-            entry.scheduled && entry.state === 'MISSED');
+        reflectionAction(row, 'HABIT', habit.id, entry.date, habitInsights, false);
+        const actions = row.querySelector('.occurrence-menu');
+        actions.setAttribute('aria-label', `Ações da ocorrência em ${formatCompactDate(entry.date)}`);
+        actions.addEventListener('click', () => openActivity({
+            ...habit, habitId: habit.id, habitStatus: habit.status, state: entry.state, scheduled: entry.scheduled,
+        }, entry.date, actions));
         const toggle = row.querySelector('.history-toggle');
-        const isDone = entry.state === 'DONE';
-        toggle.textContent = isDone ? 'Reabrir' : 'Marcar realizado';
+        const pending = entry.state === 'PENDING';
+        toggle.hidden = pending && !entry.scheduled;
+        toggle.textContent = pending ? 'Marcar realizado' : 'Reabrir';
         toggle.setAttribute('aria-label', `${toggle.textContent} em ${formatCompactDate(entry.date)}`);
         toggle.addEventListener('click', () => run(toggle, async () => {
-            await request(`/api/habits/${habit.id}/occurrences/${entry.date}`, {
-                method: 'PATCH', body: { completed: !isDone },
-            });
-            await loadHistory(habit.id);
-            if (selectedDate === entry.date) {
-                await loadTodayContext(selectedDate);
-            }
-            notice(isDone ? 'Ocorrência reaberta.' : 'Ocorrência marcada como realizada.');
+            notice(await changeActivity({ habitId: habit.id, state: entry.state }, entry.date, pending ? 'DONE' : 'PENDING'));
         }));
         return row;
     }));

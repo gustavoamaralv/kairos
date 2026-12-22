@@ -32,3 +32,22 @@ Acima de 960 px, a barra lateral alterna entre 240 e 80 px. Em telas menores o m
 Hoje usa uma régua de 24 horas com a linha roxa na posição do horário atual. A grade permite criar tarefas pelo teclado no início de cada hora e por toque ou clique em intervalos de 15 minutos. Blocos simultâneos ocupam colunas e abrem o diálogo de atividade. O formulário compartilhado de Tarefas atende cadastro, edição e reagendamento.
 
 O painel reúne progresso, atividades sem horário, tarefas sem data, próximas atividades e hidratação. Em telas estreitas, aparece abaixo da linha do tempo. Metas, exercícios e atalhos de tarefas seguem em seção expansível. Minha rotina compartilha a data com Hoje, e os indicadores detalhados continuam disponíveis em Progresso.
+
+## Módulo Insights
+
+Diretrizes visuais aprovadas para o futuro menu **Insights**, mantendo o tema escuro e a implementação em HTML e CSS semânticos:
+
+| Papel no módulo Insights | Cor | Uso previsto |
+|---|---|---|
+| Superfície de cartões e painéis | `#242329` | Contêineres de métricas, gráficos, ranking e sugestões |
+| Destaque roxo | `#a78bfa` | Filtros ativos, ênfases visuais e barras principais (alinhado a `--accent`) |
+| Indicador positivo | `#86efac` | Taxa de conclusão favorável, tarefas antecipadas e sinais de evolução |
+| Indicador de atenção | `#fdba74` | Atividades não realizadas, concentração de motivos e pontos de dificuldade |
+
+### Estrutura e componentes aprovados
+
+- **Filtros segmentados de período:** alternância entre **Semana**, **Mês** e **90 dias**, com estado ativo anunciado por atributos acessíveis (`aria-pressed`).
+- **Cartões de métricas em duas colunas:** exibição objetiva de taxa de conclusão, atividades não realizadas e tarefas concluídas antecipadamente, adaptando-se a uma coluna em larguras compactas sem rolagem horizontal da página (até `320 px`).
+- **Gráficos de barras horizontais:** distribuição de frequência de todos os motivos de não realização, sempre acompanhada de rótulos e valores textuais legíveis.
+- **Ranking de dificuldades e cartões de sugestões:** lista ordenada das atividades com maior recorrência de dificuldade e cartões de recomendações práticas geradas localmente.
+- **Referência visual obrigatória:** preservar fielmente o layout aprovado por Gustavo no ChatGPT. **Solicitar o protótipo visual completo ao desenvolvedor antes de iniciar a implementação de interface do módulo Insights.**

@@ -1,8 +1,9 @@
 package br.com.kairos.habit;
 
+import br.com.kairos.activity.ActivityState;
 import java.time.LocalTime;
 
-/** Uma ocorrência de hábito em uma data. {@code scheduled} é falso quando só existe um registro de realização. */
+/** Uma ocorrência de hábito em uma data. {@code scheduled} indica presença na recorrência. */
 record RoutineItem(long habitId, String name, String description, String category, LocalTime scheduledTime,
-                   Integer durationMinutes, OccurrenceState state, boolean scheduled, HabitStatus habitStatus) {
+                   Integer durationMinutes, ActivityState state, boolean scheduled, HabitStatus habitStatus) {
 }

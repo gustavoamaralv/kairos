@@ -6,7 +6,8 @@ O MVP é um monólito modular em Java 21. Um processo Spring Boot serve a API e 
 |---|---|
 | `br.com.kairos.account` | Conta persistente, provisionamento local e identidade para o Spring Security |
 | `br.com.kairos.security` | Autenticação, sessão, CSRF, cabeçalhos e limitação de login |
-| `br.com.kairos.task` | Validação, transações, autorização por titular e CRUD de tarefas |
+| `br.com.kairos.activity` | Estados explícitos (`PENDING`, `DONE`, `MISSED`, `CANCELLED`), motivos estruturados, validação de transição e histórico auditável de alterações |
+| `br.com.kairos.task` | Validação, transações, autorização por titular, estados, histórico e CRUD de tarefas |
 | `br.com.kairos.habit` | Hábitos recorrentes, linha do tempo de recorrência, rotina diária, ocorrências e histórico |
 | `br.com.kairos.goal` | Metas quantitativas, histórico de alvos e registros de progresso |
 | `br.com.kairos.hydration` | Metas diárias de hidratação e registros de consumo por data |
@@ -38,7 +39,9 @@ O Flyway controla o histórico do esquema (`V1` a `V3`) e o Hibernate valida os 
 | `POST /api/tasks` | Cria tarefa pendente, HTTP 201 |
 | `GET /api/tasks/{id}` | Consulta tarefa da conta |
 | `PUT /api/tasks/{id}` | Atualiza nome, anotações, data programada, horário e duração |
-| `PATCH /api/tasks/{id}/completion` | Define `completed` como `true` ou `false` |
+| `PATCH /api/tasks/{id}/completion` | Define `completed` como `true` ou `false` (`DONE` ou `PENDING`) |
+| `PATCH /api/tasks/{id}/state` | Altera o estado da tarefa (`PENDING`, `DONE`, `MISSED`, `CANCELLED`), com `expectedState`, `reason` e `details` opcionais |
+| `GET /api/tasks/{id}/history` | Lista o histórico de alterações de estado da tarefa |
 | `DELETE /api/tasks/{id}` | Exclui a tarefa, HTTP 204 |
 | `GET /api/habits` | Hábitos da conta (ativos, pausados e arquivados) |
 | `POST /api/habits` | Cria hábito recorrente ativo, HTTP 201 |
@@ -49,6 +52,8 @@ O Flyway controla o histórico do esquema (`V1` a `V3`) e o Hibernate valida os 
 | `POST /api/habits/{id}/archive` | Arquiva hábito preservando histórico |
 | `GET /api/habits/{id}/history` | Histórico individual por período (`from` e `to`, padrão 30 dias até hoje) |
 | `PATCH /api/habits/{id}/occurrences/{date}` | Marca como realizado ou reabre ocorrência válida até hoje |
+| `PATCH /api/habits/{id}/occurrences/{date}/state` | Altera o estado da ocorrência na data (`PENDING`, `DONE`, `MISSED`, `CANCELLED`), sem alterar a recorrência |
+| `GET /api/habits/{id}/occurrences/{date}/history` | Lista o histórico de alterações de estado da ocorrência na data |
 | `GET /api/routine` | Rotina do dia (`date` opcional, padrão hoje em `America/Sao_Paulo`) |
 | `GET /api/routine/upcoming` | Hábitos programados nos sete dias seguintes, usando a linha do tempo das recorrências |
 | `GET /api/progress` | Indicadores por dia e por período de meta. Aceita `days=7`, `days=30` ou o par `from` e `to` no formato ISO |
@@ -104,3 +109,12 @@ Semana e mês combinam essas ocorrências com as tarefas já carregadas da conta
 ### Escala temporal — KR-016.2A
 
 As grades diária e semanal usam a mesma escala de 96 px por hora e subdivisões de 15 minutos. A posição e a altura dos blocos vêm do minuto de início e da duração dentro do dia. Um bloco que termina no início do próximo libera a coluna. Atividades com horário e sem duração aparecem como marcas no instante correspondente. A seção de atividades breves oferece botões maiores para esses registros e para os blocos com menos de 24 px de altura.
+
+## Estados, motivos e histórico — KR-016.4
+
+A migração aditiva `V7` separa o estado atual da atividade do histórico de transições:
+
+- `task` e `habit_occurrence` mantêm `state` (`PENDING`, `DONE`, `MISSED`, `CANCELLED`), preservando `task.completed = (state = 'DONE')` e permitindo `habit_occurrence.completed_at` nulo enquanto a ocorrência não estiver concluída. Na reabertura de ocorrência de hábito, a linha de `habit_occurrence` permanece para manter a integridade referencial do histórico.
+- `activity_state_change` registra cada transição ou atualização de detalhes (`changed_at` em UTC, `previous_state`, `new_state`, `reason` opcional do enum `MissedReason` e `details` até 500 caracteres restritos a `new_state = 'MISSED'`), vinculada exclusivamente a `task_id` ou `occurrence_id` (`ON DELETE CASCADE`). Na migração `V6 -> V7`, realizações anteriores de hábitos geram evento inicial `DONE` com `completed_at`; tarefas anteriores preservam o estado atual sem timestamp histórico inventado.
+- Transições diretas entre estados finais exigem reabertura prévia para `PENDING` (`409 Conflict`). As escritas bloqueiam o titular (`PESSIMISTIC_WRITE` em `Task` ou `Habit`) e validam `expectedState` opcional (`409 Conflict` em corrida concorrente). Datas futuras de hábitos aceitam `CANCELLED` e reabertura para `PENDING`, mantendo bloqueados `DONE` e `MISSED` (`400 Bad Request`).
+- Atividades `CANCELLED` saem dos denominadores de progresso diário, resumo da rotina, `/api/progress` e `streaks`. No dia atual de `/api/progress`, apenas ocorrências com horário futuro ainda em `PENDING` aguardam o horário programado para entrar no denominador `scheduled`; ocorrências marcadas como `DONE` ou `MISSED` são contabilizadas imediatamente.

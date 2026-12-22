@@ -1,5 +1,6 @@
 package br.com.kairos.account;
 
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,6 +62,9 @@ class HabitRoutineHttpTest {
     static void contasFicticias(@Autowired AccountService accounts) {
         accounts.provision("habito.alfa", PASSWORD);
         accounts.provision("habito.beta", PASSWORD);
+        accounts.provision("habito.estados", PASSWORD);
+        accounts.provision("habito.isolado", PASSWORD);
+        accounts.provision("habito.progresso", PASSWORD);
     }
 
     @BeforeEach
@@ -227,10 +234,10 @@ class HabitRoutineHttpTest {
         assertThat(itemState(tuesday, dailyId)).isEqualTo("PENDING"); // ocorrência independente da de segunda
         assertThat(hasItem(tuesday, weeklyId)).isFalse(); // terça não está programada
 
-        // Segunda-feira: dailyId continua DONE e weeklyId virou MISSED.
+        // Segunda-feira: dailyId continua DONE e weeklyId continua pendente.
         JsonNode pastMonday = read(owner.get("/api/routine?date=2026-12-21"));
         assertThat(itemState(pastMonday, dailyId)).isEqualTo("DONE");
-        assertThat(itemState(pastMonday, weeklyId)).isEqualTo("MISSED");
+        assertThat(itemState(pastMonday, weeklyId)).isEqualTo("PENDING");
 
         // Terça-feira não programada não pode ser concluída.
         assertThat(owner.send("PATCH", "/api/habits/" + weeklyId + "/occurrences/2026-12-22",
@@ -240,7 +247,7 @@ class HabitRoutineHttpTest {
         var reopened = owner.send("PATCH", "/api/habits/" + dailyId + "/occurrences/2026-12-21",
                 "{\"completed\":false}", token, Browser.JSON);
         assertThat(reopened.statusCode()).isEqualTo(200);
-        assertThat(read(reopened).path("state").asString()).isEqualTo("MISSED");
+        assertThat(read(reopened).path("state").asString()).isEqualTo("PENDING");
     }
 
     @Test
@@ -276,16 +283,16 @@ class HabitRoutineHttpTest {
         assertThat(owner.send("POST", "/api/habits/" + id + "/archive", "", token, Browser.JSON).statusCode())
                 .isEqualTo(200);
 
-        // Histórico: 14 (DONE), 15 (MISSED), 16 (MISSED, dia da mudança) e 18 (MISSED, dia da pausa).
-        // Dia 17 (não programado) e 19..21 (pausado/arquivado) não contam como MISSED.
+        // Histórico: 14 (DONE), 15 (PENDING), 16 (PENDING, dia da mudança) e 18 (PENDING, dia da pausa).
+        // Dia 17 (não programado) e 19..21 (pausado/arquivado) não aparecem no histórico.
         JsonNode history = read(owner.get("/api/habits/" + id + "/history?from=2026-12-14&to=2026-12-21"));
         assertThat(history).hasSize(4);
         assertThat(history.get(0).path("date").asString()).isEqualTo("2026-12-18");
-        assertThat(history.get(0).path("state").asString()).isEqualTo("MISSED");
+        assertThat(history.get(0).path("state").asString()).isEqualTo("PENDING");
         assertThat(history.get(1).path("date").asString()).isEqualTo("2026-12-16");
-        assertThat(history.get(1).path("state").asString()).isEqualTo("MISSED");
+        assertThat(history.get(1).path("state").asString()).isEqualTo("PENDING");
         assertThat(history.get(2).path("date").asString()).isEqualTo("2026-12-15");
-        assertThat(history.get(2).path("state").asString()).isEqualTo("MISSED");
+        assertThat(history.get(2).path("state").asString()).isEqualTo("PENDING");
         assertThat(history.get(3).path("date").asString()).isEqualTo("2026-12-14");
         assertThat(history.get(3).path("state").asString()).isEqualTo("DONE");
 
@@ -519,6 +526,220 @@ class HabitRoutineHttpTest {
         assertThat(alfa.get("/api/habits/" + id + "/history?from=2026-12-21&to=2026-12-20").statusCode())
                 .isEqualTo(400);
         assertThat(alfa.get("/api/routine?date=data-invalida").statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    void estadosDeTarefaComDetalhesOpcionaisCorrecaoEIsolamento() throws Exception {
+        Browser owner = signedIn("habito.estados");
+        Browser other = signedIn("habito.isolado");
+        var token = owner.token();
+        var created = owner.send("POST", "/api/tasks", """
+                {"title":"Revisar material fictício","scheduledDate":"2026-12-20"}
+                """, token, Browser.JSON);
+        assertThat(created.statusCode()).isEqualTo(201);
+        assertThat(read(created).path("state").asString()).isEqualTo("PENDING");
+        String path = "/api/tasks/" + read(created).path("id").asLong();
+        assertThat(new Browser().get(path + "/history").statusCode()).isEqualTo(401);
+        assertThat(other.get(path + "/history").statusCode()).isEqualTo(404);
+        assertThat(change(other, other.token(), path, "{\"state\":\"MISSED\"}").statusCode()).isEqualTo(404);
+        assertThat(change(owner, null, path, "{\"state\":\"MISSED\"}").statusCode()).isEqualTo(403);
+        assertThat(change(owner, token, path, "{\"state\":\"LATE\"}").statusCode()).isEqualTo(400);
+        assertThat(change(owner, token, path, "{\"state\":1}").statusCode()).isEqualTo(400);
+        assertThat(change(owner, token, path, "{\"state\":\"DONE\",\"reason\":\"OUTRO\"}").statusCode()).isEqualTo(400);
+        assertThat(change(owner, token, path, "{\"state\":\"MISSED\",\"details\":\""
+                + "a".repeat(501) + "\"}").statusCode()).isEqualTo(400);
+        assertThat(change(owner, token, path, "{\"state\":\"MISSED\"}").statusCode()).isEqualTo(200);
+        String correction = """
+                {"state":"MISSED","reason":"MUDANCA_PRIORIDADE","details":"  Prioridade revisada  "}
+                """;
+        clock.set(clock.instant().plusSeconds(60));
+        assertThat(change(owner, token, path, correction).statusCode()).isEqualTo(200);
+        assertThat(change(owner, token, path, correction).statusCode()).isEqualTo(200);
+        assertThat(change(owner, token, path, "{\"state\":\"CANCELLED\"}").statusCode()).isEqualTo(409);
+        assertThat(change(owner, token, path, "{\"state\":\"PENDING\"}").statusCode()).isEqualTo(200);
+        assertThat(change(owner, token, path, "{\"state\":\"CANCELLED\"}").statusCode()).isEqualTo(200);
+        var events = read(owner.get(path + "/history"));
+        assertThat(events).hasSize(4);
+        assertThat(events.get(0).path("newState").asString()).isEqualTo("CANCELLED");
+        assertThat(events.get(2).path("previousState").asString()).isEqualTo("MISSED");
+        assertThat(events.get(2).path("details").asString()).isEqualTo("Prioridade revisada");
+        assertThat(events.get(2).path("reason").asString()).isEqualTo("MUDANCA_PRIORIDADE");
+        assertThat(events.get(2).path("changedAt").asString()).isEqualTo("2026-12-21T15:01:00Z");
+        assertThat(events.get(3).path("reason").isNull()).isTrue();
+        assertThat(events.get(3).path("details").isNull()).isTrue();
+    }
+
+    @Test
+    void cancelamentoEReaberturaEmUmaOcorrenciaPreservamRecorrenciaEIndicadores() throws Exception {
+        Browser owner = signedIn("habito.estados");
+        Browser other = signedIn("habito.isolado");
+        var token = owner.token();
+        String progress = "/api/progress?from=2026-12-20&to=2026-12-21";
+        var before = read(owner.get(progress)).path("days");
+        long id = createHabit(owner, token, """
+                {"name":"Treino fictício","startDate":"2026-12-20","frequency":"DAILY"}
+                """);
+        String path = "/api/habits/" + id + "/occurrences/";
+        String yesterday = path + "2026-12-20";
+        String today = path + "2026-12-21";
+        String tomorrow = path + "2026-12-22";
+        assertThat(itemState(read(owner.get("/api/routine?date=2026-12-20")), id)).isEqualTo("PENDING");
+        assertThat(change(owner, token, yesterday, "{\"state\":\"DONE\"}").statusCode()).isEqualTo(200);
+        assertThat(change(owner, token, today, "{\"state\":\"MISSED\",\"details\":\"Choveu\"}").statusCode()).isEqualTo(200);
+        assertThat(change(owner, token, today, "{\"state\":\"PENDING\"}").statusCode()).isEqualTo(200);
+        assertThat(change(owner, token, today, "{\"state\":\"CANCELLED\"}").statusCode()).isEqualTo(200);
+        assertThat(change(owner, token, tomorrow, "{\"state\":\"MISSED\"}").statusCode()).isEqualTo(400);
+        assertThat(change(owner, token, tomorrow, "{\"state\":\"CANCELLED\"}").statusCode()).isEqualTo(200);
+        assertThat(itemState(read(owner.get("/api/routine?date=2026-12-22")), id)).isEqualTo("CANCELLED");
+        assertThat(change(owner, token, tomorrow, "{\"state\":\"PENDING\"}").statusCode()).isEqualTo(200);
+        assertThat(itemState(read(owner.get("/api/routine?date=2026-12-22")), id)).isEqualTo("PENDING");
+        assertThat(itemState(read(owner.get("/api/routine?date=2026-12-20")), id)).isEqualTo("DONE");
+        assertThat(itemState(read(owner.get("/api/routine")), id)).isEqualTo("CANCELLED");
+        var days = read(owner.get(progress)).path("days");
+        assertThat(days.get(0).path("habits").path("completed").asInt())
+                .isEqualTo(before.get(0).path("habits").path("completed").asInt() + 1);
+        assertThat(days.get(1).path("habits")).isEqualTo(before.get(1).path("habits"));
+        assertThat(read(owner.get(today + "/history"))).hasSize(3);
+        assertThat(other.get(today + "/history").statusCode()).isEqualTo(404);
+        assertThat(change(other, other.token(), today, "{\"state\":\"PENDING\"}").statusCode()).isEqualTo(404);
+        assertThat(database.queryForObject("SELECT COUNT(*) FROM habit_occurrence WHERE habit_id = ?",
+                Integer.class, id)).isEqualTo(3);
+    }
+
+    @Test
+    void transicoesConcorrentesPartindoDaMesmaOcorrenciaCriamUmEvento() throws Exception {
+        Browser owner = signedIn("habito.estados");
+        var token = owner.token();
+        long id = createHabit(owner, token, """
+                {"name":"Concorrência fictícia","startDate":"2026-12-21","frequency":"DAILY"}
+                """);
+        String path = "/api/habits/" + id + "/occurrences/2026-12-21";
+        var start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var done = pool.submit(() -> {
+                start.await();
+                return change(owner, token, path, "{\"state\":\"DONE\",\"expectedState\":\"PENDING\"}").statusCode();
+            });
+            var cancelled = pool.submit(() -> {
+                start.await();
+                return change(owner, token, path, "{\"state\":\"CANCELLED\",\"expectedState\":\"PENDING\"}").statusCode();
+            });
+            start.countDown();
+            assertThat(new int[]{done.get(15, TimeUnit.SECONDS), cancelled.get(15, TimeUnit.SECONDS)})
+                    .containsExactlyInAnyOrder(200, 409);
+        }
+        assertThat(read(owner.get(path + "/history"))).hasSize(1);
+    }
+
+    @Test
+    void progressoEmHorarioFuturoDeHojeIncluiRealizadoENaoRealizadoEExcluiPendenteECancelado() throws Exception {
+        Browser owner = signedIn("habito.progresso");
+        var token = owner.token();
+        long missedId = createHabit(owner, token, """
+                {"name":"Futuro não realizado","startDate":"2026-12-21","frequency":"DAILY","scheduledTime":"18:00"}
+                """);
+        long doneId = createHabit(owner, token, """
+                {"name":"Futuro realizado","startDate":"2026-12-21","frequency":"DAILY","scheduledTime":"19:00"}
+                """);
+        long cancelledId = createHabit(owner, token, """
+                {"name":"Futuro cancelado","startDate":"2026-12-21","frequency":"DAILY","scheduledTime":"20:00"}
+                """);
+        createHabit(owner, token, """
+                {"name":"Futuro pendente","startDate":"2026-12-21","frequency":"DAILY","scheduledTime":"21:00"}
+                """);
+        String query = "/api/progress?from=2026-12-21&to=2026-12-21";
+
+        // Às 12:00 (America/Sao_Paulo), todas as 4 ocorrências futuras em PENDING ficam fora do denominador.
+        var initial = read(owner.get(query)).path("days").get(0).path("habits");
+        assertThat(initial.path("scheduled").asInt()).isZero();
+        assertThat(initial.path("completed").asInt()).isZero();
+        assertThat(initial.path("completedAsScheduled").asInt()).isZero();
+
+        // MISSED explícito entra imediatamente no denominador, mesmo antes das 18:00.
+        assertThat(change(owner, token, "/api/habits/" + missedId + "/occurrences/2026-12-21",
+                "{\"state\":\"MISSED\",\"reason\":\"IMPREVISTO\"}").statusCode()).isEqualTo(200);
+        var afterMissed = read(owner.get(query)).path("days").get(0).path("habits");
+        assertThat(afterMissed.path("scheduled").asInt()).isEqualTo(1);
+        assertThat(afterMissed.path("completed").asInt()).isZero();
+        assertThat(afterMissed.path("completedAsScheduled").asInt()).isZero();
+
+        // DONE entra em scheduled, completed e completedAsScheduled; CANCELLED e PENDING permanecem fora.
+        assertThat(change(owner, token, "/api/habits/" + doneId + "/occurrences/2026-12-21",
+                "{\"state\":\"DONE\"}").statusCode()).isEqualTo(200);
+        assertThat(change(owner, token, "/api/habits/" + cancelledId + "/occurrences/2026-12-21",
+                "{\"state\":\"CANCELLED\"}").statusCode()).isEqualTo(200);
+        var midday = read(owner.get(query)).path("days").get(0).path("habits");
+        assertThat(midday.path("scheduled").asInt()).isEqualTo(2);
+        assertThat(midday.path("completed").asInt()).isEqualTo(1);
+        assertThat(midday.path("completedAsScheduled").asInt()).isEqualTo(1);
+
+        // Às 22:00 do mesmo dia em São Paulo, o PENDING das 21:00 passa a contar, mas o CANCELLED das 20:00 segue excluído.
+        clock.set(Instant.parse("2026-12-22T01:00:00Z"));
+        var night = read(owner.get(query)).path("days").get(0).path("habits");
+        assertThat(night.path("scheduled").asInt()).isEqualTo(3);
+        assertThat(night.path("completed").asInt()).isEqualTo(1);
+        assertThat(night.path("completedAsScheduled").asInt()).isEqualTo(1);
+
+        // Reaberto para PENDING antes do horário programado, volta a ser tratado como ocorrência futura pendente.
+        resetClock();
+        assertThat(change(owner, token, "/api/habits/" + missedId + "/occurrences/2026-12-21",
+                "{\"state\":\"PENDING\"}").statusCode()).isEqualTo(200);
+        var reopened = read(owner.get(query)).path("days").get(0).path("habits");
+        assertThat(reopened.path("scheduled").asInt()).isEqualTo(1);
+        assertThat(reopened.path("completed").asInt()).isEqualTo(1);
+        assertThat(reopened.path("completedAsScheduled").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void migracaoV6PreservaTarefasOcorrenciaEAnotacao() {
+        String schema = "kr0164_migration_probe";
+        var flyway = Flyway.configure().dataSource(database.getDataSource()).schemas(schema);
+        flyway.target("6").load().migrate();
+        database.update("INSERT INTO \"kr0164_migration_probe\".kairos_user (id, username, password_hash) VALUES (31, 'fixture', 'ficticio')");
+        database.update("""
+                INSERT INTO "kr0164_migration_probe".task (id, owner_id, title, notes, scheduled_date, scheduled_time,
+                    duration_minutes, completed, version)
+                VALUES (32, 31, 'Tarefa antiga', 'Notas antigas', DATE '2026-11-08', TIME '09:00:00', 30, TRUE, 7),
+                       (33, 31, 'Pendente antiga', NULL, NULL, NULL, NULL, FALSE, 2)
+                """);
+        database.update("""
+                INSERT INTO "kr0164_migration_probe".habit (id, owner_id, name, start_date, status, version)
+                VALUES (34, 31, 'Hábito antigo', DATE '2026-11-01', 'ACTIVE', 0)
+                """);
+        database.update("""
+                INSERT INTO "kr0164_migration_probe".habit_occurrence (id, habit_id, occurrence_date, completed_at)
+                VALUES (35, 34, DATE '2026-11-08', TIMESTAMP WITH TIME ZONE '2026-11-08 12:00:00+00')
+                """);
+        database.update("""
+                INSERT INTO "kr0164_migration_probe".activity_reflection (owner_id, kind, subject_id, period_start, reason, details)
+                VALUES (31, 'HABIT', 34, DATE '2026-11-07', 'SAUDE', 'Anotação anterior')
+                """);
+        Flyway.configure().dataSource(database.getDataSource()).schemas(schema).load().migrate();
+        assertThat(database.queryForList("""
+                SELECT state FROM "kr0164_migration_probe".task ORDER BY id
+                """, String.class)).containsExactly("DONE", "PENDING");
+        assertThat(database.queryForObject("""
+                SELECT COUNT(*) FROM "kr0164_migration_probe".task WHERE id = 32 AND owner_id = 31 AND version = 7
+                  AND title = 'Tarefa antiga' AND notes = 'Notas antigas' AND scheduled_date = DATE '2026-11-08'
+                  AND scheduled_time = TIME '09:00:00' AND duration_minutes = 30 AND completed = TRUE
+                """, Integer.class)).isEqualTo(1);
+        assertThat(database.queryForObject("""
+                SELECT COUNT(*) FROM "kr0164_migration_probe".activity_state_change WHERE task_id IS NOT NULL
+                """, Integer.class)).isZero();
+        assertThat(database.queryForObject("""
+                SELECT COUNT(*) FROM "kr0164_migration_probe".habit_occurrence h
+                JOIN "kr0164_migration_probe".activity_state_change c ON c.occurrence_id = h.id
+                WHERE h.id = 35 AND h.habit_id = 34 AND h.occurrence_date = DATE '2026-11-08' AND h.state = 'DONE'
+                  AND c.new_state = 'DONE' AND c.previous_state IS NULL AND c.changed_at = h.completed_at
+                  AND h.completed_at = TIMESTAMP WITH TIME ZONE '2026-11-08 12:00:00+00'
+                """, Integer.class)).isEqualTo(1);
+        assertThat(database.queryForObject("""
+                SELECT details FROM "kr0164_migration_probe".activity_reflection WHERE subject_id = 34 AND reason = 'SAUDE'
+                """, String.class)).isEqualTo("Anotação anterior");
+    }
+
+    private HttpResponse<String> change(Browser browser, Token token, String path, String body) throws Exception {
+        return browser.send("PATCH", path + "/state", body, token, Browser.JSON);
     }
 
     private long createHabit(Browser browser, Token token, String payload) throws Exception {

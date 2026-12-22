@@ -22,8 +22,11 @@ Cada fase deverá acrescentar conhecimentos técnicos e funcionalidades ao siste
 10. **KR-016.2A — Escala temporal do calendário.** Correção da posição, da altura e das sobreposições nas grades diária e semanal. Aprovada.
 11. **KR-016.2B — Espaço da Visão Geral.** Calendário em largura integral e resumos compactos acima da grade. Aprovada.
 12. **KR-016.3 — Menu contextual de atividades.** Aprovada funcional e visualmente.
-13. **KR-016.4 — Estados, motivos e histórico de tarefas.** Planejada para incluir novos estados, histórico, questionário e dashboard de motivos.
+13. **KR-016.4 — Estados, motivos e histórico de atividades.** Aprovada funcionalmente (estados explícitos, motivos estruturados, observações opcionais, histórico individual e consistência dos indicadores; dashboard agregado de motivos consolidado na `KR-017`).
 14. **Reagendamento no calendário.** Planejado com arrastar e soltar, observação opcional e escolha explícita entre reagendar uma ocorrência individual ou alterar a recorrência de um hábito.
+15. **KR-016.5 — Escopos de edição de hábitos recorrentes.** Planejada para incluir as opções *Apenas esta ocorrência*, *Esta e as próximas ocorrências* e *Todas as ocorrências*, articulada ao reagendamento no calendário e à futura migração V8.
+16. **KR-016.6 — Conclusão antecipada e pontualidade de tarefas.** Planejada para registrar a conclusão real de tarefas (inclusive em datas futuras) preservando a data programada, identificar conclusões antecipadas, no prazo e atrasadas sem novos estados desnecessários, permitir reabertura sem dupla contabilização e restringir a antecipação inicialmente a tarefas.
+17. **KR-017 — Menu Insights.** Planejado com filtros por semana, mês e 90 dias, taxa de conclusão, atividades não realizadas, tarefas antecipadas, frequência de todos os motivos de não realização, ranking de atividades com maior dificuldade, identificação de padrões comportamentais e sugestões personalizadas baseadas inicialmente em regras Java locais (sem APIs externas), preparando evolução futura para assistente conversacional com IA e proteção dos dados pessoais. Requer solicitar o protótipo visual completo aprovado no ChatGPT antes da implementação de interface ([Design System](DESIGN_SYSTEM.md)).
 
 ## 3. Fases do planejamento original
 
@@ -315,7 +318,10 @@ Durante todas as fases:
 | KR-016.2A | Escala temporal do calendário | Aprovada e validada |
 | KR-016.2B | Espaço da Visão Geral | Aprovada e validada |
 | KR-016.3 | Menu contextual de atividades | Aprovada funcional e visualmente |
-| KR-016.4 | Estados, motivos e histórico de tarefas | Planejada |
+| KR-016.4 | Estados, motivos e histórico de atividades | Aprovada funcionalmente (consolidação preparada) |
+| KR-016.5 | Escopos de edição de hábitos recorrentes (*Apenas esta ocorrência*, *Esta e as próximas*, *Todas*) articulados ao reagendamento no calendário | Planejada |
+| KR-016.6 | Conclusão antecipada e registro de conclusão real de tarefas (pontualidade derivada sem novos estados e sem dupla contabilização) | Planejada |
+| KR-017 | Menu Insights (filtros semana/mês/90 dias, frequência de motivos, ranking de dificuldades, padrões e sugestões por regras Java locais; solicitar protótipo completo aprovado antes da UI) | Planejada |
 
 Os identificadores históricos `TK-000` a `TK-008` são preservados para rastreabilidade do histórico do projeto. A partir da conclusão da `TK-008`, todas as novas atividades passam a utilizar o prefixo `KR` (ex.: `KR-009`, `KR-010`). A `TK-007` permanece com seu identificador original até sua conclusão formal, pois já se encontrava em andamento no momento da migração.
 

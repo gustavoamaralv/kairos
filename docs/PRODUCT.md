@@ -62,6 +62,7 @@ O público-alvo comercial deverá ser validado futuramente.
 
 - Cadastrar, editar e excluir tarefas.
 - Planejar tarefas com data e horário opcionais. A agenda diária reúne tarefas e ocorrências de hábitos sem alterar a recorrência. Concluir ou reabrir uma tarefa mantém a data planejada.
+- Permitir a conclusão antecipada de tarefas programadas para datas futuras, preservando a data programada e registrando a conclusão real. Classificar conclusões antecipadas, no prazo e atrasadas por derivação temporal, sem criar estados persistidos desnecessários, permitindo reabertura sem dupla contabilização (antecipação restrita inicialmente a tarefas).
 - Definir horários personalizados.
 - Visualizar tarefas diárias.
 - Marcar tarefas como concluídas.
@@ -97,6 +98,14 @@ O público-alvo comercial deverá ser validado futuramente.
 - Registrar tarefas e hábitos não realizados.
 - Descrever os motivos das dificuldades.
 - Consultar registros anteriores.
+
+### Menu Insights
+
+- Filtrar análises por **semana**, **mês** e **90 dias**.
+- Acompanhar taxa de conclusão, total de atividades não realizadas e tarefas concluídas antecipadamente.
+- Visualizar a frequência de todos os motivos de não realização e o ranking de atividades com maior dificuldade.
+- Identificar padrões comportamentais e apresentar sugestões personalizadas baseadas inicialmente em regras determinísticas em Java, sem dependência de APIs externas.
+- Preparar evolução futura para assistente conversacional com IA mediante proteção rigorosa dos dados pessoais ([SECURITY.md](../SECURITY.md)) e identidade visual definida no [Design System](DESIGN_SYSTEM.md).
 
 ### Assistente inteligente
 
@@ -152,7 +161,7 @@ O MVP web foi projetado para execução local com PostgreSQL dedicado. A adminis
 ## 11. Decisões pendentes
 
 - Definição do nome definitivo do produto (`KAIROS` adotado como nome provisório na `TK-008`).
-- Identidade visual definitiva (diretriz registrada para a KR-013: tema escuro com fundo preto, superfícies em tons escuros e roxos, estética moderna e reorganização significativa das informações e da experiência do usuário).
+- Identidade visual definitiva (tema escuro implantado na KR-013 e diretrizes cromáticas e estruturais do módulo Insights aprovadas em [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md); solicitar o protótipo completo aprovado no ChatGPT antes da implementação visual de Insights).
 - Regras de negócio detalhadas.
 - Validação do MVP no uso pessoal e revisão das prioridades a partir desse uso.
 - Modelo de inteligência artificial.

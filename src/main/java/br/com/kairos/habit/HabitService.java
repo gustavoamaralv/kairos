@@ -66,7 +66,7 @@ class HabitService {
 
     @Transactional
     HabitView update(long ownerId, long id, HabitInput input) {
-        Habit habit = ownedHabit(ownerId, id);
+        Habit habit = lockedHabit(ownerId, id);
         requireNotArchived(habit);
         LocalDate today = LocalDate.now(clock);
         LocalDate previousStart = habit.startDate();
@@ -98,7 +98,7 @@ class HabitService {
 
     @Transactional
     HabitView pause(long ownerId, long id) {
-        Habit habit = ownedHabit(ownerId, id);
+        Habit habit = lockedHabit(ownerId, id);
         if (habit.status() != HabitStatus.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Somente hábitos ativos podem ser pausados.");
         }
@@ -107,7 +107,7 @@ class HabitService {
 
     @Transactional
     HabitView resume(long ownerId, long id) {
-        Habit habit = ownedHabit(ownerId, id);
+        Habit habit = lockedHabit(ownerId, id);
         if (habit.status() != HabitStatus.PAUSED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Somente hábitos pausados podem ser retomados.");
         }
@@ -116,7 +116,7 @@ class HabitService {
 
     @Transactional
     HabitView archive(long ownerId, long id) {
-        Habit habit = ownedHabit(ownerId, id);
+        Habit habit = lockedHabit(ownerId, id);
         requireNotArchived(habit);
         return transition(habit, HabitStatus.ARCHIVED);
     }
@@ -219,6 +219,11 @@ class HabitService {
         if (habit.status() == HabitStatus.ARCHIVED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Hábito arquivado não pode ser alterado.");
         }
+    }
+
+    private Habit lockedHabit(long ownerId, long id) {
+        return habits.findLockedByIdAndOwnerId(id, ownerId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Hábito não encontrado."));
     }
 
     private Habit ownedHabit(long ownerId, long id) {
