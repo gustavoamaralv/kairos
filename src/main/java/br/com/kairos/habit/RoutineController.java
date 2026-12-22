@@ -25,6 +25,13 @@ class RoutineController {
         return routine.upcoming(user.accountId());
     }
 
+    @GetMapping("/range")
+    List<RoutineView> range(@AuthenticationPrincipal AccountPrincipal user,
+                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return routine.range(user.accountId(), from, to);
+    }
+
     @GetMapping
     RoutineView day(@AuthenticationPrincipal AccountPrincipal user,
                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {

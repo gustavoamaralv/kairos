@@ -1,5 +1,36 @@
 # Continuidade do KAIROS
 
+## Consolidação da KR-016.2
+
+- Gustavo aprovou funcional e visualmente a KR-016.2, a KR-016.2A e a KR-016.2B. A consolidação reutilizou as capturas registradas nas três entregas.
+- Retomada em `feat/kr0162-calendar`, com base em `8f79bf7`. Os executáveis portáteis da KR-014 foram reutilizados para iniciar um cluster descartável independente em loopback na porta 54399.
+- A suíte completa `mvn verify` no PostgreSQL 17.9 descartável aprovou 37 testes, sem falhas, erros ou ignorados. Sete testes JavaScript haviam passado na revisão imediatamente anterior. O cluster descartável foi encerrado.
+- A pré-verificação do JAR mostrou que a migração V6 do candidato e a versão no JAR instalado diferem byte a byte, exclusivamente nos finais de linha. A consolidação parou nessa verificação, antes de commit, integração, push ou substituição do JAR. A instância respondeu HTTP 200 na checagem anterior à tentativa.
+- Na retomada, o checkout Windows fornecia a V6 com sete finais CRLF, enquanto o JAR instalado usava LF. O reempacotamento em cópia isolada preservou os bytes das seis migrações instaladas. A conferência de V1 a V6 passou. A verificação seguinte encontrou uma divergência de oito finais CRLF em `application-hosting.properties`, com conteúdo idêntico quando comparado com a mesma convenção de finais de linha. A operação parou antes da validação do novo JAR em execução e da publicação.
+- Com a diferença de finais de linha aceita, foram comparadas 305 entradas do JAR. V1 a V6, dependências e demais binários inalterados mantiveram os bytes. A classe interna `RoutineService.HabitDay` mudou apenas nos números de linha de depuração. Os arquivos estáticos conferem com as fontes revisadas. No PostgreSQL descartável já migrado, o JAR validou a V6 existente e respondeu HTTP 200 na página inicial e no endpoint CSRF e 401 na rotina por intervalo sem sessão. Os processos temporários foram encerrados.
+- JAR validado com SHA-256 `5A1A19AA1DDF99C98CF7ED86EA5A745598C9BAA422FCED3BCDB0798073A24D9A`. Em manutenção futura, padronizar finais de linha dos recursos textuais no Git e conferir no empacotamento a preservação dos bytes das migrações publicadas.
+
+## KR-016.2B — Espaço da Visão Geral
+
+- Início em `feat/kr0162-calendar`, com as alterações do calendário preservadas e a exclusividade já confirmada para a entrega.
+- O calendário ocupa a largura da Visão Geral nas três visualizações e usa o espaço liberado pelo menu recolhido. Hidratação e Progresso de hoje ficam acima da grade. O progresso se refere ao dia atual, e a hidratação acompanha a data selecionada. O módulo Tarefas mantém o acesso às tarefas sem data e sem horário.
+- Validação concluída. Um teste Node focal passou. O Chrome headless verificou as três visualizações em 1440 e 390 px, a expansão com o menu recolhido em desktop, a escala de 96 px por hora, o registro de +100 ml, o acesso ao módulo Hidratação e a abertura para edição de uma tarefa sem data ou horário. Capturas em `target/kr0162b/`. Prévia fictícia em `http://localhost:18162/`, aguardando aprovação visual.
+
+## KR-016.2A — Escala temporal do calendário
+
+- Início em `feat/kr0162-calendar`, com as alterações locais da KR-016.2 preservadas e a exclusividade já confirmada para a entrega do calendário. Escopo de correção nas grades diária e semanal, com validação na prévia fictícia.
+- Checkpoint. A escala de 96 px por hora deixou os intervalos 06:00–06:15, 06:15–06:35 e 06:35–07:00 com 24, 32 e 40 px e sem sobreposição. A grade marca os quartos de hora e os cartões compactos preservam o acesso ao diálogo existente. As atividades com menos de 24 px também aparecem em uma seção com botões maiores.
+- Validação concluída. Três testes Node passaram. O Chrome headless conferiu sete geometrias em cada combinação de dia e semana a 1440 e 390 px, incluindo início às 07:07, simultaneidade, fim do dia, marca sem duração e abertura por teclado. Dispositivos físicos e leitores de tela permanecem pendentes.
+- Prévia fictícia atualizada em `http://localhost:18162/`. Capturas das duas grades em `target/kr0162a/`. Ajuste local aguardando aprovação visual de Gustavo. O roadmap registra as próximas entregas.
+
+## KR-016.2 — Calendário integrado
+
+- Início em `feat/kr0162-calendar`, a partir de `8f79bf7`, com árvore limpa e referência da `main` confirmada no GitHub. Gustavo confirmou a exclusividade de escrita.
+- Checkpoint. A agenda diária permanece na tela inicial. Semana e mês compartilham os filtros e o formulário rápido da agenda. As ações de ocorrência incluem a data do bloco. `GET /api/routine/range` reutiliza o cálculo em lote da rotina por titular e responde para até 42 dias.
+- Verificação técnica. Os cinco testes Node e um teste HTTP focal em H2 passaram. O teste HTTP cobriu autenticação, isolamento por conta, ocorrência concluída, recorrência semanal, dias vazios, intervalo inválido e recorte da janela. O Chrome headless validou navegação, filtros, sobreposição, cadastro rápido, edição, conclusão e reabertura de tarefas e hábitos, retorno a Hoje e limpeza do calendário ao sair.
+- Prévia isolada em `http://localhost:18162/`, com cookie exclusivo e H2 em memória. As capturas de dia, semana e mês em 1440 px e 390 px estão em `target/kr0162/`, fora do Git. O Chrome validou ausência de estouro horizontal da página também em 320 e 768 px. No celular, a semana rola dentro do painel e o mês mostra contagens com acesso à agenda diária. Dispositivos físicos e leitores de tela permanecem pendentes.
+- Entrega técnica pronta para aprovação de Gustavo. O histórico futuro e o painel contextual seguem no roadmap. A sessão não realizou commit, merge, push ou atualização da instância de uso pessoal.
+
 ## KR-016.1 — Agenda diária híbrida
 
 - Início em `feat/kr016-daily-planner`, a partir de `5ffcc5d`, com árvore limpa e `main` conferida no GitHub. Gustavo confirmou a exclusividade de escrita. A KR-015 permanece suspensa.

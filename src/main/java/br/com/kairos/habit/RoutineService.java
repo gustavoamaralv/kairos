@@ -26,6 +26,7 @@ import java.util.stream.Collectors;
 public class RoutineService {
     private static final int PAST_WINDOW_DAYS = 730;
     private static final int FUTURE_WINDOW_DAYS = 366;
+    private static final int CALENDAR_MAX_DAYS = 42;
     private static final int HISTORY_DEFAULT_DAYS = 30;
     private static final int HISTORY_MAX_DAYS = 366;
 
@@ -58,6 +59,25 @@ public class RoutineService {
         return loadRange(ownerId, today.plusDays(1), today.plusDays(7), today).entrySet().stream()
                 .filter(day -> !day.getValue().isEmpty())
                 .map(day -> new RoutineView(day.getKey(), today, day.getValue()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    List<RoutineView> range(long ownerId, LocalDate from, LocalDate to) {
+        if (from.isAfter(to) || ChronoUnit.DAYS.between(from, to) >= CALENDAR_MAX_DAYS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um período de até 42 dias.");
+        }
+        LocalDate today = LocalDate.now(clock);
+        LocalDate earliest = today.minusDays(PAST_WINDOW_DAYS);
+        LocalDate latest = today.plusDays(FUTURE_WINDOW_DAYS);
+        LocalDate start = from.isBefore(earliest) ? earliest : from;
+        LocalDate end = to.isAfter(latest) ? latest : to;
+        if (start.isAfter(end)) {
+            return List.of();
+        }
+        var days = loadRange(ownerId, start, end, today);
+        return start.datesUntil(end.plusDays(1))
+                .map(date -> new RoutineView(date, today, days.getOrDefault(date, List.of())))
                 .toList();
     }
 

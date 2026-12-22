@@ -57,7 +57,43 @@
                         <button id="go-today" type="button" class="toggle" hidden>Hoje</button>
                     </div>
                 </div>
+                <div id="calendar-controls" class="calendar-controls">
+                    <div class="calendar-modes" role="group" aria-label="Visualização do calendário">
+                        <button type="button" class="quiet" data-calendar-mode="day" aria-pressed="true">Dia</button>
+                        <button type="button" class="quiet" data-calendar-mode="week" aria-pressed="false">Semana</button>
+                        <button type="button" class="quiet" data-calendar-mode="month" aria-pressed="false">Mês</button>
+                    </div>
+                    <div class="calendar-filters" role="group" aria-label="Filtrar atividades">
+                        <label><input type="checkbox" id="calendar-tasks" checked> Tarefas</label>
+                        <label><input type="checkbox" id="calendar-habits" checked> Hábitos</label>
+                    </div>
+                </div>
                 <p id="routine-summary"></p>
+            </div>
+            <div id="planner-summary" class="planner-summary" hidden>
+                    <section aria-labelledby="planner-progress-title">
+                        <h2 id="planner-progress-title">Progresso de hoje</h2>
+                        <p id="agenda-count" class="panel-meta"></p>
+                        <div id="planner-progress" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="planner-progress-title">
+                            <div class="progress-fill"></div>
+                        </div>
+                    </section>
+                    <section aria-labelledby="today-hydration-title">
+                        <div class="panel-header">
+                            <h2 id="today-hydration-title">Hidratação <span id="planner-hydration-date" class="panel-meta"></span></h2>
+                            <button id="open-hydration" type="button" class="quiet">Abrir</button>
+                        </div>
+                        <p id="today-hydration-summary" class="panel-meta"></p>
+                        <div id="today-hydration-bar" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progresso de hidratação do dia">
+                            <div id="today-hydration-fill" class="progress-fill"></div>
+                        </div>
+                        <div id="today-hydration-quick" class="quick-actions" role="group" aria-label="Adicionar água rapidamente">
+                            <button type="button" class="toggle quick-water" data-today-water="100">+100 ml</button>
+                            <button type="button" class="toggle quick-water" data-today-water="200">+200 ml</button>
+                            <button type="button" class="toggle quick-water" data-today-water="250">+250 ml</button>
+                            <button type="button" class="toggle quick-water" data-today-water="500">+500 ml</button>
+                        </div>
+                    </section>
             </div>
             <div class="workspace">
                 <section class="routine-section" aria-label="Hábitos programados para a data">
@@ -77,47 +113,13 @@
                         <button type="button" class="primary" id="quick-task">+ Nova tarefa</button>
                     </div>
                     <div id="hours" tabindex="0" role="region" aria-label="Agenda por hora"></div>
-                </section>
-                <aside id="planner-sidebar" aria-label="Planejamento do dia">
-                    <section aria-labelledby="planner-progress-title">
-                        <h2 id="planner-progress-title">Progresso do dia</h2>
-                        <p id="agenda-count" class="panel-meta"></p>
-                        <div id="planner-progress" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="planner-progress-title">
-                            <div class="progress-fill"></div>
-                        </div>
-                    </section>
-                    <section aria-labelledby="untimed-title">
-                        <h2 id="untimed-title">Sem horário <span id="untimed-count" class="panel-meta"></span></h2>
-                        <ul id="untimed" class="task-list"></ul>
-                        <p id="untimed-empty" class="panel-meta">Todas as atividades do dia têm horário.</p>
-                    </section>
-                    <details>
-                        <summary>Tarefas sem data <span id="undated-count" class="panel-meta"></span></summary>
-                        <ul id="undated" class="task-list"></ul>
-                        <p id="undated-empty" class="panel-meta">Todas as tarefas têm data.</p>
+                    <p id="calendar-summary" class="panel-meta" role="status" hidden></p>
+                    <div id="calendar-period" tabindex="0" role="region" aria-label="Calendário do período" hidden></div>
+                    <details id="planner-short" hidden>
+                        <summary>Atividades breves ou sem duração</summary>
+                        <div id="planner-short-list" class="calendar-entries"></div>
                     </details>
-                    <section aria-labelledby="upcoming-title">
-                        <h2 id="upcoming-title">Próximas atividades</h2>
-                        <ul id="upcoming-list" class="compact-list"></ul>
-                        <p id="upcoming-empty" class="panel-meta"></p>
-                    </section>
-                        <section aria-labelledby="today-hydration-title">
-                            <div class="panel-header">
-                                <h2 id="today-hydration-title">Hidratação</h2>
-                                <button id="open-hydration" type="button" class="quiet">Abrir</button>
-                            </div>
-                            <p id="today-hydration-summary" class="panel-meta"></p>
-                            <div id="today-hydration-bar" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progresso de hidratação do dia">
-                                <div id="today-hydration-fill" class="progress-fill"></div>
-                            </div>
-                            <div id="today-hydration-quick" class="quick-actions" role="group" aria-label="Adicionar água rapidamente">
-                                <button type="button" class="toggle quick-water" data-today-water="100">+100 ml</button>
-                                <button type="button" class="toggle quick-water" data-today-water="200">+200 ml</button>
-                                <button type="button" class="toggle quick-water" data-today-water="250">+250 ml</button>
-                                <button type="button" class="toggle quick-water" data-today-water="500">+500 ml</button>
-                            </div>
-                        </section>
-                </aside>
+                </section>
                 <details id="day-extras">
                     <summary>Outros resumos e ações rápidas</summary>
                     <div class="today-sidebar">

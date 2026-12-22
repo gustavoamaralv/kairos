@@ -94,3 +94,13 @@ A V5 adiciona task.scheduled_date como DATE opcional, sem valor padrão. O campo
 A agenda combina as tarefas do titular com as ocorrências devolvidas por /api/routine na data selecionada. A janela existente da rotina vai de 730 dias atrás a 366 dias à frente. Tarefas fora dessa janela continuam acessíveis em Tarefas. A hora destacada usa o relógio do navegador em America/Sao_Paulo, fuso padrão do servidor. Não há conversão de horário nas datas de calendário.
 
 O navegador posiciona os blocos por minuto e distribui intervalos sobrepostos em colunas reutilizáveis. A régua termina à meia-noite. Para eventos curtos ou sem duração, a área interativa tem pelo menos 24 px e a faixa lateral indica a duração disponível. Uma tarefa pendente passa a aparecer como atrasada após sua data ou horário programado. Os hábitos exibem o estado da ocorrência retornado pelo servidor. O painel conta as atividades concluídas da data selecionada e exibe até cinco próximas atividades com horário a partir do momento atual, incluindo os próximos sete dias.
+
+## Calendário integrado — KR-016.2
+
+`GET /api/routine/range?from=AAAA-MM-DD&to=AAAA-MM-DD` retorna uma lista de `RoutineView` para o titular da sessão. O intervalo é inclusivo, limitado a 42 dias e recortado pela janela de consulta da rotina diária. Cada dia dentro da janela aparece na resposta, inclusive quando a lista de ocorrências está vazia. O serviço reutiliza o carregamento em lote de hábitos, vigências e realizações.
+
+Semana e mês combinam essas ocorrências com as tarefas já carregadas da conta. A semana usa o mesmo cálculo de posições e sobreposições da agenda diária. As datas civis são manipuladas em UTC no navegador para preservar o dia do calendário, e cada ação de hábito usa a data da ocorrência selecionada. O formulário rápido e as operações de escrita continuam nos endpoints existentes.
+
+### Escala temporal — KR-016.2A
+
+As grades diária e semanal usam a mesma escala de 96 px por hora e subdivisões de 15 minutos. A posição e a altura dos blocos vêm do minuto de início e da duração dentro do dia. Um bloco que termina no início do próximo libera a coluna. Atividades com horário e sem duração aparecem como marcas no instante correspondente. A seção de atividades breves oferece botões maiores para esses registros e para os blocos com menos de 24 px de altura.

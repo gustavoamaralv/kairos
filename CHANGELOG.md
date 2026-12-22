@@ -4,6 +4,20 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-016.2B — Espaço da Visão Geral
+
+- Calendário em largura integral com Hidratação e Progresso de hoje acima da grade. O módulo Tarefas mantém o acesso às tarefas sem hora ou data.
+
+### KR-016.2A — Escala temporal do calendário
+
+- Grades de dia e semana com subdivisões de 15 minutos, altura proporcional e colunas calculadas pelas sobreposições reais. Atividades breves têm cartões compactos ou marcas no horário exato, com acesso em botões maiores quando necessário.
+
+### KR-016.2 — Calendário integrado
+
+- Alternância entre dia, semana com início na segunda-feira e mês. Navegação por período, retorno a Hoje e filtros de tarefas e hábitos.
+- Cadastro rápido pelo horário da semana e acesso às ações da atividade. O mês apresenta a contagem por dia e, em telas maiores, até duas atividades antes do atalho para a agenda diária.
+- Consulta autenticada de rotina por intervalo com as regras de recorrência existentes.
+
 ### KR-016.1 — Agenda diária híbrida
 
 - Linha do tempo de 24 horas com duração proporcional, colunas para sobreposições, hora atual e cadastro pelo horário.

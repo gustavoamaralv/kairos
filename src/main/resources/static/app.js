@@ -94,11 +94,12 @@ let hydrationHistory = [];
 let exercises = [];
 let todayExercises = [];
 let weeklyExercises = [];
-let upcoming = [];
 let todayRoutine = [];
-let upcomingUnavailable = false;
 let serverToday = '';
 let selectedDate = '';
+let calendarMode = 'day';
+let calendarDate = '';
+let calendarDays = [];
 let hydrationDate = '';
 let taskFilter = 'all';
 let habitFilter = 'ACTIVE';
@@ -234,7 +235,7 @@ function applyProgress(track, fill, percentage) {
 function showLogin() {
     find('planner-details').close();
     closeQuickTask();
-    for (const id of ['hours', 'untimed', 'undated', 'planner-details-list']) find(id).replaceChildren();
+    for (const id of ['hours', 'planner-details-list']) find(id).replaceChildren();
     delete find('hours').dataset.date;
     csrf = undefined;
     closeReflection();
@@ -251,13 +252,20 @@ function showLogin() {
     exercises = [];
     todayExercises = [];
     weeklyExercises = [];
-    upcoming = [];
     todayRoutine = [];
-    upcomingUnavailable = false;
-    find('upcoming-list').replaceChildren();
     find('progress-results').replaceChildren();
     serverToday = '';
     selectedDate = '';
+    calendarMode = 'day';
+    calendarDate = '';
+    calendarDays = [];
+    find('calendar-period').replaceChildren();
+    delete find('calendar-period').dataset.start;
+    find('calendar-summary').textContent = '';
+    find('planner-short').open = false;
+    find('planner-short-list').replaceChildren();
+    find('calendar-tasks').checked = true;
+    find('calendar-habits').checked = true;
     hydrationDate = '';
     historyHabitId = null;
     historyEntries = [];
@@ -299,11 +307,9 @@ function setActiveView(view, { focusHeading = false } = {}) {
     if (compact.matches) expandMenu(false);
     const routineOnly = view === 'routine';
     document.querySelector('.routine-section').hidden = !routineOnly;
-    find('day-extras').hidden = routineOnly;
     find('agenda').hidden = routineOnly;
-    find('planner-sidebar').hidden = routineOnly;
     find('routine-summary').hidden = !routineOnly;
-    find('today-title').textContent = routineOnly ? 'Minha rotina' : 'Hoje';
+    syncCalendarControls();
     const page = routineOnly ? 'today' : view;
     const views = {
         today: ['today-view', 'today-title'],
@@ -324,14 +330,18 @@ function setActiveView(view, { focusHeading = false } = {}) {
             button.removeAttribute('aria-current');
         }
     });
-    if (view === 'today' && focusHeading && routine && find('hours').dataset.date !== selectedDate) renderAgenda();
+    if (view === 'today' && focusHeading && routine) renderTodayTasks();
     if (focusHeading && views[page]) {
         find(views[page][1]).focus();
     }
 }
 
+function weekStart(date) {
+    return shiftIsoDate(date, -((parseIsoDate(date).getUTCDay() + 6) % 7));
+}
+
 function exerciseWeek(date) {
-    const start = shiftIsoDate(date, -((parseIsoDate(date).getUTCDay() + 6) % 7));
+    const start = weekStart(date);
     const end = shiftIsoDate(start, 6);
     return [start, end < serverToday ? end : serverToday];
 }
@@ -341,52 +351,37 @@ async function loadExerciseWeek(date) {
     return from > to ? [] : request(`/api/exercises?from=${from}&to=${to}`);
 }
 
-async function loadTodayContext(date = selectedDate) {
+async function loadTodayContext(date = selectedDate, { showDay = false } = {}) {
     const query = date ? `?date=${encodeURIComponent(date)}` : '';
     routine = await request(`/api/routine${query}`);
     if (routine.today !== serverToday) todayRoutine = [];
     serverToday = routine.today;
     selectedDate = routine.date;
+    if (showDay) calendarMode = 'day';
     if (selectedDate === serverToday) todayRoutine = routine.items;
     find('routine-date').value = selectedDate;
     renderRoutine();
-    if (!find('planner-sidebar').hidden) {
-        await loadPlannerSidebar();
+    if (!find('planner-summary').hidden) {
+        await loadPlannerHydration();
         if (find('day-extras').open) await loadDayExtras();
     }
 }
 
-async function loadPlannerSidebar() {
+async function loadPlannerHydration() {
     const summary = find('today-hydration-summary');
-    const quick = find('today-hydration-quick');
-    const bar = find('today-hydration-bar');
     todayHydration = null;
-    summary.textContent = 'Carregando…';
-    quick.hidden = true;
-    bar.hidden = true;
-    const hydration = async () => {
-        try {
-            todayHydration = await request(`/api/hydration?date=${encodeURIComponent(selectedDate)}`);
-            renderTodayHydration();
-        } catch (error) {
-            if (error.status === 401) throw error;
-            summary.textContent = 'Hidratação indisponível.';
-        }
-    };
-    const next = async () => {
-        try {
-            upcoming = await request('/api/routine/upcoming');
-            upcomingUnavailable = false;
-        } catch (error) {
-            if (error.status === 401) throw error;
-            upcoming = [];
-            upcomingUnavailable = true;
-        }
-        renderUpcoming();
-    };
-    const results = await Promise.allSettled([hydration(), next()]);
-    const failure = results.find(result => result.status === 'rejected');
-    if (failure) throw failure.reason;
+    summary.textContent = 'Carregando?';
+    find('today-hydration-quick').hidden = true;
+    find('today-hydration-bar').hidden = true;
+    const date = selectedCalendarDate();
+    find('planner-hydration-date').textContent = date === serverToday ? '' : formatCompactDate(date);
+    try {
+        todayHydration = await request(`/api/hydration?date=${encodeURIComponent(date)}`);
+        renderTodayHydration();
+    } catch (error) {
+        if (error.status === 401) throw error;
+        summary.textContent = 'Hidrata??o indispon?vel.';
+    }
 }
 
 async function loadDayExtras() {
@@ -419,9 +414,17 @@ async function openView(view) {
         await Promise.all([loadExercisesData(), loadGoalsData()]);
     } else if (view === 'progress') {
         await loadProgress();
+    } else if (view === 'routine' && calendarMode !== 'day') {
+        await loadTodayContext(calendarDate);
     } else if (view === 'today') {
-        await loadPlannerSidebar();
-        if (find('day-extras').open) await loadDayExtras();
+        if (selectedCalendarDate() !== serverToday) {
+            const current = await request('/api/routine');
+            serverToday = current.today;
+            todayRoutine = current.items;
+            renderPlannerProgress();
+        }
+        if (calendarMode !== 'day') await loadCalendarPeriod(calendarMode, calendarDate);
+        else await loadTodayContext();
     }
 }
 async function loadGoalsData() {
@@ -522,7 +525,7 @@ async function showApp(session) {
     setActiveView('today');
     renderRoutine();
     renderTasks();
-    await loadPlannerSidebar();
+    await loadPlannerHydration();
 }
 
 async function run(control, action, { login = false } = {}) {
@@ -552,9 +555,7 @@ function renderRoutine() {
     if (!routine) return;
     const isToday = routine.date === routine.today;
     const isFuture = routine.date > routine.today;
-    const suffix = isToday ? '' : isFuture ? ' · Data futura' : ' · Data anterior';
-    find('today-date-label').textContent = `${formatFullDate(routine.date)}${suffix}`;
-    find('go-today').hidden = isToday;
+    syncCalendarControls();
 
     const doneCount = routine.items.filter((item) => item.state === 'DONE').length;
     const pendingCount = routine.items.filter((item) => item.state === 'PENDING').length;
@@ -588,7 +589,7 @@ function renderRoutine() {
     renderTodayTasks();
 }
 
-function renderRoutineItem(item, isFuture, inAgenda = false) {
+function renderRoutineItem(item, isFuture, inAgenda = false, date = selectedDate) {
     const row = find('routine-template').content.firstElementChild.cloneNode(true);
     row.querySelector('h3').textContent = item.name;
     const badge = row.querySelector('.state-badge');
@@ -615,10 +616,12 @@ function renderRoutineItem(item, isFuture, inAgenda = false) {
         toggle.textContent = isDone ? 'Reabrir' : 'Realizar';
         toggle.setAttribute('aria-label', `${toggle.textContent} ${item.name}`);
         toggle.addEventListener('click', () => run(toggle, async () => {
-            const updated = await request(`/api/habits/${item.habitId}/occurrences/${routine.date}`, {
+            const updated = await request(`/api/habits/${item.habitId}/occurrences/${date}`, {
                 method: 'PATCH', body: { completed: !isDone },
             });
-            await loadTodayContext(routine.date);
+            if (inAgenda && calendarMode !== 'day') {
+                await loadCalendarPeriod(calendarMode, calendarDate);
+            } else await loadTodayContext(date);
             if (historyHabitId === item.habitId) {
                 await loadHistory(item.habitId);
             }
@@ -702,14 +705,14 @@ const taskDialog = find('task-dialog');
 const taskHome = taskForm.parentElement;
 let draft;
 
-function openQuickTask(time = '', task = null) {
+function openQuickTask(time = '', task = null, date = selectedCalendarDate()) {
     if (busy) return;
     draft = { id: editingTaskId, fields: [...taskForm.querySelectorAll('input, textarea')].map(field => field.value) };
     resetTaskEditor();
     taskDialog.append(taskForm);
     if (task) editTask(task);
     else {
-        find('task-date').value = selectedDate;
+        find('task-date').value = date;
         find('task-time').value = time;
     }
     find('dialog-error').textContent = '';
@@ -756,7 +759,6 @@ function updateClock() {
 }
 setInterval(() => {
     updateClock();
-    if (routine && !find('planner-sidebar').hidden && !find('today-view').hidden) renderUpcoming();
 }, 30000);
 
 function timeMinutes(time) {
@@ -787,8 +789,9 @@ function labelPlannerEvent(button, state) {
     const meta = `${button.dataset.time} · ${plannerStateLabel(habit, state)}`;
     const name = button.querySelector('strong').textContent;
     button.querySelector('.planner-event-meta').textContent = meta;
-    button.setAttribute('aria-label', `${name}, ${meta}, ${habit ? 'hábito' : 'tarefa'}`);
-    button.title = `${name} · ${meta}`;
+    const duration = button.dataset.duration ? `${button.dataset.duration} min` : 'Sem duração';
+    button.setAttribute('aria-label', `${name}, ${meta}, ${duration}, ${habit ? 'hábito' : 'tarefa'}`);
+    button.title = `${name} · ${meta} · ${duration}`;
 }
 
 function layoutDay(items) {
@@ -796,33 +799,32 @@ function layoutDay(items) {
         .map(item => {
             const start = timeMinutes(item.scheduledTime);
             const duration = Math.min(item.durationMinutes ?? 0, 1440 - start);
-            const hitStart = Math.min(start, 1420);
-            return { item, start, duration, hitStart, end: Math.max(start + duration, hitStart + 20) };
+            return { item, start, duration, end: start + duration };
         })
         .sort((a, b) => a.start - b.start || b.end - a.end);
     let group = [];
-    let laneEnds = [];
-    let groupEnd = 0;
-    const finishGroup = () => group.forEach(block => { block.columns = laneEnds.length; });
+    let lanes = [];
+    const finishGroup = () => group.forEach(block => { block.columns = lanes.length; });
     for (const block of blocks) {
-        if (block.hitStart >= groupEnd) {
+        // Uma atividade sem duração ocupa apenas seu instante, inclusive diante de outro início igual.
+        const available = previous => previous.end <= block.start && previous.start !== block.start;
+        if (lanes.every(available)) {
             finishGroup();
             group = [];
-            laneEnds = [];
+            lanes = [];
         }
-        const free = laneEnds.findIndex(end => end <= block.hitStart);
-        block.lane = free < 0 ? laneEnds.length : free;
-        laneEnds[block.lane] = block.end;
+        const free = lanes.findIndex(available);
+        block.lane = free < 0 ? lanes.length : free;
+        lanes[block.lane] = block;
         group.push(block);
-        groupEnd = Math.max(groupEnd, block.end);
     }
     finishGroup();
     return blocks;
 }
 
-function agendaRow(item) {
+function agendaRow(item, date = selectedDate) {
     const habit = item.habitId != null;
-    const row = habit ? renderRoutineItem(item, selectedDate > routine.today, true) : renderTask(item, true);
+    const row = habit ? renderRoutineItem(item, date > serverToday, true, date) : renderTask(item, true);
     row.classList.add(habit ? 'recurring' : 'one-off');
     row.dataset.state = plannerState(item);
     const meta = row.querySelector('.task-meta');
@@ -843,15 +845,286 @@ function agendaRow(item) {
     return row;
 }
 
-function openActivity(item) {
+function openActivity(item, date = selectedDate) {
     if (busy) return;
     const dialog = find('planner-details');
-    const row = agendaRow(item);
+    const row = agendaRow(item, date);
+    find('planner-details-title').textContent = formatFullDate(date);
     row.querySelector('.task-actions').addEventListener('click', event => {
         if (event.target.closest('button:not(:disabled)')) dialog.close();
     }, { capture: true });
     find('planner-details-list').replaceChildren(row);
     dialog.showModal();
+}
+
+function plannerEvent(block, date) {
+    const { item, start, duration, lane, columns } = block;
+    const time = item.scheduledTime.slice(0, 5);
+    const name = item.title ?? item.name;
+    const button = progressElement('button', null, 'planner-event');
+    button.type = 'button';
+    button.dataset.kind = item.habitId != null ? 'habit' : 'task';
+    button.dataset.time = time;
+    button.dataset.duration = item.durationMinutes ?? '';
+    button.style.top = dayOffset(start);
+    button.style.height = dayOffset(duration);
+    button.style.left = `${lane / columns * 100}%`;
+    button.style.width = `${100 / columns}%`;
+    button.classList.toggle('planner-event-compact', duration < 30);
+    button.classList.toggle('planner-event-marker', duration < 10);
+    button.classList.toggle('planner-event-instant', duration === 0);
+    const surface = progressElement('span', null, 'planner-event-content');
+    const label = progressElement('span', null, 'planner-event-meta');
+    if (duration >= 10 && duration < 30) {
+        const startLabel = progressElement('span', time, 'planner-event-time');
+        startLabel.setAttribute('aria-hidden', 'true');
+        surface.append(startLabel);
+    }
+    surface.append(progressElement('strong', name), label);
+    button.append(surface);
+    labelPlannerEvent(button, plannerState(item));
+    button.addEventListener('click', () => openActivity(item, date));
+    return button;
+}
+
+function renderShortActivities(days) {
+    const panel = find('planner-short');
+    const rows = days.flatMap(({ date, blocks }) => blocks
+        .filter(block => block.duration < 15)
+        .map(({ item }) => {
+            const button = calendarEntry(item, date);
+            if (days.length > 1) button.prepend(progressElement('span', formatCompactDate(date), 'calendar-entry-time'));
+            return button;
+        }));
+    panel.hidden = rows.length === 0;
+    find('planner-short-list').replaceChildren(...rows);
+}
+
+const calendarMonth = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const calendarWeekdays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+
+function calendarDates(mode, date) {
+    if (mode === 'week') {
+        const monday = weekStart(date);
+        return Array.from({ length: 7 }, (_, index) => shiftIsoDate(monday, index));
+    }
+    const first = parseIsoDate(date);
+    first.setUTCMonth(first.getUTCMonth() + 1, 0);
+    return Array.from({ length: first.getUTCDate() }, (_, index) => date.slice(0, 8) + String(index + 1).padStart(2, '0'));
+}
+
+function shiftCalendarDate(mode, date, direction) {
+    if (mode !== 'month') return shiftIsoDate(date, direction * (mode === 'week' ? 7 : 1));
+    const target = parseIsoDate(date);
+    const desiredDay = target.getUTCDate();
+    target.setUTCMonth(target.getUTCMonth() + direction + 1, 0);
+    target.setUTCDate(Math.min(desiredDay, target.getUTCDate()));
+    return formatIsoDate(target);
+}
+
+function calendarBounds() {
+    return [shiftIsoDate(serverToday, -730), shiftIsoDate(serverToday, 366)];
+}
+
+function selectedCalendarDate() {
+    return calendarMode === 'day' || find('agenda').hidden ? selectedDate : calendarDate;
+}
+
+function syncCalendarControls() {
+    const routineOnly = find('agenda').hidden;
+    const multipleDays = !routineOnly && calendarMode !== 'day';
+    find('calendar-controls').hidden = routineOnly;
+    find('calendar-period').hidden = !multipleDays;
+    find('calendar-summary').hidden = !multipleDays;
+    find('hours').hidden = multipleDays;
+    find('now').hidden = multipleDays;
+    find('day-extras').hidden = routineOnly || multipleDays;
+    find('planner-summary').hidden = routineOnly;
+    find('today-title').textContent = routineOnly ? 'Minha rotina' : multipleDays ? 'Calendário' : 'Hoje';
+    find('agenda-title').textContent = multipleDays ? (calendarMode === 'week' ? 'Semana' : 'Mês') : 'Agenda diária';
+    document.querySelectorAll('[data-calendar-mode]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.calendarMode === calendarMode));
+    });
+    if (!serverToday) return;
+    const date = selectedCalendarDate();
+    const dates = multipleDays ? calendarDates(calendarMode, date) : [date];
+    const [earliest, latest] = calendarBounds();
+    const [previous, next, input] = ['prev-day', 'next-day', 'routine-date'].map(find);
+    const period = multipleDays ? (calendarMode === 'week' ? 'semana' : 'mês') : 'dia';
+    previous.setAttribute('aria-label', `${period} anterior`);
+    next.setAttribute('aria-label', `Avançar ${period}`);
+    previous.disabled = dates[0] <= earliest;
+    next.disabled = dates.at(-1) >= latest;
+    input.min = earliest;
+    input.max = latest;
+    input.value = date;
+    find('go-today').hidden = !multipleDays && date === serverToday;
+    let label = formatFullDate(date);
+    if (!multipleDays && date !== serverToday) label += date > serverToday ? ' · Data futura' : ' · Data anterior';
+    if (multipleDays) label = calendarMode === 'week'
+        ? `${formatShortDate(dates[0])} – ${formatShortDate(dates.at(-1))}`
+        : calendarMonth.format(parseIsoDate(date));
+    find('today-date-label').textContent = label;
+}
+
+async function loadCalendarPeriod(mode, date) {
+    if (mode === 'day') return loadTodayContext(date, { showDay: true });
+    const dates = calendarDates(mode, date);
+    const days = await request(`/api/routine/range?from=${dates[0]}&to=${dates.at(-1)}`);
+    calendarMode = mode;
+    calendarDate = date;
+    calendarDays = days;
+    if (days.length && days[0].today !== serverToday) {
+        serverToday = days[0].today;
+        todayRoutine = [];
+    }
+    todayRoutine = days.find(day => day.date === serverToday)?.items ?? todayRoutine;
+    syncCalendarControls();
+    renderPlannerProgress();
+    renderCalendarPeriod();
+    await loadPlannerHydration();
+}
+
+function filterCalendarItems(items) {
+    return items.filter(item => find(item.habitId == null ? 'calendar-tasks' : 'calendar-habits').checked);
+}
+
+function calendarDateButton(date, label, enabled, count) {
+    const button = progressElement('button', label, 'calendar-date');
+    button.type = 'button';
+    button.disabled = !enabled;
+    const summary = count == null ? '' : `, ${plural(count, 'atividade', 'atividades')}`;
+    button.setAttribute('aria-label', `Abrir ${formatFullDate(date)}${summary}`);
+    if (date === serverToday) button.setAttribute('aria-current', 'date');
+    button.addEventListener('click', () => run(null, async () => {
+        await loadCalendarPeriod('day', date);
+        find('agenda-title').focus({ preventScroll: true });
+    }));
+    return button;
+}
+
+function calendarEntry(item, date) {
+    const name = item.title ?? item.name;
+    const time = item.scheduledTime?.slice(0, 5) ?? 'Sem horário';
+    const habit = item.habitId != null;
+    const button = progressElement('button', name, 'calendar-entry');
+    button.type = 'button';
+    button.dataset.kind = habit ? 'habit' : 'task';
+    button.dataset.state = plannerState(item);
+    button.title = `${time} · ${name} · ${plannerStateLabel(habit, button.dataset.state)}`;
+    button.setAttribute('aria-label', `${button.title}, ${habit ? 'hábito' : 'tarefa'}, ${formatCompactDate(date)}`);
+    button.addEventListener('click', () => openActivity(item, date));
+    if (item.scheduledTime) button.prepend(progressElement('span', time, 'calendar-entry-time'));
+    return button;
+}
+
+function calendarEntries(date, items, enabled, limit) {
+    const entries = progressElement('div', null, 'calendar-entries');
+    entries.append(...items.slice(0, limit).map(item => calendarEntry(item, date)));
+    if (items.length > limit) {
+        const more = calendarDateButton(date, `+${items.length - limit}`, enabled);
+        more.classList.add('calendar-more');
+        entries.append(more);
+    }
+    return entries;
+}
+
+function renderCalendarMonth(days) {
+    const grid = progressElement('div', null, 'calendar-month');
+    grid.append(...calendarWeekdays.map(name => progressElement('span', name, 'calendar-weekday')));
+    const offset = (parseIsoDate(days[0].date).getUTCDay() + 6) % 7;
+    for (let i = 0; i < offset; i++) grid.append(progressElement('div', null, 'calendar-padding'));
+    for (const { date, items, enabled } of days) {
+        const cell = progressElement('div', null, 'calendar-cell');
+        const heading = progressElement('div', null, 'calendar-cell-heading');
+        const number = String(parseIsoDate(date).getUTCDate());
+        heading.append(calendarDateButton(date, number, enabled, items.length));
+        if (items.length) {
+            const count = progressElement('span', String(items.length), 'calendar-cell-count');
+            count.setAttribute('aria-hidden', 'true');
+            heading.append(count);
+        }
+        cell.append(heading, calendarEntries(date, items, enabled, enabled ? 2 : items.length));
+        grid.append(cell);
+    }
+    const trailing = (7 - (offset + days.length) % 7) % 7;
+    for (let i = 0; i < trailing; i++) grid.append(progressElement('div', null, 'calendar-padding'));
+    return grid;
+}
+
+function renderCalendarWeek(days) {
+    const week = progressElement('div', null, 'calendar-week');
+    const top = progressElement('div', null, 'calendar-week-top');
+    const headers = progressElement('div', null, 'calendar-week-headers');
+    const untimed = progressElement('div', null, 'calendar-week-untimed');
+    const body = progressElement('div', null, 'calendar-week-body');
+    headers.append(progressElement('div'));
+    untimed.append(progressElement('span', 'Sem horário', 'calendar-week-label'));
+    const hours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0') + ':00');
+    const ruler = progressElement('div', null, 'calendar-week-ruler');
+    ruler.setAttribute('aria-hidden', 'true');
+    ruler.append(...hours.map(time => progressElement('div', time)));
+    body.append(ruler);
+    const widths = ['58px'];
+    let minWidth = 58;
+    for (const [index, { date, items, enabled, blocks }] of days.entries()) {
+        headers.append(calendarDateButton(date, `${calendarWeekdays[index]} ${formatCompactDate(date)}`, enabled));
+        const loose = items.filter(item => !item.scheduledTime);
+        untimed.append(calendarEntries(date, loose, enabled, enabled ? 2 : loose.length));
+        const track = progressElement('div', null, 'calendar-week-track');
+        track.setAttribute('aria-label', formatFullDate(date));
+        track.setAttribute('role', 'group');
+        track.append(...hours.map(time => {
+            const slot = progressElement('button', null, 'slot');
+            slot.type = 'button';
+            slot.disabled = !enabled;
+            slot.setAttribute('aria-label', `Nova tarefa às ${time}, ${formatCompactDate(date)}`);
+            slot.addEventListener('click', event => {
+                const rect = slot.getBoundingClientRect();
+                const quarter = event.detail ? Math.max(0, Math.min(3, Math.floor((event.clientY - rect.top) / rect.height * 4))) : 0;
+                openQuickTask(time.slice(0, 3) + String(quarter * 15).padStart(2, '0'), null, date);
+            });
+            return slot;
+        }));
+        const columnWidth = Math.max(105, 62 * Math.max(1, ...blocks.map(block => block.columns)));
+        widths.push(`minmax(${columnWidth}px, 1fr)`);
+        minWidth += columnWidth;
+        track.append(...blocks.map(block => plannerEvent(block, date)));
+        body.append(track);
+    }
+    week.style.setProperty('--week-columns', widths.join(' '));
+    week.style.minWidth = `${minWidth}px`;
+    top.append(headers, untimed);
+    week.append(top, body);
+    return week;
+}
+
+function renderCalendarPeriod() {
+    const region = find('calendar-period');
+    const dates = calendarDates(calendarMode, calendarDate);
+    const occurrences = new Map(calendarDays.map(day => [day.date, day.items]));
+    const tasksByDate = Map.groupBy(tasks, task => task.scheduledDate);
+    const days = dates.map(date => ({
+        date,
+        enabled: occurrences.has(date),
+        items: filterCalendarItems([...(occurrences.get(date) ?? []), ...(tasksByDate.get(date) ?? [])])
+            .sort((a, b) => (a.scheduledTime ?? '24:00').localeCompare(b.scheduledTime ?? '24:00')),
+    }));
+    const count = days.reduce((sum, day) => sum + day.items.length, 0);
+    find('calendar-summary').textContent = count ? plural(count, 'atividade no período', 'atividades no período')
+        : 'Nenhuma atividade com os filtros selecionados neste período.';
+    const key = `${calendarMode}-${dates[0]}`;
+    const changed = region.dataset.start !== key;
+    const { scrollTop, scrollLeft } = region;
+    const week = calendarMode === 'week' ? days.map(day => ({ ...day, blocks: layoutDay(day.items) })) : [];
+    region.replaceChildren(week.length ? renderCalendarWeek(week) : renderCalendarMonth(days));
+    region.dataset.start = key;
+    const firstHour = Math.min(8, ...days.flatMap(day => day.items.filter(item => item.scheduledTime)
+        .map(item => Math.floor(timeMinutes(item.scheduledTime) / 60))));
+    const hourHeight = region.querySelector('.slot')?.offsetHeight ?? 0;
+    region.scrollTop = changed ? Math.max(0, firstHour - 1) * hourHeight : scrollTop;
+    region.scrollLeft = changed ? 0 : scrollLeft;
+    renderShortActivities(week);
 }
 
 function renderAgenda() {
@@ -860,11 +1133,7 @@ function renderAgenda() {
     const changed = hours.dataset.date !== selectedDate;
     const offset = hours.scrollTop;
     const dayTasks = tasks.filter(task => task.scheduledDate === selectedDate);
-    const activities = [...routine.items, ...dayTasks];
-    const done = activities.filter(item => item.completed || item.state === 'DONE').length;
-    find('agenda-count').textContent = activities.length ? done + ' de ' + activities.length + ' atividades concluídas' : 'Dia livre';
-    const progress = find('planner-progress');
-    applyProgress(progress, progress.firstElementChild, activities.length ? 100 * done / activities.length : 0);
+    const activities = filterCalendarItems([...routine.items, ...dayTasks]);
     const grid = progressElement('div', null, 'planner-grid');
     grid.append(...Array.from({ length: 24 }, (_, index) => {
         const time = String(index).padStart(2, '0') + ':00';
@@ -884,33 +1153,8 @@ function renderAgenda() {
     marker.setAttribute('aria-hidden', 'true');
     track.append(marker);
     const blocks = layoutDay(activities);
-    let peak = 1;
-    for (const block of blocks) {
-        const { item, start, hitStart, duration, end, lane, columns } = block;
-        peak = Math.max(peak, columns);
-        const time = item.scheduledTime.slice(0, 5);
-        const name = item.title ?? item.name;
-        const button = progressElement('button', null, 'planner-event');
-        button.type = 'button';
-        button.dataset.kind = item.habitId != null ? 'habit' : 'task';
-        button.dataset.time = time;
-        button.style.top = dayOffset(hitStart);
-        button.style.height = dayOffset(end - hitStart);
-        button.style.left = `${lane / columns * 100}%`;
-        button.style.width = `${100 / columns}%`;
-        const surface = progressElement('span', null, 'planner-event-content');
-        const label = progressElement('span', null, 'planner-event-meta');
-        surface.append(progressElement('strong', name), label);
-        button.append(surface);
-        labelPlannerEvent(button, plannerState(item));
-        const line = progressElement('span', null, 'planner-event-duration');
-        line.style.top = `${(start - hitStart) / (end - hitStart) * 100}%`;
-        line.style.height = `max(2px, ${duration / (end - hitStart) * 100}%)`;
-        button.append(line);
-        button.addEventListener('click', () => openActivity(item));
-        track.append(button);
-    }
-    grid.style.setProperty('--planner-lanes', peak);
+    track.append(...blocks.map(block => plannerEvent(block, selectedDate)));
+    grid.style.setProperty('--planner-lanes', Math.max(1, ...blocks.map(block => block.columns)));
     grid.append(track);
     hours.replaceChildren(grid);
     if (hours.offsetWidth) hours.dataset.date = selectedDate;
@@ -920,19 +1164,23 @@ function renderAgenda() {
     const now = timeMinutes(dayClock.format(new Date()));
     const anchor = selectedDate === serverToday ? now : first;
     hours.scrollTop = changed ? Math.max(0, (anchor - 60) / 1440 * grid.offsetHeight) : offset;
-    const untimed = activities.filter(item => !item.scheduledTime);
-    for (const [id, group] of [['untimed', untimed], ['undated', tasks.filter(t => !t.scheduledDate)]]) {
-        find(id).replaceChildren(...group.map(agendaRow));
-        find(id + '-count').textContent = group.length;
-        find(id + '-empty').hidden = group.length > 0;
-    }
+    renderShortActivities([{ date: selectedDate, blocks }]);
+}
+
+function renderPlannerProgress() {
+    const activities = filterCalendarItems([...todayRoutine, ...tasks.filter(task => task.scheduledDate === serverToday)]);
+    const done = activities.filter(item => item.completed || item.state === 'DONE').length;
+    find('agenda-count').textContent = activities.length ? done + ' de ' + activities.length + ' atividades concluídas' : 'Nenhuma atividade para hoje';
+    const progress = find('planner-progress');
+    applyProgress(progress, progress.firstElementChild, activities.length ? 100 * done / activities.length : 0);
 }
 
 function renderTodayTasks({ agenda = true } = {}) {
     if (agenda) {
         if (!find('today-view').hidden && !find('agenda').hidden) {
-            renderAgenda();
-            renderUpcoming();
+            renderPlannerProgress();
+            if (calendarMode === 'day') renderAgenda();
+            else renderCalendarPeriod();
         }
         else delete find('hours').dataset.date;
     }
@@ -966,29 +1214,6 @@ function renderTodayTasks({ agenda = true } = {}) {
         return row;
     }));
     find('today-tasks-empty').hidden = visible.length > 0;
-}
-
-function renderUpcoming() {
-    const now = dayClock.format(new Date());
-    const end = shiftIsoDate(serverToday, 7);
-    const rows = [
-        ...[{ date: serverToday, items: todayRoutine }, ...upcoming].flatMap(({ date, items }) =>
-            items.filter(item => item.state === 'PENDING' && item.scheduledTime)
-                .map(item => ({ date, time: item.scheduledTime, title: item.name }))),
-        ...tasks.filter(task => !task.completed && task.scheduledDate && task.scheduledTime)
-            .map(task => ({ date: task.scheduledDate, time: task.scheduledTime, title: task.title })),
-    ].filter(({ date, time }) => date <= end && (date > serverToday || (date === serverToday && time.slice(0, 5) >= now)))
-        .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
-        .slice(0, 5);
-    find('upcoming-list').replaceChildren(...rows.map(({ date, time, title }) => {
-        const row = progressElement('li', null, 'planner-upcoming');
-        row.append(progressElement('span', `${formatCompactDate(date)} · ${time.slice(0, 5)}`, 'panel-meta'),
-            progressElement('strong', title));
-        return row;
-    }));
-    const status = find('upcoming-empty');
-    status.textContent = upcomingUnavailable ? 'Próximos hábitos indisponíveis.' : 'Nenhuma atividade com horário nos próximos 7 dias.';
-    status.hidden = !upcomingUnavailable && rows.length > 0;
 }
 
 function progressElement(tag, text, className) {
@@ -2122,14 +2347,33 @@ find('progress-filter').addEventListener('submit', (event) => {
     run(find('progress-submit'), loadProgress);
 });
 
-find('prev-day').addEventListener('click', () => run(find('prev-day'), () => loadTodayContext(shiftIsoDate(selectedDate, -1))));
-find('next-day').addEventListener('click', () => run(find('next-day'), () => loadTodayContext(shiftIsoDate(selectedDate, 1))));
-find('go-today').addEventListener('click', () => run(find('go-today'), () => loadTodayContext(serverToday)));
+function navigateCalendar(direction) {
+    const mode = find('agenda').hidden ? 'day' : calendarMode;
+    const date = shiftCalendarDate(mode, selectedCalendarDate(), direction);
+    const [earliest, latest] = calendarBounds();
+    const target = date < earliest ? earliest : date > latest ? latest : date;
+    return find('agenda').hidden ? loadTodayContext(target) : loadCalendarPeriod(mode, target);
+}
+
+find('prev-day').addEventListener('click', () => run(null, () => navigateCalendar(-1)));
+find('next-day').addEventListener('click', () => run(null, () => navigateCalendar(1)));
+find('go-today').addEventListener('click', () => run(null, () => find('agenda').hidden
+    ? loadTodayContext('') : loadCalendarPeriod('day', '')));
 find('routine-date').addEventListener('change', (event) => {
     const value = event.target.value;
-    event.target.value = selectedDate;
-    if (value) run(event.target, () => loadTodayContext(value));
+    const valid = event.target.validity.valid;
+    event.target.value = selectedCalendarDate();
+    if (!value) return;
+    if (!valid) return notice('Data fora do período permitido.', true);
+    run(event.target, () => find('agenda').hidden ? loadTodayContext(value) : loadCalendarPeriod(calendarMode, value));
 });
+document.querySelectorAll('[data-calendar-mode]').forEach(button => {
+    button.addEventListener('click', () => {
+        const mode = button.dataset.calendarMode;
+        if (mode !== calendarMode) run(button, () => loadCalendarPeriod(mode, selectedCalendarDate()));
+    });
+});
+['calendar-tasks', 'calendar-habits'].forEach(id => find(id).addEventListener('change', () => renderTodayTasks()));
 find('go-create-habit').addEventListener('click', () => { if (!busy) run(null, () => openView('habits')); });
 find('open-tasks').addEventListener('click', () => { if (!busy) run(null, () => openView('tasks')); });
 find('open-goals').addEventListener('click', () => { if (!busy) run(null, () => openView('goals')); });
@@ -2138,8 +2382,9 @@ find('open-exercises').addEventListener('click', () => { if (!busy) run(null, ()
 
 todayWaterButtons.forEach((button) => button.addEventListener('click', () => run(button, async () => {
     const amountMl = Number(button.dataset.todayWater);
-    await request('/api/hydration/entries', { method: 'POST', body: { date: selectedDate, amountMl } });
-    todayHydration = await request(`/api/hydration?date=${encodeURIComponent(selectedDate)}`);
+    const date = todayHydration.date;
+    await request('/api/hydration/entries', { method: 'POST', body: { date, amountMl } });
+    todayHydration = await request(`/api/hydration?date=${encodeURIComponent(date)}`);
     renderTodayHydration();
     notice(`${formatMl(amountMl)} adicionados.`);
 })));
@@ -2176,11 +2421,9 @@ taskForm.addEventListener('submit', (event) => {
         renderTodayTasks();
         if (quick) find('agenda-title').focus({ preventScroll: true });
         if (!quick) find('task-title').focus();
-        else if (task.scheduledDate === selectedDate && task.scheduledTime) {
+        else if (calendarMode === 'day' && task.scheduledDate === selectedDate && task.scheduledTime) {
             const hours = find('hours');
             hours.scrollTop = Math.max(0, (timeMinutes(task.scheduledTime) - 30) / 1440 * hours.firstElementChild.offsetHeight);
-        } else if (!task.scheduledDate || task.scheduledDate === selectedDate) {
-            if (!task.scheduledDate) find('undated').parentElement.open = true;
         }
         notice(isNew ? 'Tarefa adicionada.' : 'Tarefa atualizada.');
     });

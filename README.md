@@ -6,11 +6,11 @@ Sistema de gestão de hábitos, tarefas, metas e rotina pessoal, desenvolvido pr
 
 ## Status do projeto
 
-Na agenda híbrida da KR-016.1, escolha um horário na grade ou use **+ Nova tarefa**. Selecione um bloco para abrir as ações da atividade. O painel reúne progresso, atividades sem horário, próximas atividades e hidratação. A agenda recebeu aprovação funcional e visual de Gustavo.
+Na **Visão Geral**, alterne entre **Dia**, **Semana** e **Mês** e filtre tarefas e hábitos. Selecione um horário na grade diária ou semanal para preencher o formulário de tarefa ou abra um bloco para acessar as ações da atividade. Hidratação e Progresso de hoje ficam acima do calendário. Tarefas sem horário ou data continuam disponíveis no módulo **Tarefas**.
 
 [Design System e navegação da KR-013.1](docs/DESIGN_SYSTEM.md)
 
-Gustavo aprovou a identidade visual e a agenda diária da KR-013 para o MVP. A instância local foi atualizada com a V5. O protótipo de console da fase de fundamentos de Java está em `src/br`. [Status e validações pendentes](docs/PROJECT_STATUS.md)
+Gustavo aprovou o calendário integrado, a escala temporal e o novo layout da Visão Geral. O protótipo de console da fase de fundamentos de Java está em `src/br`. [Status e evidências](docs/PROJECT_STATUS.md)
 
 ## Sobre o projeto
 

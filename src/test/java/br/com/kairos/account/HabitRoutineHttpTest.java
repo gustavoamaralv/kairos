@@ -147,6 +147,37 @@ class HabitRoutineHttpTest {
     }
 
     @Test
+    void calendarioEmLotePreservaOcorrenciasEIsolaContas() throws Exception {
+        String path = "/api/routine/range?from=2026-12-21&to=2026-12-27";
+        assertThat(new Browser().get(path).statusCode()).isEqualTo(401);
+        Browser owner = signedIn("habito.alfa");
+        Browser other = signedIn("habito.beta");
+        var token = owner.token();
+        var created = owner.send("POST", "/api/habits", """
+                {"name":"Calendário em lote","startDate":"2026-12-21","frequency":"WEEKLY","weekdays":[1,3]}
+                """, token, Browser.JSON);
+        assertThat(created.statusCode()).isEqualTo(201);
+        long id = read(created).path("id").asLong();
+        assertThat(owner.send("PATCH", "/api/habits/" + id + "/occurrences/2026-12-21",
+                """
+                {"completed":true}
+                """, token, Browser.JSON).statusCode()).isEqualTo(200);
+        var response = owner.get(path);
+        assertThat(response.statusCode()).isEqualTo(200);
+        var week = read(response);
+        assertThat(week.size()).isEqualTo(7);
+        assertThat(week.get(0).path("date").asString()).isEqualTo("2026-12-21");
+        assertThat(week.get(6).path("date").asString()).isEqualTo("2026-12-27");
+        assertThat(itemState(week.get(0), id)).isEqualTo("DONE");
+        assertThat(hasItem(week.get(1), id)).isFalse();
+        assertThat(itemState(week.get(2), id)).isEqualTo("PENDING");
+        assertThat(hasItem(read(other.get(path)).get(0), id)).isFalse();
+        assertThat(owner.get("/api/routine/range?from=2026-12-21&to=2026-12-20").statusCode()).isEqualTo(400);
+        assertThat(owner.get("/api/routine/range?from=2026-12-01&to=2027-01-12").statusCode()).isEqualTo(400);
+        assertThat(read(owner.get("/api/routine/range?from=2027-12-22&to=2027-12-28")).size()).isEqualTo(1);
+    }
+
+    @Test
     void rotinaDiariaFusoHorarioIndependenciaEDuplicidade() throws Exception {
         Browser owner = signedIn("habito.alfa");
         var token = owner.token();

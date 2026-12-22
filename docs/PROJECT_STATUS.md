@@ -8,9 +8,9 @@
 | Desenvolvedor | Gustavo Amaral |
 | Última atualização | 22/12/2026 |
 | Fase atual | MVP web para uso pessoal |
-| Atividade atual | KR-016.1 — Agenda diária híbrida |
-| Etapa atual | Concluída |
-| Situação | Agenda aprovada por Gustavo, integrada à `main` e disponível na instância local. JAR e respostas HTTP verificados. [Evidências](HANDOFF.md) |
+| Atividade atual | KR-016.2 — Calendário integrado |
+| Etapa atual | Aprovação e validação concluídas |
+| Situação | Gustavo aprovou o calendário, a escala temporal e os resumos compactos. O JAR foi validado em PostgreSQL descartável. [Evidências](HANDOFF.md) |
 
 ## 2. Ambiente de desenvolvimento
 
@@ -433,7 +433,7 @@ Não foi necessário modificar a codificação desse arquivo.
 
 ## 11. Próxima atividade
 
-A KR-016.1 foi aprovada. O banco pessoal segue com o esquema da V6 e a KR-015 fica suspensa. O KAIROS segue exclusivamente local.
+As próximas entregas do calendário estão no [roadmap](ROADMAP.md). A KR-015 fica suspensa.
 
 ## 12. Manutenção deste documento
 
