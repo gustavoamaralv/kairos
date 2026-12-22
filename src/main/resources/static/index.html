@@ -116,7 +116,7 @@
                     <p id="calendar-summary" class="panel-meta" role="status" hidden></p>
                     <div id="calendar-period" tabindex="0" role="region" aria-label="Calendário do período" hidden></div>
                     <details id="planner-short" hidden>
-                        <summary>Atividades breves ou sem duração</summary>
+                        <summary>Atividades breves, sem duração ou sem horário</summary>
                         <div id="planner-short-list" class="calendar-entries"></div>
                     </details>
                 </section>
@@ -589,11 +589,15 @@
         </section>
     </main>
     <dialog id="planner-details" aria-labelledby="planner-details-title">
-        <div class="panel-header">
-            <h2 id="planner-details-title">Atividade</h2>
-            <form method="dialog"><button type="submit" class="quiet" autofocus>Fechar</button></form>
-        </div>
-        <ul id="planner-details-list" class="task-list"></ul>
+        <header class="activity-header">
+            <div>
+                <p id="planner-details-kind"></p>
+                <h2 id="planner-details-title">Atividade</h2>
+            </div>
+            <button id="close-activity" type="button" class="quiet" aria-label="Fechar painel" autofocus>×</button>
+        </header>
+        <div id="planner-details-list"></div>
+        <p id="activity-notice" role="alert" hidden></p>
     </dialog>
 
     <dialog id="task-dialog" aria-labelledby="form-title">

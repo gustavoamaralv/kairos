@@ -21,7 +21,7 @@ Cada fase deverá acrescentar conhecimentos técnicos e funcionalidades ao siste
 9. **KR-016.2 — Calendário integrado.** Dia, semana e mês com navegação, filtros e ações existentes. Aprovada.
 10. **KR-016.2A — Escala temporal do calendário.** Correção da posição, da altura e das sobreposições nas grades diária e semanal. Aprovada.
 11. **KR-016.2B — Espaço da Visão Geral.** Calendário em largura integral e resumos compactos acima da grade. Aprovada.
-12. **KR-016.3 — Painel contextual de ações.** Planejada para reunir as ações da atividade em um menu contextual.
+12. **KR-016.3 — Menu contextual de atividades.** Aprovada funcional e visualmente.
 13. **KR-016.4 — Estados, motivos e histórico de tarefas.** Planejada para incluir novos estados, histórico, questionário e dashboard de motivos.
 14. **Reagendamento no calendário.** Planejado com arrastar e soltar, observação opcional e escolha explícita entre reagendar uma ocorrência individual ou alterar a recorrência de um hábito.
 
@@ -314,7 +314,7 @@ Durante todas as fases:
 | KR-016.2 | Calendário integrado | Aprovada e validada |
 | KR-016.2A | Escala temporal do calendário | Aprovada e validada |
 | KR-016.2B | Espaço da Visão Geral | Aprovada e validada |
-| KR-016.3 | Painel contextual de ações | Planejada |
+| KR-016.3 | Menu contextual de atividades | Aprovada funcional e visualmente |
 | KR-016.4 | Estados, motivos e histórico de tarefas | Planejada |
 
 Os identificadores históricos `TK-000` a `TK-008` são preservados para rastreabilidade do histórico do projeto. A partir da conclusão da `TK-008`, todas as novas atividades passam a utilizar o prefixo `KR` (ex.: `KR-009`, `KR-010`). A `TK-007` permanece com seu identificador original até sua conclusão formal, pois já se encontrava em andamento no momento da migração.

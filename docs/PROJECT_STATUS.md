@@ -8,9 +8,9 @@
 | Desenvolvedor | Gustavo Amaral |
 | Última atualização | 22/12/2026 |
 | Fase atual | MVP web para uso pessoal |
-| Atividade atual | KR-016.2 — Calendário integrado |
-| Etapa atual | Aprovação e validação concluídas |
-| Situação | Gustavo aprovou o calendário, a escala temporal e os resumos compactos. O JAR foi validado em PostgreSQL descartável. [Evidências](HANDOFF.md) |
+| Atividade atual | KR-016.3 — Menu contextual de atividades |
+| Etapa atual | Aprovação funcional e visual concluída |
+| Situação | Gustavo aprovou o menu contextual. Os testes da entrega foram reaproveitados na consolidação, que preservou as seis migrações e o backend byte a byte. [Evidências](HANDOFF.md) |
 
 ## 2. Ambiente de desenvolvimento
 

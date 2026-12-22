@@ -292,13 +292,49 @@ button { transition: background-color .15s ease; }
 #planner-short { margin-top: 12px; color: var(--accent); }
 #planner-short summary { cursor: pointer; padding: 8px 0; }
 #planner-short-list .calendar-entry { min-height: 44px; }
-#planner-details .task[data-state="LATE"] .task-meta { color: var(--missed-ink); }
 #day-extras { grid-column: 1 / -1; }
 #day-extras > summary { padding: 12px 0; color: var(--accent); font-weight: 600; }
 #task-dialog, #planner-details { width: min(430px, calc(100% - 24px)); max-height: 94svh; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); }
-#planner-details { padding: 16px; }
-#planner-details .task { background: var(--surface); }
-#planner-details::backdrop, #task-dialog::backdrop { background: rgb(0 0 0 / .72); }
+#planner-details {
+    position: fixed; inset: var(--activity-top, 12px) auto auto var(--activity-left, 12px);
+    margin: 0; width: min(344px, calc(100% - 24px));
+    max-height: calc(100dvh - 24px); padding: 14px; overscroll-behavior: contain;
+    border-color: #473367; box-shadow: 0 12px 40px #0009;
+}
+#planner-details::backdrop { background: rgb(0 0 0 / .34); }
+#task-dialog::backdrop { background: rgb(0 0 0 / .72); }
+.activity-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.activity-header h2 { margin: 0 0 12px; font-size: 1.18rem; overflow-wrap: anywhere; }
+#planner-details-kind { margin: 0 0 4px; color: var(--accent); font-size: .76rem; }
+#close-activity { flex: none; width: 40px; height: 40px; font-size: 1.35rem; padding: 0; }
+.activity-facts {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px;
+    padding: 10px; margin: 0 0 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+}
+.activity-facts dt { color: var(--muted); font-size: .72rem; }
+.activity-facts dd { margin: 2px 0 0; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.activity-facts [data-state="DONE"], .activity-success { color: var(--success); }
+.activity-facts :is([data-state="LATE"], [data-state="MISSED"]), .activity-attention { color: #FDBA74; }
+.activity-danger, #activity-notice { color: var(--missed-ink); }
+.activity-actions, .activity-series { display: grid; gap: 4px; }
+.activity-series { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.activity-series p { margin: 0 8px; font-size: .76rem; }
+.activity-action {
+    display: flex; align-items: center; gap: 10px; min-height: 40px;
+    padding: 5px 8px; border-color: transparent; background: transparent; text-align: start;
+}
+.activity-action:hover { background: var(--selected); }
+.activity-icon { width: 18px; text-align: center; color: var(--accent); }
+.activity-action:is(.activity-success, .activity-attention, .activity-danger) .activity-icon { color: inherit; }
+.activity-picker .calendar-entry { min-height: 44px; }
+#activity-notice { margin: 8px 0 0; }
+@media (max-width: 640px) {
+    #planner-details {
+        inset: auto 12px max(12px, env(safe-area-inset-bottom));
+        width: auto; max-width: 430px; margin-inline: auto;
+    }
+    .activity-action, #close-activity { min-height: 44px; }
+}
 #task-dialog form { border: 0; }
 #task-dialog h2 { padding-right: 40px; }
 #close-task { position: absolute; top: 8px; right: 8px; font-size: 1.35rem; }
@@ -351,6 +387,8 @@ button { transition: background-color .15s ease; }
 .calendar-date, .calendar-entry { border: 0; }
 .calendar-date { font-size: .82rem; font-variant-numeric: tabular-nums; padding: 4px 7px; }
 .calendar-date[aria-current="date"] { color: #e1d5ff; background: #29203c; }
+.calendar-cell-count { min-width: 26px; min-height: 26px; padding: 2px 6px; color: #e1d5ff; background: #29203c; }
+.calendar-cell-count:focus-visible { outline-offset: -2px; }
 .calendar-date:hover, .calendar-entry:hover { background: #29203c; }
 .calendar-date:focus-visible, .calendar-entry:focus-visible { outline-offset: -2px; }
 .calendar-entries { display: grid; align-content: start; justify-items: stretch; min-width: 0; gap: 3px; }
@@ -370,6 +408,7 @@ button { transition: background-color .15s ease; }
     .calendar-cell { padding: 3px 1px; }
     .calendar-cell-heading { flex-direction: column; }
     .calendar-cell .calendar-date { min-height: 32px; }
+    .calendar-cell-count { min-width: 32px; }
     .calendar-cell .calendar-entries { display: none; }
 }
 

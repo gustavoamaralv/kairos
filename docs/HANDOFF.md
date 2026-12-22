@@ -1,5 +1,17 @@
 # Continuidade do KAIROS
 
+## KR-016.3 — Menu contextual de atividades
+
+- Início em `feat/kr0163-activity-menu`, a partir de `a22f83a`, com árvore limpa, `main` e `origin/main` locais na mesma revisão e exclusividade de escrita confirmada por Gustavo.
+- Checkpoint de implementação. O diálogo usa os mesmos fluxos de conclusão e edição das tarefas e da rotina. A contagem no mês abre as atividades da data, inclusive na grade compacta, e as atividades sem horário aparecem na lista complementar do dia.
+- Validação técnica. Sete testes Node e 13 testes HTTP com H2 em memória passaram, sem falhas ou testes ignorados. No Chrome headless, foram verificados os fluxos de dia, semana e mês em 1440, 390 e 320 px, incluindo teclado, fechamento externo, cancelamento e confirmação de exclusão, reagendamento e conclusão e reabertura por data sem alterar a recorrência.
+- Gustavo aprovou a entrega funcional e visual. A prévia usa H2 volátil e cookie próprio. Capturas e roteiro de verificação no Chrome estão em `target/kr0163/`, fora do versionamento. Dispositivos físicos e leitores de tela seguem sem validação nesta sessão.
+- A consolidação reaproveitou os 13 testes HTTP, os sete testes Node e os fluxos Chrome do frontend aprovado. A comparação do JAR candidato com o instalado verificou 345 entradas. Somente os três arquivos estáticos mudaram. V1 a V6, classes, dependências e configurações mantiveram os bytes. Como o backend ficou idêntico, a suíte completa em PostgreSQL foi dispensada. SHA-256 do candidato: `15C8B53FE461D3947035DDA9845C8DA414AAC63707420D5E5E0DCDC9FEB2BBCA`.
+- Consolidação interrompida na inicialização isolada. O Hibernate recebeu `ZipException: invalid entry size` ao ler o JAR candidato. O JAR instalado manteve o SHA-256 anterior. A instância pessoal respondeu 200 na página inicial e no endpoint CSRF e 401 sem sessão em tarefas, hábitos e rotina. Commit, integração, push e atualização local continuam pendentes.
+- Na retomada, o Maven 3.10.3 executou `mvn -o -DskipTests package` em uma cópia exclusiva de `pom.xml` e `src`, com Java 21. Antes do build, cada SQL da cópia foi comparado com o JAR instalado, normalizando somente CRLF/LF para a comparação. Confirmada a igualdade, os bytes publicados de V1 a V6 foram copiados para os recursos da cópia. O objetivo `spring-boot:repackage` gerou o executável diretamente.
+- Para reproduzir, valide o JAR original com `jar --validate`, leia o inventário do executável com `jar tf` e compare os hashes de cada arquivo interno com o JAR anterior. Confira os estáticos contra as fontes revisadas. O executável segue o layout Spring Boot, com classes sob `BOOT-INF/classes`, que o validador de JAR convencional reporta como incompatível com o nome interno das classes. A leitura completa e a inicialização isolada testam o executável no layout correto.
+- O empacotamento oficial preservou 302 dos 305 arquivos internos byte a byte, incluindo as seis migrações e as configurações. As três diferenças foram os estáticos aprovados. O JAR iniciou em H2 descartável, aplicou V1 a V6 e retornou 200 nas rotas públicas verificadas e 401 nas privadas sem sessão. SHA-256 `30897D73021B9C007B1D51AEC36DE83981CF98BAC9E7D960C345FFE1B5A89161`. A falha anterior estava na estrutura do arquivo após a atualização manual das entradas. O fluxo Maven/Spring Boot evita essa etapa.
+
 ## Consolidação da KR-016.2
 
 - Gustavo aprovou funcional e visualmente a KR-016.2, a KR-016.2A e a KR-016.2B. A consolidação reutilizou as capturas registradas nas três entregas.

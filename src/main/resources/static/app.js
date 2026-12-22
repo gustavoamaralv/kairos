@@ -155,9 +155,10 @@ async function request(path, { method = 'GET', body } = {}) {
 }
 
 function notice(message = '', error = false) {
-    const element = find(taskDialog.open ? 'dialog-error' : 'notice');
+    const element = find(taskDialog.open ? 'dialog-error' : activityDialog.open ? 'activity-notice' : 'notice');
     element.textContent = message;
     element.classList.toggle('error', error);
+    if (element.id === 'activity-notice') element.hidden = !message;
 }
 
 function parseIsoDate(iso) {
@@ -233,9 +234,10 @@ function applyProgress(track, fill, percentage) {
 }
 
 function showLogin() {
-    find('planner-details').close();
+    closeActivity();
     closeQuickTask();
-    for (const id of ['hours', 'planner-details-list']) find(id).replaceChildren();
+    for (const id of ['hours', 'planner-details-list', 'planner-details-title',
+        'planner-details-kind', 'activity-notice']) find(id).replaceChildren();
     delete find('hours').dataset.date;
     csrf = undefined;
     closeReflection();
@@ -589,7 +591,7 @@ function renderRoutine() {
     renderTodayTasks();
 }
 
-function renderRoutineItem(item, isFuture, inAgenda = false, date = selectedDate) {
+function renderRoutineItem(item, isFuture, date = selectedDate) {
     const row = find('routine-template').content.firstElementChild.cloneNode(true);
     row.querySelector('h3').textContent = item.name;
     const badge = row.querySelector('.state-badge');
@@ -615,19 +617,7 @@ function renderRoutineItem(item, isFuture, inAgenda = false, date = selectedDate
         const isDone = item.state === 'DONE';
         toggle.textContent = isDone ? 'Reabrir' : 'Realizar';
         toggle.setAttribute('aria-label', `${toggle.textContent} ${item.name}`);
-        toggle.addEventListener('click', () => run(toggle, async () => {
-            const updated = await request(`/api/habits/${item.habitId}/occurrences/${date}`, {
-                method: 'PATCH', body: { completed: !isDone },
-            });
-            if (inAgenda && calendarMode !== 'day') {
-                await loadCalendarPeriod(calendarMode, calendarDate);
-            } else await loadTodayContext(date);
-            if (historyHabitId === item.habitId) {
-                await loadHistory(item.habitId);
-            }
-            if (inAgenda) find('agenda-title').focus({ preventScroll: true });
-            notice(updated.state === 'DONE' ? 'Hábito marcado como realizado.' : 'Ocorrência reaberta.');
-        }));
+        toggle.addEventListener('click', () => run(toggle, async () => notice(await toggleOccurrence(item, date))));
     }
 
     const historyBtn = row.querySelector('.routine-history');
@@ -638,6 +628,16 @@ function renderRoutineItem(item, isFuture, inAgenda = false, date = selectedDate
     }));
 
     return row;
+}
+
+async function toggleOccurrence(item, date, inCalendar = false) {
+    const updated = await request(`/api/habits/${item.habitId}/occurrences/${date}`, {
+        method: 'PATCH', body: { completed: item.state !== 'DONE' },
+    });
+    if (inCalendar && calendarMode !== 'day') await loadCalendarPeriod(calendarMode, calendarDate);
+    else await loadTodayContext(date);
+    if (historyHabitId === item.habitId) await loadHistory(item.habitId);
+    return updated.state === 'DONE' ? 'Hábito marcado como realizado.' : 'Ocorrência reaberta.';
 }
 
 function renderTodayHydration() {
@@ -705,7 +705,7 @@ const taskDialog = find('task-dialog');
 const taskHome = taskForm.parentElement;
 let draft;
 
-function openQuickTask(time = '', task = null, date = selectedCalendarDate()) {
+function openQuickTask(time = '', task = null, date = selectedCalendarDate(), focusId = 'task-title') {
     if (busy) return;
     draft = { id: editingTaskId, fields: [...taskForm.querySelectorAll('input, textarea')].map(field => field.value) };
     resetTaskEditor();
@@ -717,7 +717,7 @@ function openQuickTask(time = '', task = null, date = selectedCalendarDate()) {
     }
     find('dialog-error').textContent = '';
     taskDialog.showModal();
-    find('task-title').focus();
+    find(focusId).focus();
 }
 
 function closeQuickTask() {
@@ -822,39 +822,145 @@ function layoutDay(items) {
     return blocks;
 }
 
-function agendaRow(item, date = selectedDate) {
-    const habit = item.habitId != null;
-    const row = habit ? renderRoutineItem(item, date > serverToday, true, date) : renderTask(item, true);
-    row.classList.add(habit ? 'recurring' : 'one-off');
-    row.dataset.state = plannerState(item);
-    const meta = row.querySelector('.task-meta');
-    meta.textContent = (habit ? 'Hábito' : 'Tarefa') + (meta.textContent ? ' · ' + meta.textContent : '');
-    if (habit) {
-        if (item.habitStatus !== 'ARCHIVED') {
-            const edit = progressElement('button', 'Editar', 'quiet');
-            edit.type = 'button';
-            edit.setAttribute('aria-label', 'Editar hábito ' + item.name);
-            edit.addEventListener('click', () => run(edit, async () => {
-                await openView('habits');
-                const source = habits.find(h => h.id === item.habitId);
-                if (source && source.status !== 'ARCHIVED') editHabit(source);
-            }));
-            row.querySelector('.task-actions').append(edit);
-        }
-    }
-    return row;
+const activityDialog = find('planner-details');
+let activityTrigger;
+
+function positionActivity() {
+    if (!activityDialog.open || !activityTrigger?.isConnected) return;
+    const rect = activityTrigger.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = activityDialog;
+    const { clientWidth, clientHeight } = document.documentElement;
+    const left = Math.max(12, Math.min(rect.left, clientWidth - width - 12));
+    const preferredTop = rect.bottom + height + 20 <= clientHeight ? rect.bottom + 8 : rect.top - height - 8;
+    const top = Math.max(12, Math.min(preferredTop, clientHeight - height - 12));
+    activityDialog.style.setProperty('--activity-left', `${left}px`);
+    activityDialog.style.setProperty('--activity-top', `${top}px`);
 }
 
-function openActivity(item, date = selectedDate) {
+function showActivity(trigger, kind, title, content) {
+    find('planner-details-kind').textContent = kind;
+    find('planner-details-title').textContent = title;
+    find('planner-details-list').replaceChildren(content);
+    find('activity-notice').hidden = true;
+    if (!activityDialog.open) {
+        activityTrigger = trigger;
+        activityDialog.showModal();
+    }
+    activityDialog.scrollTop = 0;
+    find('close-activity').focus({ preventScroll: true });
+    positionActivity();
+}
+
+function closeActivity() {
+    if (!activityDialog.open) return;
+    activityDialog.close();
+    const target = activityTrigger?.isConnected ? activityTrigger : find('agenda-title');
+    target.focus({ preventScroll: true });
+    activityTrigger = null;
+}
+
+find('close-activity').addEventListener('click', closeActivity);
+activityDialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    closeActivity();
+});
+function isActivityBackdrop(event) {
+    if (event.target !== activityDialog) return false;
+    const { left, right, top, bottom } = activityDialog.getBoundingClientRect();
+    return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+}
+let activityPointerOutside = false;
+activityDialog.addEventListener('pointerdown', event => { activityPointerOutside = isActivityBackdrop(event); });
+activityDialog.addEventListener('click', event => {
+    if (activityPointerOutside && isActivityBackdrop(event)) closeActivity();
+});
+window.addEventListener('resize', positionActivity);
+
+function activityEnd(item) {
+    if (!item.scheduledTime || item.durationMinutes == null) return '—';
+    const end = timeMinutes(item.scheduledTime) + item.durationMinutes;
+    const hours = String(Math.floor(end / 60) % 24).padStart(2, '0');
+    const minutes = String(end % 60).padStart(2, '0');
+    return `${hours}:${minutes}${end >= 1440 ? ' (+1 dia)' : ''}`;
+}
+
+function activityAction(list, label, icon, tone, handler) {
+    const button = progressElement('button', null, `quiet activity-action ${tone}`);
+    button.type = 'button';
+    const mark = progressElement('span', icon, 'activity-icon');
+    mark.setAttribute('aria-hidden', 'true');
+    button.append(mark, progressElement('span', label));
+    button.addEventListener('click', () => handler(button));
+    list.append(button);
+}
+
+function openActivity(item, date, trigger) {
     if (busy) return;
-    const dialog = find('planner-details');
-    const row = agendaRow(item, date);
-    find('planner-details-title').textContent = formatFullDate(date);
-    row.querySelector('.task-actions').addEventListener('click', event => {
-        if (event.target.closest('button:not(:disabled)')) dialog.close();
-    }, { capture: true });
-    find('planner-details-list').replaceChildren(row);
-    dialog.showModal();
+    const habit = item.habitId != null;
+    const state = plannerState(item);
+    const content = document.createDocumentFragment();
+    const facts = progressElement('dl', null, 'activity-facts');
+    const values = [
+        ['Início', item.scheduledTime?.slice(0, 5) ?? 'Sem horário'],
+        ['Fim', activityEnd(item)],
+        ['Duração', item.durationMinutes == null ? 'Sem duração' : `${item.durationMinutes} min`],
+        ['Estado', plannerStateLabel(habit, state)],
+    ];
+    for (const [label, value] of values) {
+        const fact = progressElement('div');
+        const detail = progressElement('dd', value);
+        if (label === 'Estado') detail.dataset.state = state;
+        fact.append(progressElement('dt', label), detail);
+        facts.append(fact);
+    }
+    const actions = progressElement('div', null, 'activity-actions');
+    content.append(facts, actions);
+    const mutate = (button, operation) => run(button, async () => {
+        const message = await operation();
+        closeActivity();
+        notice(message);
+    });
+    if (habit) {
+        if (date <= serverToday && (item.scheduled || state === 'DONE')) {
+            activityAction(actions, state === 'DONE' ? 'Reabrir ocorrência' : 'Concluir ocorrência',
+                state === 'DONE' ? '↶' : '✓', state === 'DONE' ? 'activity-attention' : 'activity-success',
+                button => mutate(button, () => toggleOccurrence(item, date, true)));
+        }
+        if (item.habitStatus !== 'ARCHIVED') {
+            const series = progressElement('div', null, 'activity-series');
+            const description = progressElement('p', 'Afeta a programação do hábito.', 'panel-meta');
+            series.append(description);
+            activityAction(series, 'Editar recorrência', '↻', '', button => {
+                if (busy) return;
+                closeActivity();
+                run(button, async () => {
+                    await openView('habits');
+                    const source = habits.find(h => h.id === item.habitId);
+                    if (source && source.status !== 'ARCHIVED') editHabit(source);
+                    else notice('A recorrência já não está disponível para edição.', true);
+                });
+            });
+            series.querySelector('button').setAttribute('aria-describedby', 'activity-series-description');
+            description.id = 'activity-series-description';
+            content.append(series);
+        }
+    } else {
+        activityAction(actions, item.completed ? 'Reabrir' : 'Concluir', item.completed ? '↶' : '✓',
+            item.completed ? 'activity-attention' : 'activity-success',
+            button => mutate(button, () => toggleTask(item)));
+        const edit = focusId => {
+            if (busy) return;
+            closeActivity();
+            openQuickTask('', item, date, focusId);
+        };
+        activityAction(actions, 'Editar', '✎', '', () => edit('task-title'));
+        activityAction(actions, 'Reagendar', '↻', '', () => edit('task-date'));
+        activityAction(actions, 'Excluir', '×', 'activity-danger', button => {
+            if (!busy && confirmTaskDeletion(item)) mutate(button, () => deleteTask(item));
+        });
+    }
+    showActivity(trigger, `${habit ? 'Ocorrência de hábito' : 'Tarefa'} · ${formatFullDate(date)}`,
+        item.title ?? item.name, content);
 }
 
 function plannerEvent(block, date) {
@@ -883,11 +989,12 @@ function plannerEvent(block, date) {
     surface.append(progressElement('strong', name), label);
     button.append(surface);
     labelPlannerEvent(button, plannerState(item));
-    button.addEventListener('click', () => openActivity(item, date));
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.addEventListener('click', () => openActivity(item, date, button));
     return button;
 }
 
-function renderShortActivities(days) {
+function renderShortActivities(days, untimed = []) {
     const panel = find('planner-short');
     const rows = days.flatMap(({ date, blocks }) => blocks
         .filter(block => block.duration < 15)
@@ -896,6 +1003,7 @@ function renderShortActivities(days) {
             if (days.length > 1) button.prepend(progressElement('span', formatCompactDate(date), 'calendar-entry-time'));
             return button;
         }));
+    rows.push(...untimed.map(item => calendarEntry(item, days[0].date)));
     panel.hidden = rows.length === 0;
     find('planner-short-list').replaceChildren(...rows);
 }
@@ -1013,7 +1121,8 @@ function calendarEntry(item, date) {
     button.dataset.state = plannerState(item);
     button.title = `${time} · ${name} · ${plannerStateLabel(habit, button.dataset.state)}`;
     button.setAttribute('aria-label', `${button.title}, ${habit ? 'hábito' : 'tarefa'}, ${formatCompactDate(date)}`);
-    button.addEventListener('click', () => openActivity(item, date));
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.addEventListener('click', () => openActivity(item, date, button));
     if (item.scheduledTime) button.prepend(progressElement('span', time, 'calendar-entry-time'));
     return button;
 }
@@ -1040,8 +1149,16 @@ function renderCalendarMonth(days) {
         const number = String(parseIsoDate(date).getUTCDate());
         heading.append(calendarDateButton(date, number, enabled, items.length));
         if (items.length) {
-            const count = progressElement('span', String(items.length), 'calendar-cell-count');
-            count.setAttribute('aria-hidden', 'true');
+            const count = progressElement('button', String(items.length), 'calendar-cell-count');
+            count.type = 'button';
+            count.setAttribute('aria-haspopup', 'dialog');
+            count.setAttribute('aria-label', `Ver ${plural(items.length, 'atividade', 'atividades')} de ${formatFullDate(date)}`);
+            count.addEventListener('click', () => {
+                if (busy) return;
+                const list = progressElement('div', null, 'calendar-entries activity-picker');
+                list.append(...items.map(item => calendarEntry(item, date)));
+                showActivity(count, formatFullDate(date), 'Atividades do dia', list);
+            });
             heading.append(count);
         }
         cell.append(heading, calendarEntries(date, items, enabled, enabled ? 2 : items.length));
@@ -1164,7 +1281,7 @@ function renderAgenda() {
     const now = timeMinutes(dayClock.format(new Date()));
     const anchor = selectedDate === serverToday ? now : first;
     hours.scrollTop = changed ? Math.max(0, (anchor - 60) / 1440 * grid.offsetHeight) : offset;
-    renderShortActivities([{ date: selectedDate, blocks }]);
+    renderShortActivities([{ date: selectedDate, blocks }], activities.filter(item => !item.scheduledTime));
 }
 
 function renderPlannerProgress() {
@@ -1411,11 +1528,34 @@ function replaceTask(updated) {
     tasks = tasks.map((task) => task.id === updated.id ? updated : task);
 }
 
-function renderTask(task, inAgenda = false) {
+async function toggleTask(task) {
+    const updated = await request(`/api/tasks/${task.id}/completion`, {
+        method: 'PATCH', body: { completed: !task.completed },
+    });
+    replaceTask(updated);
+    renderTasks();
+    renderTodayTasks();
+    return updated.completed ? 'Tarefa concluída.' : 'Tarefa reaberta.';
+}
+
+function confirmTaskDeletion(task) {
+    return window.confirm(`Excluir “${task.title}”?`);
+}
+
+async function deleteTask(task) {
+    await request(`/api/tasks/${task.id}`, { method: 'DELETE' });
+    tasks = tasks.filter(item => item.id !== task.id);
+    if (editingTaskId === task.id) resetTaskEditor();
+    renderTasks();
+    renderTodayTasks();
+    return 'Tarefa excluída.';
+}
+
+function renderTask(task) {
     const row = find('task-template').content.firstElementChild.cloneNode(true);
     row.querySelector('h3').textContent = task.title;
-    const details = [inAgenda ? plannerStateLabel(false, plannerState(task)) : task.completed ? 'Concluída' : 'Pendente'];
-    if (!inAgenda) details.push(task.scheduledDate ? formatCompactDate(task.scheduledDate) : 'Sem data');
+    const details = [task.completed ? 'Concluída' : 'Pendente',
+        task.scheduledDate ? formatCompactDate(task.scheduledDate) : 'Sem data'];
     if (task.scheduledTime) details.push(task.scheduledTime.slice(0, 5));
     if (task.durationMinutes) details.push(`${task.durationMinutes} min`);
     row.querySelector('.task-meta').textContent = details.join(' · ');
@@ -1426,38 +1566,23 @@ function renderTask(task, inAgenda = false) {
     toggle.textContent = task.completed ? 'Reabrir' : 'Concluir';
     toggle.setAttribute('aria-label', `${toggle.textContent} ${task.title}`);
     toggle.addEventListener('click', () => run(toggle, async () => {
-        const updated = await request(`/api/tasks/${task.id}/completion`, {
-            method: 'PATCH', body: { completed: !task.completed },
-        });
-        replaceTask(updated);
-        renderTasks();
-        renderTodayTasks();
-        find(inAgenda ? 'agenda-title' : 'tasks-title').focus({ preventScroll: true });
-        notice(updated.completed ? 'Tarefa concluída.' : 'Tarefa reaberta.');
+        const message = await toggleTask(task);
+        find('tasks-title').focus({ preventScroll: true });
+        notice(message);
     }));
     const edit = row.querySelector('.edit');
     edit.setAttribute('aria-label', `Editar ${task.title}`);
     edit.addEventListener('click', () => {
-        if (busy) return;
-        if (inAgenda) openQuickTask('', task);
-        else editTask(task);
+        if (!busy) editTask(task);
     });
-    if (inAgenda) {
-        row.querySelector('.delete').remove();
-        return row;
-    }
     const remove = row.querySelector('.delete');
     remove.setAttribute('aria-label', `Excluir ${task.title}`);
     remove.addEventListener('click', () => {
-        if (busy || !window.confirm(`Excluir “${task.title}”?`)) return;
+        if (busy || !confirmTaskDeletion(task)) return;
         run(remove, async () => {
-            await request(`/api/tasks/${task.id}`, { method: 'DELETE' });
-            tasks = tasks.filter((item) => item.id !== task.id);
-            if (editingTaskId === task.id) resetTaskEditor();
-            renderTasks();
-            renderTodayTasks();
+            const message = await deleteTask(task);
             find('tasks-title').focus();
-            notice('Tarefa excluída.');
+            notice(message);
         });
     });
     return row;

@@ -4,6 +4,11 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-016.3 — Menu contextual de atividades
+
+- O calendário diário, semanal e mensal abre os detalhes de tarefas e ocorrências de hábitos. A contagem do mês dá acesso às atividades da data na grade compacta.
+- Tarefas podem ser concluídas, reabertas, editadas, reagendadas ou excluídas após confirmação. Concluir e reabrir um hábito afeta a data selecionada. A edição da recorrência abre o formulário de hábitos em um fluxo separado.
+
 ### KR-016.2B — Espaço da Visão Geral
 
 - Calendário em largura integral com Hidratação e Progresso de hoje acima da grade. O módulo Tarefas mantém o acesso às tarefas sem hora ou data.
