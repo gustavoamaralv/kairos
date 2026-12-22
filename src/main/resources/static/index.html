@@ -47,7 +47,7 @@
             <div class="workspace-heading">
                 <div class="heading-row">
                     <div>
-                        <h1 id="today-title" tabindex="-1">Visão geral</h1>
+                        <h1 id="today-title" tabindex="-1">Hoje</h1>
                         <p id="today-date-label" class="date-subtitle"></p>
                     </div>
                     <div class="date-controls" role="group" aria-label="Selecionar data da rotina">
@@ -72,27 +72,36 @@
                     <div class="heading-row">
                         <div>
                             <h2 id="agenda-title" tabindex="-1">Agenda diária</h2>
-                            <span id="agenda-count"></span>
                             <span id="now"></span>
                         </div>
                         <button type="button" class="primary" id="quick-task">+ Nova tarefa</button>
                     </div>
                     <div id="hours" tabindex="0" role="region" aria-label="Agenda por hora"></div>
-                    <details>
-                        <summary>Sem horário <span id="untimed-count"></span></summary>
-                        <ul id="untimed" class="task-list"></ul>
-                        <p id="untimed-empty">Nenhuma atividade sem horário neste dia.</p>
-                    </details>
-                    <details>
-                        <summary>Tarefas sem data <span id="undated-count"></span></summary>
-                        <ul id="undated" class="task-list"></ul>
-                        <p id="undated-empty">Todas as tarefas têm data.</p>
-                    </details>
                 </section>
-                <details id="day-extras">
-                    <summary>Resumos e ações rápidas</summary>
-                    <aside class="today-sidebar" aria-label="Resumos do dia">
-                        <section class="panel" aria-labelledby="today-hydration-title">
+                <aside id="planner-sidebar" aria-label="Planejamento do dia">
+                    <section aria-labelledby="planner-progress-title">
+                        <h2 id="planner-progress-title">Progresso do dia</h2>
+                        <p id="agenda-count" class="panel-meta"></p>
+                        <div id="planner-progress" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="planner-progress-title">
+                            <div class="progress-fill"></div>
+                        </div>
+                    </section>
+                    <section aria-labelledby="untimed-title">
+                        <h2 id="untimed-title">Sem horário <span id="untimed-count" class="panel-meta"></span></h2>
+                        <ul id="untimed" class="task-list"></ul>
+                        <p id="untimed-empty" class="panel-meta">Todas as atividades do dia têm horário.</p>
+                    </section>
+                    <details>
+                        <summary>Tarefas sem data <span id="undated-count" class="panel-meta"></span></summary>
+                        <ul id="undated" class="task-list"></ul>
+                        <p id="undated-empty" class="panel-meta">Todas as tarefas têm data.</p>
+                    </details>
+                    <section aria-labelledby="upcoming-title">
+                        <h2 id="upcoming-title">Próximas atividades</h2>
+                        <ul id="upcoming-list" class="compact-list"></ul>
+                        <p id="upcoming-empty" class="panel-meta"></p>
+                    </section>
+                        <section aria-labelledby="today-hydration-title">
                             <div class="panel-header">
                                 <h2 id="today-hydration-title">Hidratação</h2>
                                 <button id="open-hydration" type="button" class="quiet">Abrir</button>
@@ -108,7 +117,10 @@
                                 <button type="button" class="toggle quick-water" data-today-water="500">+500 ml</button>
                             </div>
                         </section>
-
+                </aside>
+                <details id="day-extras">
+                    <summary>Outros resumos e ações rápidas</summary>
+                    <div class="today-sidebar">
                         <section class="panel" aria-labelledby="today-goals-title">
                             <div class="panel-header">
                                 <h2 id="today-goals-title">Metas ativas</h2>
@@ -139,13 +151,7 @@
                             <ul id="today-tasks-list" class="compact-list"></ul>
                             <p id="today-tasks-empty" class="empty" hidden>Nenhuma tarefa cadastrada.</p>
                         </section>
-                        <section class="panel" aria-labelledby="upcoming-title">
-                            <h2 id="upcoming-title">Próximas atividades</h2>
-                            <p class="panel-meta">Hábitos nos próximos 7 dias e tarefas pendentes com horário.</p>
-                            <ul id="upcoming-list" class="compact-list"></ul>
-                            <p id="upcoming-empty" class="empty" hidden>Nenhuma atividade programada.</p>
-                        </section>
-                    </aside>
+                    </div>
                 </details>
             </div>
         </section>
@@ -580,6 +586,14 @@
             </div>
         </section>
     </main>
+    <dialog id="planner-details" aria-labelledby="planner-details-title">
+        <div class="panel-header">
+            <h2 id="planner-details-title">Atividade</h2>
+            <form method="dialog"><button type="submit" class="quiet" autofocus>Fechar</button></form>
+        </div>
+        <ul id="planner-details-list" class="task-list"></ul>
+    </dialog>
+
     <dialog id="task-dialog" aria-labelledby="form-title">
         <button type="button" id="close-task" aria-label="Fechar formulário">×</button>
         <p role="alert" id="dialog-error"></p>

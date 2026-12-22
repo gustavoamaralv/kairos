@@ -29,6 +29,6 @@ A KR-013.1 usa HTML semântico, CSS e JavaScript nativos. Os estilos compartilha
 
 Acima de 960 px, a barra lateral alterna entre 240 e 80 px. Em telas menores o menu abre no fluxo da página e fecha ao escolher um destino ou pressionar Escape dentro do cabeçalho. Manter aria-expanded no botão e aria-current no destino ativo.
 
-Visão geral prioriza a agenda em 24 faixas horárias. O destaque roxo identifica a hora atual. Ações de criação usam botões nativos e um diálogo com o formulário compartilhado de Tarefas. Atividades simultâneas ficam empilhadas por horário de início, com indicação textual de tipo e estado. Duração é metadado, sem bloqueio de horários.
+Hoje usa uma régua de 24 horas com a linha roxa na posição do horário atual. A grade permite criar tarefas pelo teclado no início de cada hora e por toque ou clique em intervalos de 15 minutos. Blocos simultâneos ocupam colunas e abrem o diálogo de atividade. O formulário compartilhado de Tarefas atende cadastro, edição e reagendamento.
 
-Os resumos e atalhos ficam em uma seção expansível. Minha rotina mantém os hábitos programados e compartilha a data com Visão geral. Os detalhes dos indicadores continuam disponíveis em Progresso.
+O painel reúne progresso, atividades sem horário, tarefas sem data, próximas atividades e hidratação. Em telas estreitas, aparece abaixo da linha do tempo. Metas, exercícios e atalhos de tarefas seguem em seção expansível. Minha rotina compartilha a data com Hoje, e os indicadores detalhados continuam disponíveis em Progresso.

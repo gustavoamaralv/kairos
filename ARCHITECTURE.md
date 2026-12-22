@@ -85,10 +85,12 @@ A leitura do FinanceControl foi limitada aos arquivos versionados acessíveis pe
 
 O FinanceControl referencia Java 25. O KAIROS usa Spring Boot 4.2.1 com `--release 21`. Os scripts Maven Wrapper vêm da distribuição Apache 3.3.4, com Maven 3.10.3 e checksum fixado. [Requisitos do Spring Boot](https://docs.spring.io/spring-boot/system-requirements.html) · [Apache Maven Wrapper](https://maven.apache.org/tools/wrapper/)
 
-## Agenda diária — KR-013.2
+## Agenda diária — KR-016.1
 
-A agenda abre com as tarefas e a rotina da data de referência. Os resumos e históricos secundários carregam sob demanda. A semana de exercícios começa na segunda-feira e usa datas de calendário delimitadas pelo dia informado pelo servidor, em `America/Sao_Paulo` na configuração padrão.
+A agenda renderiza tarefas e rotina assim que as duas consultas retornam. O navegador busca hidratação da data selecionada e próximos hábitos em paralelo para o painel lateral. Metas e exercícios permanecem sob demanda. A semana de exercícios começa na segunda-feira e usa datas de calendário delimitadas pelo dia informado pelo servidor, em `America/Sao_Paulo` na configuração padrão.
 
 A V5 adiciona task.scheduled_date como DATE opcional, sem valor padrão. O campo scheduledDate do JSON usa o formato AAAA-MM-DD. POST e PUT aceitam ausência ou null para uma tarefa sem data. PUT substitui os campos editáveis. PATCH de conclusão não altera a programação. A data de conclusão real continua indisponível.
 
 A agenda combina as tarefas do titular com as ocorrências devolvidas por /api/routine na data selecionada. A janela existente da rotina vai de 730 dias atrás a 366 dias à frente. Tarefas fora dessa janela continuam acessíveis em Tarefas. A hora destacada usa o relógio do navegador em America/Sao_Paulo, fuso padrão do servidor. Não há conversão de horário nas datas de calendário.
+
+O navegador posiciona os blocos por minuto e distribui intervalos sobrepostos em colunas reutilizáveis. A régua termina à meia-noite. Para eventos curtos ou sem duração, a área interativa tem pelo menos 24 px e a faixa lateral indica a duração disponível. Uma tarefa pendente passa a aparecer como atrasada após sua data ou horário programado. Os hábitos exibem o estado da ocorrência retornado pelo servidor. O painel conta as atividades concluídas da data selecionada e exibe até cinco próximas atividades com horário a partir do momento atual, incluindo os próximos sete dias.

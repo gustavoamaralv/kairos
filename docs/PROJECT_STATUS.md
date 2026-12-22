@@ -6,11 +6,11 @@
 |---|---|
 | Projeto | KAIROS (nome provisório; anteriormente denominado TIKADO) |
 | Desenvolvedor | Gustavo Amaral |
-| Última atualização | 21/12/2026 |
+| Última atualização | 22/12/2026 |
 | Fase atual | MVP web para uso pessoal |
-| Atividade atual | KR-014.3 — Validação integrada e publicação |
-| Etapa atual | Validação integrada concluída |
-| Situação | JAR, backup restaurado, V6 e disponibilidade da instância pessoal confirmados pelo operador. As verificações independentes usaram dados fictícios. [Evidências](HANDOFF.md) |
+| Atividade atual | KR-016.1 — Agenda diária híbrida |
+| Etapa atual | Aceitação funcional e visual concluída |
+| Situação | Agenda aprovada por Gustavo. Artefato local verificado e liberado para substituição do JAR. [Evidências](HANDOFF.md) |
 
 ## 2. Ambiente de desenvolvimento
 
@@ -433,7 +433,7 @@ Não foi necessário modificar a codificação desse arquivo.
 
 ## 11. Próxima atividade
 
-A próxima atividade prevista é a KR-015. A futura hospedagem requer verificação de TLS, restrição de acesso ao backend, limitação de login na borda, monitoramento e ensaio de recuperação na infraestrutura escolhida. [Operação segura](SECURITY_OPERATIONS.md)
+A KR-016.1 foi aprovada. O banco pessoal segue com o esquema da V6 e a KR-015 fica suspensa. O KAIROS segue exclusivamente local.
 
 ## 12. Manutenção deste documento
 

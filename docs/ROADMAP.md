@@ -16,7 +16,8 @@ Cada fase deverá acrescentar conhecimentos técnicos e funcionalidades ao siste
 4. **KR-012 — Dashboard, histórico e indicadores.** Visão consolidada de progresso, sequências e histórico comparativo.
 5. **KR-013 — Design e experiência do usuário.** Redesign com tema escuro de fundo preto, superfícies em tons escuros e roxos, identidade visual moderna e melhoria significativa da organização das informações e da experiência do usuário nos fluxos cotidianos, mantendo responsividade e acessibilidade (direcionamento definido por Gustavo após validação funcional da KR-010).
 6. **KR-014 — Qualidade e segurança.** Revisão aprofundada de testes, regressão, auditoria de segurança, dependências e privacidade.
-7. **KR-015 — Hospedagem.** Preparação operacional para execução fora do loopback, HTTPS, backup/restauração e monitoramento.
+7. **KR-015 — Hospedagem.** Suspensa. O KAIROS segue exclusivamente local.
+8. **KR-016.1 — Agenda diária híbrida.** Refinamento da tela Hoje com linha do tempo e painel diário. Aceitação funcional e visual concluída.
 
 ## 3. Fases do planejamento original
 
@@ -302,7 +303,8 @@ Durante todas as fases:
 | KR-012 | Dashboard, histórico e indicadores | Concluída com aceitação funcional inicial e instância local validada |
 | KR-013 | Design e experiência do usuário (tema escuro com fundo preto, superfícies escuras e roxas, identidade moderna e reorganização da informação/UX) | Concluída com aceitação funcional e visual inicial. Refinamentos de UX no backlog |
 | KR-014 | Qualidade e segurança | Validação integrada concluída e atualização pessoal confirmada |
-| KR-015 | Hospedagem | Planejada (MVP até 31/12/2026) |
+| KR-015 | Hospedagem | Suspensa |
+| KR-016.1 | Agenda diária híbrida | Aceitação funcional e visual concluída |
 
 Os identificadores históricos `TK-000` a `TK-008` são preservados para rastreabilidade do histórico do projeto. A partir da conclusão da `TK-008`, todas as novas atividades passam a utilizar o prefixo `KR` (ex.: `KR-009`, `KR-010`). A `TK-007` permanece com seu identificador original até sua conclusão formal, pois já se encontrava em andamento no momento da migração.
 

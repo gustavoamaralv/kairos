@@ -4,6 +4,11 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-016.1 — Agenda diária híbrida
+
+- Linha do tempo de 24 horas com duração proporcional, colunas para sobreposições, hora atual e cadastro pelo horário.
+- Painel do dia com progresso, atividades sem horário, próximas atividades e hidratação. A KR-015 permanece suspensa.
+
 ### KR-014.3 — Validação integrada
 
 - Verificação conjunta das correções de segurança e qualidade em H2 e PostgreSQL descartável. Ensaio de backup, restauração e V6 em dados fictícios.

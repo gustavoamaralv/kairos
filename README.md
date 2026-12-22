@@ -6,7 +6,7 @@ Sistema de gestão de hábitos, tarefas, metas e rotina pessoal, desenvolvido pr
 
 ## Status do projeto
 
-Na KR-013.2, escolha um horário na agenda ou use **+ Nova tarefa**. Os grupos **Sem horário** e **Tarefas sem data** separam as pendências do dia das tarefas ainda não agendadas. Abra **Resumos e ações rápidas** para consultar os demais módulos.
+Na agenda híbrida da KR-016.1, escolha um horário na grade ou use **+ Nova tarefa**. Selecione um bloco para abrir as ações da atividade. O painel reúne progresso, atividades sem horário, próximas atividades e hidratação. A agenda recebeu aprovação funcional e visual de Gustavo.
 
 [Design System e navegação da KR-013.1](docs/DESIGN_SYSTEM.md)
 

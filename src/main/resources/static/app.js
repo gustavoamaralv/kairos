@@ -95,6 +95,8 @@ let exercises = [];
 let todayExercises = [];
 let weeklyExercises = [];
 let upcoming = [];
+let todayRoutine = [];
+let upcomingUnavailable = false;
 let serverToday = '';
 let selectedDate = '';
 let hydrationDate = '';
@@ -230,8 +232,9 @@ function applyProgress(track, fill, percentage) {
 }
 
 function showLogin() {
+    find('planner-details').close();
     closeQuickTask();
-    for (const id of ['hours', 'untimed', 'undated']) find(id).replaceChildren();
+    for (const id of ['hours', 'untimed', 'undated', 'planner-details-list']) find(id).replaceChildren();
     delete find('hours').dataset.date;
     csrf = undefined;
     closeReflection();
@@ -249,6 +252,8 @@ function showLogin() {
     todayExercises = [];
     weeklyExercises = [];
     upcoming = [];
+    todayRoutine = [];
+    upcomingUnavailable = false;
     find('upcoming-list').replaceChildren();
     find('progress-results').replaceChildren();
     serverToday = '';
@@ -296,8 +301,9 @@ function setActiveView(view, { focusHeading = false } = {}) {
     document.querySelector('.routine-section').hidden = !routineOnly;
     find('day-extras').hidden = routineOnly;
     find('agenda').hidden = routineOnly;
+    find('planner-sidebar').hidden = routineOnly;
     find('routine-summary').hidden = !routineOnly;
-    find('today-title').textContent = routineOnly ? 'Minha rotina' : 'Visão geral';
+    find('today-title').textContent = routineOnly ? 'Minha rotina' : 'Hoje';
     const page = routineOnly ? 'today' : view;
     const views = {
         today: ['today-view', 'today-title'],
@@ -338,27 +344,62 @@ async function loadExerciseWeek(date) {
 async function loadTodayContext(date = selectedDate) {
     const query = date ? `?date=${encodeURIComponent(date)}` : '';
     routine = await request(`/api/routine${query}`);
+    if (routine.today !== serverToday) todayRoutine = [];
     serverToday = routine.today;
     selectedDate = routine.date;
+    if (selectedDate === serverToday) todayRoutine = routine.items;
     find('routine-date').value = selectedDate;
     renderRoutine();
-    if (find('day-extras').open && !find('day-extras').hidden) await loadDayExtras();
+    if (!find('planner-sidebar').hidden) {
+        await loadPlannerSidebar();
+        if (find('day-extras').open) await loadDayExtras();
+    }
+}
+
+async function loadPlannerSidebar() {
+    const summary = find('today-hydration-summary');
+    const quick = find('today-hydration-quick');
+    const bar = find('today-hydration-bar');
+    todayHydration = null;
+    summary.textContent = 'Carregando…';
+    quick.hidden = true;
+    bar.hidden = true;
+    const hydration = async () => {
+        try {
+            todayHydration = await request(`/api/hydration?date=${encodeURIComponent(selectedDate)}`);
+            renderTodayHydration();
+        } catch (error) {
+            if (error.status === 401) throw error;
+            summary.textContent = 'Hidratação indisponível.';
+        }
+    };
+    const next = async () => {
+        try {
+            upcoming = await request('/api/routine/upcoming');
+            upcomingUnavailable = false;
+        } catch (error) {
+            if (error.status === 401) throw error;
+            upcoming = [];
+            upcomingUnavailable = true;
+        }
+        renderUpcoming();
+    };
+    const results = await Promise.allSettled([hydration(), next()]);
+    const failure = results.find(result => result.status === 'rejected');
+    if (failure) throw failure.reason;
 }
 
 async function loadDayExtras() {
     const query = `?date=${encodeURIComponent(selectedDate)}`;
-    [todayHydration, todayGoals, weeklyExercises, upcoming] = await Promise.all([
-        request(`/api/hydration${query}`),
+    [todayGoals, weeklyExercises] = await Promise.all([
         request(`/api/goals${query}`),
         loadExerciseWeek(selectedDate),
-        request('/api/routine/upcoming'),
     ]);
     todayExercises = weeklyExercises.filter((item) => item.exerciseDate === selectedDate);
     renderDayExtras();
 }
 
 function renderDayExtras() {
-    renderTodayHydration();
     renderTodayGoals();
     renderTodayExercises();
     renderTodayTasks({ agenda: false });
@@ -378,8 +419,9 @@ async function openView(view) {
         await Promise.all([loadExercisesData(), loadGoalsData()]);
     } else if (view === 'progress') {
         await loadProgress();
-    } else if (view === 'today' && find('day-extras').open) {
-        await loadDayExtras();
+    } else if (view === 'today') {
+        await loadPlannerSidebar();
+        if (find('day-extras').open) await loadDayExtras();
     }
 }
 async function loadGoalsData() {
@@ -438,6 +480,7 @@ async function showApp(session) {
     [tasks, routine] = await Promise.all([request('/api/tasks'), request('/api/routine')]);
     serverToday = routine.today;
     selectedDate = routine.date;
+    todayRoutine = routine.items;
     hydrationDate = serverToday;
     find('day-extras').open = false;
     find('progress-filter').reset();
@@ -479,6 +522,7 @@ async function showApp(session) {
     setActiveView('today');
     renderRoutine();
     renderTasks();
+    await loadPlannerSidebar();
 }
 
 async function run(control, action, { login = false } = {}) {
@@ -508,7 +552,7 @@ function renderRoutine() {
     if (!routine) return;
     const isToday = routine.date === routine.today;
     const isFuture = routine.date > routine.today;
-    const suffix = isToday ? ' · Hoje' : isFuture ? ' · Data futura' : ' · Data anterior';
+    const suffix = isToday ? '' : isFuture ? ' · Data futura' : ' · Data anterior';
     find('today-date-label').textContent = `${formatFullDate(routine.date)}${suffix}`;
     find('go-today').hidden = isToday;
 
@@ -544,7 +588,7 @@ function renderRoutine() {
     renderTodayTasks();
 }
 
-function renderRoutineItem(item, isFuture) {
+function renderRoutineItem(item, isFuture, inAgenda = false) {
     const row = find('routine-template').content.firstElementChild.cloneNode(true);
     row.querySelector('h3').textContent = item.name;
     const badge = row.querySelector('.state-badge');
@@ -578,6 +622,7 @@ function renderRoutineItem(item, isFuture) {
             if (historyHabitId === item.habitId) {
                 await loadHistory(item.habitId);
             }
+            if (inAgenda) find('agenda-title').focus({ preventScroll: true });
             notice(updated.state === 'DONE' ? 'Hábito marcado como realizado.' : 'Ocorrência reaberta.');
         }));
     }
@@ -598,6 +643,7 @@ function renderTodayHydration() {
     const summary = find('today-hydration-summary');
     const bar = find('today-hydration-bar');
     const fill = find('today-hydration-fill');
+    bar.hidden = false;
     if (todayHydration.targetMl != null) {
         summary.textContent = `${formatMl(todayHydration.consumedMl)} de ${formatMl(todayHydration.targetMl)} (${formatPercent(todayHydration.percentage)})`;
         applyProgress(bar, fill, todayHydration.percentage);
@@ -694,19 +740,91 @@ const dayClock = new Intl.DateTimeFormat('pt-BR', {
 });
 
 function updateClock() {
-    const previous = find('hours').querySelector('[aria-current]');
-    previous?.removeAttribute('aria-current');
+    const marker = find('hours').querySelector('.planner-now');
     const now = dayClock.format(new Date());
-    const current = routine && routine.date === routine.today;
+    const current = routine && selectedDate === serverToday;
     find('now').textContent = current ? 'Agora · ' + now : '';
-    if (current) find('hours').children[Number(now.slice(0, 2))]?.setAttribute('aria-current', 'time');
+    if (!marker) return;
+    marker.hidden = !current;
+    if (current) marker.style.top = dayOffset(timeMinutes(now));
+    if (current) {
+        find('hours').querySelectorAll('.planner-event[data-kind="task"]:not([data-state="DONE"])').forEach(button => {
+            const state = button.dataset.time < now ? 'LATE' : 'PENDING';
+            if (button.dataset.state !== state) labelPlannerEvent(button, state);
+        });
+    }
 }
-setInterval(updateClock, 30000);
+setInterval(() => {
+    updateClock();
+    if (routine && !find('planner-sidebar').hidden && !find('today-view').hidden) renderUpcoming();
+}, 30000);
+
+function timeMinutes(time) {
+    return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+}
+
+function dayOffset(minutes) {
+    return `${minutes / 1440 * 100}%`;
+}
+
+function plannerState(item, now = dayClock.format(new Date())) {
+    if (item.habitId != null) return item.state;
+    if (item.completed) return 'DONE';
+    if (item.scheduledDate && (item.scheduledDate < serverToday ||
+        (item.scheduledDate === serverToday && item.scheduledTime?.slice(0, 5) < now))) return 'LATE';
+    return 'PENDING';
+}
+
+function plannerStateLabel(habit, state) {
+    if (habit) return STATE_LABELS[state];
+    if (state === 'DONE') return 'Concluída';
+    return state === 'LATE' ? 'Atrasada' : 'Pendente';
+}
+
+function labelPlannerEvent(button, state) {
+    button.dataset.state = state;
+    const habit = button.dataset.kind === 'habit';
+    const meta = `${button.dataset.time} · ${plannerStateLabel(habit, state)}`;
+    const name = button.querySelector('strong').textContent;
+    button.querySelector('.planner-event-meta').textContent = meta;
+    button.setAttribute('aria-label', `${name}, ${meta}, ${habit ? 'hábito' : 'tarefa'}`);
+    button.title = `${name} · ${meta}`;
+}
+
+function layoutDay(items) {
+    const blocks = items.filter(item => item.scheduledTime)
+        .map(item => {
+            const start = timeMinutes(item.scheduledTime);
+            const duration = Math.min(item.durationMinutes ?? 0, 1440 - start);
+            const hitStart = Math.min(start, 1420);
+            return { item, start, duration, hitStart, end: Math.max(start + duration, hitStart + 20) };
+        })
+        .sort((a, b) => a.start - b.start || b.end - a.end);
+    let group = [];
+    let laneEnds = [];
+    let groupEnd = 0;
+    const finishGroup = () => group.forEach(block => { block.columns = laneEnds.length; });
+    for (const block of blocks) {
+        if (block.hitStart >= groupEnd) {
+            finishGroup();
+            group = [];
+            laneEnds = [];
+        }
+        const free = laneEnds.findIndex(end => end <= block.hitStart);
+        block.lane = free < 0 ? laneEnds.length : free;
+        laneEnds[block.lane] = block.end;
+        group.push(block);
+        groupEnd = Math.max(groupEnd, block.end);
+    }
+    finishGroup();
+    return blocks;
+}
 
 function agendaRow(item) {
     const habit = item.habitId != null;
-    const row = habit ? renderRoutineItem(item, selectedDate > routine.today) : renderTask(item, true);
+    const row = habit ? renderRoutineItem(item, selectedDate > routine.today, true) : renderTask(item, true);
     row.classList.add(habit ? 'recurring' : 'one-off');
+    row.dataset.state = plannerState(item);
     const meta = row.querySelector('.task-meta');
     meta.textContent = (habit ? 'Hábito' : 'Tarefa') + (meta.textContent ? ' · ' + meta.textContent : '');
     if (habit) {
@@ -725,6 +843,17 @@ function agendaRow(item) {
     return row;
 }
 
+function openActivity(item) {
+    if (busy) return;
+    const dialog = find('planner-details');
+    const row = agendaRow(item);
+    row.querySelector('.task-actions').addEventListener('click', event => {
+        if (event.target.closest('button:not(:disabled)')) dialog.close();
+    }, { capture: true });
+    find('planner-details-list').replaceChildren(row);
+    dialog.showModal();
+}
+
 function renderAgenda() {
     if (!routine) return;
     const hours = find('hours');
@@ -733,34 +862,65 @@ function renderAgenda() {
     const dayTasks = tasks.filter(task => task.scheduledDate === selectedDate);
     const activities = [...routine.items, ...dayTasks];
     const done = activities.filter(item => item.completed || item.state === 'DONE').length;
-    find('agenda-count').textContent = activities.length ? done + ' de ' + activities.length + ' concluídas' : 'Dia livre';
-    const slots = Array.from({ length: 24 }, () => []);
-    const untimed = [];
-    for (const item of activities) {
-        if (item.scheduledTime) slots[Number(item.scheduledTime.slice(0, 2))].push(item);
-        else untimed.push(item);
-    }
-    hours.replaceChildren(...slots.map((items, index) => {
+    find('agenda-count').textContent = activities.length ? done + ' de ' + activities.length + ' atividades concluídas' : 'Dia livre';
+    const progress = find('planner-progress');
+    applyProgress(progress, progress.firstElementChild, activities.length ? 100 * done / activities.length : 0);
+    const grid = progressElement('div', null, 'planner-grid');
+    grid.append(...Array.from({ length: 24 }, (_, index) => {
         const time = String(index).padStart(2, '0') + ':00';
-        const slot = progressElement('div', null, 'hour');
         const add = progressElement('button', time, 'slot');
         add.type = 'button';
         add.setAttribute('aria-label', 'Nova tarefa às ' + time);
-        add.addEventListener('click', () => openQuickTask(time));
-        slot.append(add);
-        if (items.length) {
-            const list = progressElement('ul', null, 'task-list');
-            items.sort((a, b) => a.scheduledTime.localeCompare(b.scheduledTime));
-            list.append(...items.map(agendaRow));
-            slot.append(list);
-        }
-        return slot;
+        add.addEventListener('click', event => {
+            const rect = add.getBoundingClientRect();
+            const quarter = event.detail && event.clientX > rect.left + 56
+                ? Math.min(3, Math.max(0, Math.floor((event.clientY - rect.top) / rect.height * 4))) : 0;
+            openQuickTask(time.slice(0, 3) + String(quarter * 15).padStart(2, '0'));
+        });
+        return add;
     }));
+    const track = progressElement('div', null, 'planner-track');
+    const marker = progressElement('div', null, 'planner-now');
+    marker.setAttribute('aria-hidden', 'true');
+    track.append(marker);
+    const blocks = layoutDay(activities);
+    let peak = 1;
+    for (const block of blocks) {
+        const { item, start, hitStart, duration, end, lane, columns } = block;
+        peak = Math.max(peak, columns);
+        const time = item.scheduledTime.slice(0, 5);
+        const name = item.title ?? item.name;
+        const button = progressElement('button', null, 'planner-event');
+        button.type = 'button';
+        button.dataset.kind = item.habitId != null ? 'habit' : 'task';
+        button.dataset.time = time;
+        button.style.top = dayOffset(hitStart);
+        button.style.height = dayOffset(end - hitStart);
+        button.style.left = `${lane / columns * 100}%`;
+        button.style.width = `${100 / columns}%`;
+        const surface = progressElement('span', null, 'planner-event-content');
+        const label = progressElement('span', null, 'planner-event-meta');
+        surface.append(progressElement('strong', name), label);
+        button.append(surface);
+        labelPlannerEvent(button, plannerState(item));
+        const line = progressElement('span', null, 'planner-event-duration');
+        line.style.top = `${(start - hitStart) / (end - hitStart) * 100}%`;
+        line.style.height = `max(2px, ${duration / (end - hitStart) * 100}%)`;
+        button.append(line);
+        button.addEventListener('click', () => openActivity(item));
+        track.append(button);
+    }
+    grid.style.setProperty('--planner-lanes', peak);
+    grid.append(track);
+    hours.replaceChildren(grid);
     if (hours.offsetWidth) hours.dataset.date = selectedDate;
     else delete hours.dataset.date;
     updateClock();
-    const anchor = hours.querySelector('[aria-current]') ?? hours.querySelector('ul')?.parentElement ?? hours.children[8];
-    hours.scrollTop = changed ? Math.max(0, anchor.offsetTop - 66) : offset;
+    const first = blocks[0]?.start ?? 480;
+    const now = timeMinutes(dayClock.format(new Date()));
+    const anchor = selectedDate === serverToday ? now : first;
+    hours.scrollTop = changed ? Math.max(0, (anchor - 60) / 1440 * grid.offsetHeight) : offset;
+    const untimed = activities.filter(item => !item.scheduledTime);
     for (const [id, group] of [['untimed', untimed], ['undated', tasks.filter(t => !t.scheduledDate)]]) {
         find(id).replaceChildren(...group.map(agendaRow));
         find(id + '-count').textContent = group.length;
@@ -770,7 +930,10 @@ function renderAgenda() {
 
 function renderTodayTasks({ agenda = true } = {}) {
     if (agenda) {
-        if (!find('today-view').hidden && !find('agenda').hidden) renderAgenda();
+        if (!find('today-view').hidden && !find('agenda').hidden) {
+            renderAgenda();
+            renderUpcoming();
+        }
         else delete find('hours').dataset.date;
     }
     if (!find('day-extras').open || find('day-extras').hidden) return;
@@ -803,19 +966,29 @@ function renderTodayTasks({ agenda = true } = {}) {
         return row;
     }));
     find('today-tasks-empty').hidden = visible.length > 0;
-    renderUpcoming(openTasks);
 }
 
-function renderUpcoming(openTasks) {
-    const timedTasks = openTasks.filter(task => task.scheduledTime && (!task.scheduledDate || task.scheduledDate >= serverToday))
-        .sort((a, b) => (a.scheduledDate ?? 'z').localeCompare(b.scheduledDate ?? 'z') || a.scheduledTime.localeCompare(b.scheduledTime));
+function renderUpcoming() {
+    const now = dayClock.format(new Date());
+    const end = shiftIsoDate(serverToday, 7);
     const rows = [
-        ...upcoming.flatMap((day) => day.items.map((habit) =>
-            `${formatShortDate(day.date)} · ${habit.scheduledTime?.slice(0, 5) ?? 'Sem horário'} · ${habit.name}`)),
-        ...timedTasks.map((task) => `${task.scheduledTime.slice(0, 5)} · ${task.title} (${task.scheduledDate ? formatCompactDate(task.scheduledDate) : 'sem data'})`),
-    ];
-    find('upcoming-list').replaceChildren(...rows.map((text) => progressElement('li', text)));
-    find('upcoming-empty').hidden = rows.length > 0;
+        ...[{ date: serverToday, items: todayRoutine }, ...upcoming].flatMap(({ date, items }) =>
+            items.filter(item => item.state === 'PENDING' && item.scheduledTime)
+                .map(item => ({ date, time: item.scheduledTime, title: item.name }))),
+        ...tasks.filter(task => !task.completed && task.scheduledDate && task.scheduledTime)
+            .map(task => ({ date: task.scheduledDate, time: task.scheduledTime, title: task.title })),
+    ].filter(({ date, time }) => date <= end && (date > serverToday || (date === serverToday && time.slice(0, 5) >= now)))
+        .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+        .slice(0, 5);
+    find('upcoming-list').replaceChildren(...rows.map(({ date, time, title }) => {
+        const row = progressElement('li', null, 'planner-upcoming');
+        row.append(progressElement('span', `${formatCompactDate(date)} · ${time.slice(0, 5)}`, 'panel-meta'),
+            progressElement('strong', title));
+        return row;
+    }));
+    const status = find('upcoming-empty');
+    status.textContent = upcomingUnavailable ? 'Próximos hábitos indisponíveis.' : 'Nenhuma atividade com horário nos próximos 7 dias.';
+    status.hidden = !upcomingUnavailable && rows.length > 0;
 }
 
 function progressElement(tag, text, className) {
@@ -1016,7 +1189,7 @@ function replaceTask(updated) {
 function renderTask(task, inAgenda = false) {
     const row = find('task-template').content.firstElementChild.cloneNode(true);
     row.querySelector('h3').textContent = task.title;
-    const details = [task.completed ? 'Concluída' : 'Pendente'];
+    const details = [inAgenda ? plannerStateLabel(false, plannerState(task)) : task.completed ? 'Concluída' : 'Pendente'];
     if (!inAgenda) details.push(task.scheduledDate ? formatCompactDate(task.scheduledDate) : 'Sem data');
     if (task.scheduledTime) details.push(task.scheduledTime.slice(0, 5));
     if (task.durationMinutes) details.push(`${task.durationMinutes} min`);
@@ -2005,9 +2178,9 @@ taskForm.addEventListener('submit', (event) => {
         if (!quick) find('task-title').focus();
         else if (task.scheduledDate === selectedDate && task.scheduledTime) {
             const hours = find('hours');
-            hours.scrollTop = hours.children[Number(task.scheduledTime.slice(0, 2))].offsetTop;
+            hours.scrollTop = Math.max(0, (timeMinutes(task.scheduledTime) - 30) / 1440 * hours.firstElementChild.offsetHeight);
         } else if (!task.scheduledDate || task.scheduledDate === selectedDate) {
-            find(task.scheduledDate ? 'untimed' : 'undated').parentElement.open = true;
+            if (!task.scheduledDate) find('undated').parentElement.open = true;
         }
         notice(isNew ? 'Tarefa adicionada.' : 'Tarefa atualizada.');
     });

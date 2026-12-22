@@ -1,5 +1,17 @@
 # Continuidade do KAIROS
 
+## KR-016.1 — Agenda diária híbrida
+
+- Início em `feat/kr016-daily-planner`, a partir de `5ffcc5d`, com árvore limpa e `main` conferida no GitHub. Gustavo confirmou a exclusividade de escrita. A KR-015 permanece suspensa.
+- Escopo: tela Hoje e documentação pertinente, com validação em loopback e dados fictícios. A aprovação visual antecede qualquer commit ou atualização da instância pessoal.
+- Checkpoint de implementação: linha do tempo, painel lateral e ações da atividade na interface estática. O formulário de tarefas e os contratos das APIs foram reaproveitados.
+- Validação técnica concluída em cópia isolada. Maven offline com H2 em memória teve 35 testes aprovados, sem falhas ou erros. Um teste exclusivo de PostgreSQL foi ignorado. Node teve quatro testes aprovados, incluindo sobreposição, fim do dia e classificação de estados.
+- Chrome headless em 320, 390, 768 e 1440 px, sem estouro horizontal nos cenários verificados. Validou a proporção dos blocos, a hora atual, o cadastro às 13h30, a edição, o reagendamento entre dias, a conclusão e reabertura de tarefa e hábito, o acesso ao editor da série, o registro rápido de água, a navegação por datas e o logout.
+- Prévia em `http://localhost:18136/` com H2 volátil e cookie exclusivo. A conta de demonstração e o processo fazem parte do ambiente descartável. Capturas em `target/kr016/`, fora do Git. Dispositivos físicos e leitores de tela seguem sem validação. Em sobreposições densas a grade pode rolar horizontalmente dentro do próprio painel.
+- Gustavo aprovou funcional e visualmente a entrega em 22/12/2026 e autorizou a integração por fast-forward, o push da `main` e a atualização local.
+- Revisão final de privacidade: o logout agora descarta também o conteúdo do diálogo de atividade. Os quatro testes Node e a regressão no Chrome passaram após o ajuste, incluindo uma verificação de remoção do conteúdo após sair. As evidências do Maven em H2 foram reaproveitadas.
+- JAR executável gerado offline em `target/kr016/build/target/kairos-0.1.0-SNAPSHOT.jar`. A leitura do arquivo, o carregador, a classe de entrada e os três recursos estáticos foram conferidos. As 193 entradas de backend, configuração, migrações e bibliotecas comparadas coincidem byte a byte com o JAR da KR-014.3. SHA-256 `20EB20D63191ED27132B384F06917AA7A2A6A2136944CD7E68552FE6B50BDC7D`.
+
 ## KR-014.3 — Validação integrada e publicação
 
 - Início em `7cc6eae`, na branch `fix/kr014-security-and-quality`. Exclusividade desta sessão já confirmada e árvore de trabalho limpa na abertura. `git fsck --full --strict --no-dangling` aprovado.
