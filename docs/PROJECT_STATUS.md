@@ -9,8 +9,8 @@
 | Última atualização | 22/12/2026 |
 | Fase atual | MVP web para uso pessoal |
 | Atividade atual | KR-016.1 — Agenda diária híbrida |
-| Etapa atual | Aceitação funcional e visual concluída |
-| Situação | Agenda aprovada por Gustavo. Artefato local verificado e liberado para substituição do JAR. [Evidências](HANDOFF.md) |
+| Etapa atual | Concluída |
+| Situação | Agenda aprovada por Gustavo, integrada à `main` e disponível na instância local. JAR e respostas HTTP verificados. [Evidências](HANDOFF.md) |
 
 ## 2. Ambiente de desenvolvimento
 

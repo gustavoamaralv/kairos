@@ -11,6 +11,8 @@
 - Gustavo aprovou funcional e visualmente a entrega em 22/12/2026 e autorizou a integração por fast-forward, o push da `main` e a atualização local.
 - Revisão final de privacidade: o logout agora descarta também o conteúdo do diálogo de atividade. Os quatro testes Node e a regressão no Chrome passaram após o ajuste, incluindo uma verificação de remoção do conteúdo após sair. As evidências do Maven em H2 foram reaproveitadas.
 - JAR executável gerado offline em `target/kr016/build/target/kairos-0.1.0-SNAPSHOT.jar`. A leitura do arquivo, o carregador, a classe de entrada e os três recursos estáticos foram conferidos. As 193 entradas de backend, configuração, migrações e bibliotecas comparadas coincidem byte a byte com o JAR da KR-014.3. SHA-256 `20EB20D63191ED27132B384F06917AA7A2A6A2136944CD7E68552FE6B50BDC7D`.
+- O commit `dbf2192` foi integrado por fast-forward e confirmado em `origin/main`. Na instância pessoal, somente o JAR foi substituído. A cópia do artefato anterior foi guardada em `target/kr016/kairos-anterior.jar` e conferida por SHA-256.
+- Em `http://127.0.0.1:8080`, a página inicial e os recursos estáticos responderam HTTP 200 e coincidiram por SHA-256 com as fontes. O endpoint de CSRF respondeu 200, e tarefas, rotina e hidratação responderam 401 sem sessão. A verificação foi feita sem consultar a base pessoal nem ler credenciais.
 
 ## KR-014.3 — Validação integrada e publicação
 
