@@ -2,6 +2,7 @@ package br.com.kairos.task;
 
 import br.com.kairos.activity.ActivityHistory;
 import br.com.kairos.activity.ActivityState;
+import br.com.kairos.activity.ObservationInput;
 import br.com.kairos.activity.StateChange;
 import br.com.kairos.activity.ScheduleHistory;
 import br.com.kairos.activity.ScheduleHistory.Programming;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -19,7 +21,7 @@ import static br.com.kairos.activity.ActivityHistory.Subject.TASK;
 
 @Service
 @Transactional(readOnly = true)
-class TaskService {
+public class TaskService {
     private final TaskRepository tasks;
     private final ActivityHistory history;
 
@@ -35,6 +37,11 @@ class TaskService {
 
     List<TaskView> list(long ownerId) {
         return tasks.findAllByOwnerIdOrderByIdDesc(ownerId).stream().map(this::view).toList();
+    }
+
+    public List<TaskView> progressItems(long ownerId, LocalDate from, LocalDate to, Instant through) {
+        Instant start = from.atStartOfDay(clock.getZone()).toInstant();
+        return tasks.findForProgress(ownerId, from, to, start, through).stream().map(this::view).toList();
     }
 
     TaskView find(long ownerId, long id) {
@@ -78,8 +85,28 @@ class TaskService {
                 && !scheduledDate.equals(confirmedScheduledDate)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Confirme a conclusão para a data programada atual.");
         }
-        history.record(TASK, id, task.state(), change, changedAt);
+        ActivityState previousState = task.state();
+        history.record(TASK, id, previousState, change, changedAt);
         task.changeState(change.state(), changedAt);
+        if (change.state() == ActivityState.MISSED && (previousState == ActivityState.MISSED || change.details() != null)) {
+            task.updateObservation(change.details());
+        }
+        return view(task);
+    }
+
+    @Transactional
+    TaskView updateObservation(long ownerId, long id, ObservationInput input) {
+        Task task = tasks.findLockedByIdAndOwnerId(id, ownerId).orElseThrow(TaskService::missingTask);
+        task.updateObservation(input.observation());
+        if (task.state() == ActivityState.MISSED) {
+            var latest = history.list(TASK, id).stream()
+                    .filter(entry -> entry.newState() == ActivityState.MISSED)
+                    .findFirst().orElse(null);
+            history.record(TASK, id, ActivityState.MISSED,
+                    new StateChange(ActivityState.MISSED, ActivityState.MISSED,
+                            latest == null ? null : latest.reason(), input.observation()),
+                    clock.instant().truncatedTo(ChronoUnit.MICROS));
+        }
         return view(task);
     }
 

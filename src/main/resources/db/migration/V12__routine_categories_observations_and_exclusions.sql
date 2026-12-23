@@ -1,0 +1,5 @@
+ALTER TABLE task ADD COLUMN category VARCHAR(40);
+ALTER TABLE task ADD COLUMN observation VARCHAR(500);
+
+ALTER TABLE habit_occurrence ADD COLUMN observation VARCHAR(500);
+ALTER TABLE habit_occurrence ADD COLUMN deleted BOOLEAN NOT NULL DEFAULT FALSE;

@@ -7,10 +7,10 @@
 | Projeto | KAIROS (nome provisório; anteriormente denominado TIKADO) |
 | Desenvolvedor | Gustavo Amaral |
 | Última atualização | 23/12/2026 |
-| Fase atual | Estabilização do MVP web para uso diário exclusivamente local |
-| Atividade atual | KR-016.6 — Conclusão antecipada e pontualidade de tarefas |
-| Etapa atual | Aprovação funcional e visual registrada em 23/12/2026. Manutenção pessoal a cargo do operador. |
-| Situação | A `V11` foi aprovada na branch `feat/kr0166-task-punctuality`, baseada em `0d7bb8d`. Banco e instância pessoal preservados. [Evidências](HANDOFF.md#kr-0166--conclusão-antecipada-e-pontualidade-de-tarefas) |
+| Fase atual | Estabilização e evolução UX do MVP web para uso diário exclusivamente local |
+| Atividade atual | KR-019.1 — Minha Rotina (aprovada por Gustavo; consolidada em commit local) |
+| Etapa atual | Aprovada funcional e visualmente por Gustavo. Entrega isolada consolidada em commit local exclusivo (JAR `V12` SHA-256 `BB8C4A5A1523B210D0B2E19BD4E5F9A9928E8298E8D9EA661606B3C2B1385762`), com roteiros privados `V11 -> V12` validados em ambiente fictício descartável. Pendente: atualização da instância pessoal, a cargo de Gustavo. |
+| Situação | Sem push, merge ou instalação pessoal realizados por agentes. Próxima prioridade registrada, ainda não implementada: conclusão antecipada na Minha Rotina. [Evidências](HANDOFF.md#kr-0191--minha-rotina) |
 
 ## 2. Ambiente de desenvolvimento
 
@@ -30,6 +30,14 @@
 | Codificação do PROJECT_STATUS.md | UTF-8 verificada |
 
 ## 3. Histórico de atividades
+
+### KR-019.1 — Minha Rotina
+
+- Definida por Gustavo como nova prioridade imediata para uso pessoal local, preservando integralmente as alterações locais não publicadas da `KR-017.1/2/3` na branch `feat/kr0171-insights` (baseada em `198d0bc` / `V11`).
+- Módulo **Minha rotina** posicionado no topo do menu lateral (acima de **Visão geral**) e configurado como tela inicial após o login, mantendo o calendário completo em **Visão geral** e reproduzindo fielmente a referência visual aprovada ([Design System](DESIGN_SYSTEM.md#módulo-minha-rotina-kr-0191)).
+- Migração aditiva `V12__routine_categories_observations_and_exclusions.sql` adicionando `category` e `observation` opcionais em `task`, `observation` e `deleted` (`DEFAULT FALSE`) em `habit_occurrence`, preservando `V1`–`V11` e todos os registros anteriores.
+- Cadastro unificado reutilizando tarefas para atividades únicas e hábitos para recorrentes (horário fixo sem duração obrigatória ou intervalo com cálculo de duração, categorias variadas e acessibilidade preservada para atividades sem horário), cartões compactos de **Progresso do dia** e **Hidratação** (`+100 ml` e `+250 ml`), estados rápidos reversíveis (`✓` e `✕` com motivo/observação opcionais), menu contextual de três pontos (observação, edição com escopos existentes e exclusão individual ou desta e das próximas sem reaparecer após recarregar/reiniciar e preservando histórico) e integração de conclusões ao módulo **Progresso por categoria** sem duplicidade.
+- Validação concluída com `14/14` testes JavaScript, `67` aprovados em H2 (`1` exclusivo de PostgreSQL), `68/68` aprovados em PostgreSQL 17.9 descartável, verificação de persistência após reinício completo do PostgreSQL e validação E2E no Chrome Headless em `1440`, `390` e `320 px` com prévia ativa em `127.0.0.1:18191`. [Evidências](HANDOFF.md#kr-0191--minha-rotina)
 
 ### KR-016.6 — Conclusão antecipada e pontualidade de tarefas
 
@@ -443,8 +451,8 @@ Não foi necessário modificar a codificação desse arquivo.
 
 ## 11. Próxima atividade
 
-1. Manutenção privada da `KR-016.6` pelo operador, com backup frio e ensaio isolado V10 → V11.
-2. Validação funcional e aprovação da `KR-018` (junto às alterações preservadas da `KR-016.5A/B/C`), seguida de configuração privada do SMTP e atualização autorizada da instância pessoal (`V7 -> V10` com backup frio verificado).
+1. Atualização privada da instância pessoal `V11 -> V12` por Gustavo (backup frio, ensaio e atualização com os roteiros privados da `KR-019.1`; comandos em `target\kr0191\private\RECUPERACAO.md`).
+2. Próxima prioridade (não implementada): conclusão antecipada na Minha Rotina, levando à tela a confirmação e o registro de pontualidade já existentes para tarefas de datas futuras (`KR-016.6`). Requer autorização e plano antes da implementação.
 3. Ficam registradas no [roadmap](ROADMAP.md) como funcionalidades futuras:
    - Acompanhamento e gerenciamento de tarefas e hábitos.
    - Heatmaps mensais e anuais de consistência.

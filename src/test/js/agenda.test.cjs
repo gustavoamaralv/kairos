@@ -302,3 +302,89 @@ test('alternância da tela inicial sincroniza formulários de login, cadastro e 
     assert.equal(elements['login-username'].value, 'ficticio@kairos.test');
     assert.equal(focused, 'login-password');
 });
+
+test('Minha rotina ordena tarefas e hábitos cronologicamente mantendo atividades sem horário acessíveis no final', () => {
+    const context = vm.createContext({ selectedDate: '2026-12-23' });
+    vm.runInContext(appFunctions('combineRoutineActivities'), context);
+
+    const combined = context.combineRoutineActivities(
+        [
+            { habitId: 2, name: 'Escovar os dentes', scheduledTime: '07:10:00', state: 'DONE' },
+            { habitId: 5, name: 'Leitura livre', scheduledTime: null, state: 'PENDING' },
+            { habitId: 1, name: 'Acordar', scheduledTime: '07:00:00', state: 'DONE' },
+        ],
+        [
+            { id: 10, title: 'Revisar código', scheduledDate: '2026-12-23', scheduledTime: '09:30:00', state: 'PENDING' },
+            { id: 11, title: 'Organizar mesa', scheduledDate: '2026-12-23', scheduledTime: null, state: 'PENDING' },
+            { id: 12, title: 'Outro dia', scheduledDate: '2026-12-24', scheduledTime: '06:00:00', state: 'PENDING' },
+        ],
+        '2026-12-23',
+    );
+
+    assert.deepEqual(
+        Array.from(combined, (item) => [item.title ?? item.name, item._kind]),
+        [
+            ['Acordar', 'habit'],
+            ['Escovar os dentes', 'habit'],
+            ['Revisar código', 'task'],
+            ['Leitura livre', 'habit'],
+            ['Organizar mesa', 'task'],
+        ],
+    );
+});
+
+test('progresso da Minha rotina diferencia ausência de atividades de progresso parcial e ignora canceladas', () => {
+    const context = vm.createContext({});
+    vm.runInContext(appFunctions('computeDailyRoutineProgress'), context);
+
+    const empty = context.computeDailyRoutineProgress([]);
+    assert.equal(empty.hasActivities, false);
+    assert.equal(empty.label, '—');
+    assert.equal(empty.caption, 'Sem atividades programadas');
+
+    const onlyCancelled = context.computeDailyRoutineProgress([{ state: 'CANCELLED' }]);
+    assert.equal(onlyCancelled.hasActivities, false);
+    assert.equal(onlyCancelled.label, '—');
+
+    const zeroDone = context.computeDailyRoutineProgress([{ state: 'PENDING' }, { state: 'MISSED' }]);
+    assert.equal(zeroDone.hasActivities, true);
+    assert.equal(zeroDone.label, '0%');
+    assert.equal(zeroDone.caption, '0 de 2 realizadas');
+
+    const partial = context.computeDailyRoutineProgress([
+        { state: 'DONE' },
+        { state: 'DONE' },
+        { state: 'PENDING' },
+        { state: 'MISSED' },
+        { state: 'PENDING' },
+        { state: 'CANCELLED' },
+    ]);
+    assert.equal(partial.hasActivities, true);
+    assert.equal(partial.label, '40%');
+    assert.equal(partial.caption, '2 de 5 realizadas');
+});
+
+test('cadastro unificado calcula duração de intervalos e formata horário fixo, intervalo e data', () => {
+    const fullFmtMatch = source.match(/^const fullDateFormatter = [^;]+;/m);
+    const curFmtMatch = source.match(/^const currentYearDateFormatter = [^;]+;/m);
+    assert.ok(fullFmtMatch && curFmtMatch);
+    const context = vm.createContext({ Intl, serverToday: '2026-12-23' });
+    vm.runInContext(
+        `${fullFmtMatch[0]}\n${curFmtMatch[0]}\n${appFunctions(
+            'parseIsoDate', 'timeMinutes', 'activityEnd', 'calculateIntervalDuration',
+            'formatRoutineTimeRange', 'formatRoutineHeadingDate',
+        )}`,
+        context,
+    );
+
+    assert.deepEqual(Object.assign({}, context.calculateIntervalDuration('07:00', '08:30')), {
+        valid: true, durationMinutes: 90, error: '',
+    });
+    assert.equal(context.calculateIntervalDuration('08:30', '07:00').valid, false);
+    assert.equal(context.calculateIntervalDuration('07:00', '07:00').valid, false);
+
+    assert.equal(context.formatRoutineTimeRange(null, null), 'Sem horário');
+    assert.equal(context.formatRoutineTimeRange('07:00:00', null), '07:00');
+    assert.equal(context.formatRoutineTimeRange('07:10:00', 50), '07:10 – 08:00');
+    assert.equal(context.formatRoutineHeadingDate('2026-12-23', '2026-12-23'), 'Quarta-feira, 23 de dezembro');
+});

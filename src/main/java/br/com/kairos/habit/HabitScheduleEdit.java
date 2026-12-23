@@ -21,7 +21,13 @@ record HabitScheduleEdit(
         Frequency frequency,
         List<Integer> weekdays,
         Boolean confirmed,
-        @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String observation, Programming expectedSchedule
+        @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String observation, Programming expectedSchedule,
+        @Size(max = 120, message = "O nome deve ter até 120 caracteres.")
+        @Pattern(regexp = "[^\\x00]*", message = "O nome contém um caractere inválido.") String name,
+        @Size(max = 1000, message = "A descrição deve ter até 1.000 caracteres.")
+        @Pattern(regexp = "[^\\x00]*", message = "A descrição contém um caractere inválido.") String description,
+        @Size(max = 40, message = "A categoria deve ter até 40 caracteres.")
+        @Pattern(regexp = "[^\\x00]*", message = "A categoria contém um caractere inválido.") String category
 ) {
     enum Scope { ONLY_THIS, THIS_AND_FOLLOWING, ALL }
 
@@ -30,8 +36,12 @@ record HabitScheduleEdit(
         if (scheduledTime != null && (scheduledTime.getSecond() != 0 || scheduledTime.getNano() != 0)) {
             return false;
         }
+        if (name != null && name.isBlank()) {
+            return false;
+        }
         if (scope == Scope.ONLY_THIS) {
-            return effectiveDate != null && frequency == null && (weekdays == null || weekdays.isEmpty());
+            return name == null && description == null && category == null
+                    && effectiveDate != null && frequency == null && (weekdays == null || weekdays.isEmpty());
         }
         if (effectiveDate != null || frequency == null || (scope == Scope.ALL && !Boolean.TRUE.equals(confirmed))) {
             return false;

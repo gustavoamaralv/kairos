@@ -2,6 +2,7 @@ package br.com.kairos.habit;
 
 import br.com.kairos.account.AccountPrincipal;
 import br.com.kairos.activity.ActivityHistory;
+import br.com.kairos.activity.ObservationInput;
 import br.com.kairos.activity.StateChange;
 import br.com.kairos.activity.ScheduleHistory;
 import jakarta.validation.Valid;
@@ -9,6 +10,7 @@ import jakarta.validation.constraints.NotNull;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -91,6 +93,23 @@ class HabitController {
                             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                             @Valid @RequestBody StateChange input) {
         return routine.changeState(user.accountId(), id, date, input);
+    }
+
+    @PatchMapping("/{id}/occurrences/{date}/observation")
+    RoutineItem updateObservation(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id,
+                                  @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                  @Valid @RequestBody ObservationInput input) {
+        return routine.updateObservation(user.accountId(), id, date, input);
+    }
+
+    @DeleteMapping("/{id}/occurrences/{origin}")
+    ResponseEntity<Void> deleteOccurrences(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id,
+                                           @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate origin,
+                                           @RequestParam HabitService.DeleteScope scope,
+                                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                                           LocalDate selectedDate) {
+        habits.deleteOccurrences(user.accountId(), id, origin, scope, selectedDate);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{id}/occurrences/{date}/history")

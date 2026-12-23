@@ -164,10 +164,15 @@ async function request(path, { method = 'GET', body } = {}) {
 }
 
 function notice(message = '', error = false) {
-    const element = find(activityDialog.open ? 'activity-notice' : taskDialog.open ? 'dialog-error' : 'notice');
+    const targetId = typeof unifiedDialog !== 'undefined' && unifiedDialog?.open ? 'unified-error'
+        : typeof routineActionModal !== 'undefined' && routineActionModal?.open ? 'routine-action-error'
+            : activityDialog.open ? 'activity-notice' : taskDialog.open ? 'dialog-error' : 'notice';
+    const element = find(targetId);
     element.textContent = message;
     element.classList.toggle('error', error);
-    if (element.id === 'activity-notice') element.hidden = !message;
+    if (['activity-notice', 'unified-error', 'routine-action-error'].includes(targetId)) {
+        element.hidden = !message;
+    }
 }
 
 function parseIsoDate(iso) {
@@ -245,8 +250,11 @@ function applyProgress(track, fill, percentage) {
 function showLogin() {
     closeActivity();
     closeQuickTask();
+    if (typeof closeUnifiedDialog === 'function') closeUnifiedDialog();
+    if (typeof closeRoutineActionModal === 'function') closeRoutineActionModal();
     for (const id of ['hours', 'planner-details-list', 'planner-details-title',
         'planner-details-kind', 'activity-notice']) find(id).replaceChildren();
+    find('my-routine-list')?.replaceChildren();
     delete find('hours').dataset.date;
     csrf = undefined;
     closeReflection();
@@ -309,8 +317,8 @@ function showLogin() {
     find('exercises-summary').textContent = '';
     header.hidden = true;
     find('account').hidden = true;
-    ['today-view', 'progress-view', 'tasks-view', 'habits-view', 'goals-view', 'hydration-view', 'exercises-view']
-        .forEach((id) => { find(id).hidden = true; });
+    ['routine-view', 'today-view', 'progress-view', 'tasks-view', 'habits-view', 'goals-view', 'hydration-view', 'exercises-view']
+        .forEach((id) => { if (find(id)) find(id).hidden = true; });
     registerForm?.reset();
     verifyForm?.reset();
     setAuthMode('login', { focus: false });
@@ -341,13 +349,12 @@ function setAuthMode(mode, { email = '', focus = true } = {}) {
 
 function setActiveView(view, { focusHeading = false } = {}) {
     if (compact.matches) expandMenu(false);
-    const routineOnly = view === 'routine';
-    document.querySelector('.routine-section').hidden = !routineOnly;
-    find('agenda').hidden = routineOnly;
-    find('routine-summary').hidden = !routineOnly;
+    document.querySelector('.routine-section').hidden = true;
+    find('agenda').hidden = false;
+    find('routine-summary').hidden = true;
     syncCalendarControls();
-    const page = routineOnly ? 'today' : view;
     const views = {
+        routine: ['routine-view', 'my-routine-title'],
         today: ['today-view', 'today-title'],
         progress: ['progress-view', 'progress-title'],
         tasks: ['tasks-view', 'tasks-title'],
@@ -357,7 +364,7 @@ function setActiveView(view, { focusHeading = false } = {}) {
         exercises: ['exercises-view', 'exercises-title'],
     };
     Object.entries(views).forEach(([key, [sectionId]]) => {
-        find(sectionId).hidden = key !== page;
+        if (find(sectionId)) find(sectionId).hidden = key !== view;
     });
     navButtons.forEach((button) => {
         if (button.dataset.view === view) {
@@ -366,9 +373,10 @@ function setActiveView(view, { focusHeading = false } = {}) {
             button.removeAttribute('aria-current');
         }
     });
+    if (view === 'routine' && routine && typeof renderMyRoutine === 'function') renderMyRoutine();
     if (view === 'today' && focusHeading && routine) renderTodayTasks();
-    if (focusHeading && views[page]) {
-        find(views[page][1]).focus();
+    if (focusHeading && views[view]) {
+        find(views[view][1])?.focus();
     }
 }
 
@@ -397,26 +405,27 @@ async function loadTodayContext(date = selectedDate, { showDay = false } = {}) {
     if (selectedDate === serverToday) todayRoutine = routine.items;
     find('routine-date').value = selectedDate;
     renderRoutine();
-    if (!find('planner-summary').hidden) {
+    if (!find('routine-view')?.hidden || !find('planner-summary').hidden) {
         await loadPlannerHydration();
-        if (find('day-extras').open) await loadDayExtras();
+        if (!find('today-view').hidden && find('day-extras').open) await loadDayExtras();
     }
 }
 
 async function loadPlannerHydration() {
     const summary = find('today-hydration-summary');
     todayHydration = null;
-    summary.textContent = 'Carregando?';
+    summary.textContent = 'Carregando…';
     find('today-hydration-quick').hidden = true;
     find('today-hydration-bar').hidden = true;
-    const date = selectedCalendarDate();
+    const inRoutine = find('routine-view') && !find('routine-view').hidden;
+    const date = inRoutine ? selectedDate : selectedCalendarDate();
     find('planner-hydration-date').textContent = date === serverToday ? '' : formatCompactDate(date);
     try {
         todayHydration = await request(`/api/hydration?date=${encodeURIComponent(date)}`);
         renderTodayHydration();
     } catch (error) {
         if (error.status === 401) throw error;
-        summary.textContent = 'Hidrata??o indispon?vel.';
+        summary.textContent = 'Hidratação indisponível.';
     }
 }
 
@@ -450,8 +459,14 @@ async function openView(view) {
         await Promise.all([loadExercisesData(), loadGoalsData()]);
     } else if (view === 'progress') {
         await loadProgress();
-    } else if (view === 'routine' && calendarMode !== 'day') {
-        await loadTodayContext(calendarDate);
+    } else if (view === 'routine') {
+        const targetDate = calendarMode !== 'day' && calendarDate ? calendarDate : selectedDate;
+        if (!routine || routine.date !== targetDate) {
+            await loadTodayContext(targetDate);
+        } else {
+            renderMyRoutine();
+            if (!todayHydration || todayHydration.date !== selectedDate) await loadPlannerHydration();
+        }
     } else if (view === 'today') {
         if (selectedCalendarDate() !== serverToday) {
             const current = await request('/api/routine');
@@ -558,7 +573,7 @@ async function showApp(session) {
     setTaskFilter('all');
     setHabitFilter('ACTIVE');
     setGoalFilter('ACTIVE');
-    setActiveView('today');
+    setActiveView('routine');
     renderRoutine();
     renderTasks();
     await loadPlannerHydration();
@@ -567,6 +582,8 @@ async function showApp(session) {
 async function run(control, action, { login = false } = {}) {
     if (busy) return;
     busy = true;
+    const shell = typeof document !== 'undefined' ? document.querySelector('main.shell') : null;
+    shell?.setAttribute('aria-busy', 'true');
     if (control) control.disabled = true;
     notice(login ? 'Entrando…' : '');
     try {
@@ -581,6 +598,7 @@ async function run(control, action, { login = false } = {}) {
         }
     } finally {
         if (control) control.disabled = false;
+        shell?.removeAttribute('aria-busy');
         busy = false;
     }
 }
@@ -623,6 +641,7 @@ function renderRoutine() {
     emptyBox.hidden = routine.items.length > 0;
     find('routine-empty-text').textContent = 'Nenhum hábito programado para esta data.';
     renderTodayTasks();
+    if (typeof renderMyRoutine === 'function' && typeof document !== 'undefined') renderMyRoutine();
 }
 
 function renderRoutineItem(item, isFuture, date = selectedDate) {
@@ -682,6 +701,7 @@ function renderTodayHydration() {
         applyProgress(bar, fill, 0);
     }
     find('today-hydration-quick').hidden = isFuture;
+    if (typeof renderMyRoutineHydration === 'function') renderMyRoutineHydration();
 }
 
 function renderTodayGoals() {
@@ -945,6 +965,7 @@ async function changeActivity(item, date, state, extra = {}) {
         replaceTask(updated);
         renderTasks();
         renderTodayTasks();
+        if (typeof renderMyRoutine === 'function') renderMyRoutine();
     }
     return 'Estado atualizado: ' + plannerStateLabel(habit, updated.state) + '.';
 }
@@ -1315,7 +1336,7 @@ function confirmPlannerMove(item, date, destination, trigger) {
             }
             const updated = await request(path, {
                 method: 'PUT',
-                body: { title: current.title, notes: current.notes, scheduledDate: nextDate,
+                body: { title: current.title, notes: current.notes, category: current.category, scheduledDate: nextDate,
                     scheduledTime: time, durationMinutes: current.durationMinutes, observation, expectedSchedule: previous },
             });
             replaceTask(updated);
@@ -1929,7 +1950,7 @@ function renderActivityCalendar(days) {
     return calendar;
 }
 
-function renderProgress({ from, to, days, goals: trends }) {
+function renderProgress({ from, to, days, goals: trends, categories = [] }) {
     const range = progressElement('p', formatPeriodRange(from, to));
     const scheduled = days.reduce((sum, day) => sum + day.habits.scheduled, 0);
     const done = days.reduce((sum, day) => sum + day.habits.completedAsScheduled, 0);
@@ -1944,6 +1965,18 @@ function renderProgress({ from, to, days, goals: trends }) {
         label: formatShortDate(date), value: `${habits.completedAsScheduled} de ${habits.scheduled}`,
         amount: habits.completedAsScheduled, max: habits.scheduled,
     }))));
+
+    const categoriesPanel = progressPanel('Progresso por categoria', categories.length
+        ? `Conclusões de tarefas e hábitos agrupadas em ${plural(categories.length, 'categoria', 'categorias')}.`
+        : 'Nenhuma atividade com categoria registrada neste período.');
+    if (categories.length) {
+        categoriesPanel.append(progressChart(categories.map((cat) => ({
+            label: cat.category,
+            value: `${cat.completed} de ${cat.total} realizadas · ${formatPercent(cat.percentage)}`,
+            amount: cat.completed,
+            max: cat.total,
+        }))));
+    }
 
     const waterDays = days.filter(({ water }) => water.entryCount || water.targetMl != null);
     const waterTargets = waterDays.filter(({ water }) => water.targetMl != null);
@@ -1990,9 +2023,8 @@ function renderProgress({ from, to, days, goals: trends }) {
         }))));
         goalsPanel.append(group);
     }
-    const tasksPanel = progressPanel('Tarefas', 'O histórico está indisponível porque as tarefas guardam apenas o estado atual.');
-    find('progress-results').replaceChildren(range, habitsPanel, waterPanel, exercisePanel, goalsPanel,
-        renderActivityCalendar(days), tasksPanel);
+    find('progress-results').replaceChildren(range, habitsPanel, categoriesPanel, waterPanel, exercisePanel, goalsPanel,
+        renderActivityCalendar(days));
 }
 
 /* ---------- Tarefas (KR-009 preservada) ---------- */
@@ -2013,6 +2045,7 @@ function resetTaskEditor() {
 function editTask(task) {
     editingTaskId = task.id;
     find('task-title').value = task.title;
+    if (find('task-category')) find('task-category').value = task.category ?? '';
     find('task-notes').value = task.notes ?? '';
     find('task-date').value = task.scheduledDate ?? '';
     find('task-time').value = task.scheduledTime?.slice(0, 5) ?? '';
@@ -2041,6 +2074,7 @@ async function deleteTask(task) {
     if (editingTaskId === task.id) resetTaskEditor();
     renderTasks();
     renderTodayTasks();
+    if (typeof renderMyRoutine === 'function') renderMyRoutine();
     return 'Tarefa excluída.';
 }
 
@@ -2049,6 +2083,7 @@ function renderTask(task) {
     row.querySelector('h3').textContent = task.title;
     const details = [plannerStateLabel(false, plannerState(task)),
         task.scheduledDate ? formatCompactDate(task.scheduledDate) : 'Sem data'];
+    if (task.category) details.push(task.category);
     if (task.punctuality) details.push(TASK_PUNCTUALITY_LABELS[task.punctuality]);
     if (task.scheduledTime) details.push(task.scheduledTime.slice(0, 5));
     if (task.durationMinutes) details.push(`${task.durationMinutes} min`);
@@ -2163,8 +2198,9 @@ function populateDatalist(elementId, values) {
 }
 
 function refreshSuggestionLists() {
-    const habitCats = new Set(['Saúde', 'Estudos', 'Foco', 'Exercício', 'Casa']);
+    const habitCats = new Set(['Saúde', 'Bem-estar', 'Higiene', 'Alimentação', 'Estudos', 'Trabalho', 'Foco', 'Exercício', 'Casa', 'Finanças', 'Lazer', 'Organização']);
     habits.forEach((h) => { if (h.category) habitCats.add(h.category); });
+    tasks.forEach((t) => { if (t.category) habitCats.add(t.category); });
     populateDatalist('habit-categories', habitCats);
 
     const goalCats = new Set(['Estudos', 'Leitura', 'Carreira', 'Saúde', 'Exercício']);
@@ -2954,7 +2990,7 @@ loginForm.addEventListener('submit', (event) => {
         csrf = undefined;
         await showApp(await request('/api/auth/session'));
         notice();
-        find('today-title').focus();
+        (find('my-routine-title') ?? find('today-title')).focus();
     }, { login: true }).finally(() => { find('login-password').value = ''; });
 });
 
@@ -3109,6 +3145,7 @@ taskForm.addEventListener('submit', (event) => {
     const duration = find('task-duration');
     const body = {
         title: find('task-title').value.trim(),
+        category: find('task-category')?.value.trim() || null,
         notes: find('task-notes').value,
         scheduledDate: find('task-date').value || null,
         scheduledTime: find('task-time').value || null,
@@ -3137,6 +3174,8 @@ taskForm.addEventListener('submit', (event) => {
         else resetTaskEditor();
         renderTasks();
         renderTodayTasks();
+        if (typeof renderMyRoutine === 'function') renderMyRoutine();
+        refreshSuggestionLists();
         if (quick) find('agenda-title').focus({ preventScroll: true });
         if (!quick) find('task-title').focus();
         else if (calendarMode === 'day' && task.scheduledDate === selectedDate && task.scheduledTime) {
@@ -3434,6 +3473,1059 @@ find('exercise-filter-clear').addEventListener('click', () => run(find('exercise
     find('exercise-filter-to').value = '';
     return loadExercisesData();
 }));
+
+/* ---------- KR-019.1: Minha rotina & Cadastro unificado ---------- */
+
+const ROUTINE_CATEGORY_OPTIONS = [
+    'Saúde', 'Bem-estar', 'Higiene', 'Alimentação', 'Exercício',
+    'Estudos', 'Trabalho', 'Foco', 'Casa', 'Finanças', 'Lazer', 'Organização',
+];
+
+const currentYearDateFormatter = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+});
+
+function formatRoutineHeadingDate(iso, referenceIso = serverToday) {
+    if (!iso) return '';
+    const sameYear = referenceIso && iso.slice(0, 4) === referenceIso.slice(0, 4);
+    const formatter = sameYear ? currentYearDateFormatter : fullDateFormatter;
+    const text = formatter.format(parseIsoDate(iso));
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function combineRoutineActivities(routineItems = [], allTasks = [], date = selectedDate) {
+    const habitEntries = routineItems.map((item) => ({ ...item, _kind: 'habit' }));
+    const taskEntries = allTasks
+        .filter((task) => task.scheduledDate === date)
+        .map((task) => ({ ...task, _kind: 'task' }));
+    return [...habitEntries, ...taskEntries].sort((a, b) => {
+        const timeA = a.scheduledTime ? a.scheduledTime.slice(0, 5) : '99:99';
+        const timeB = b.scheduledTime ? b.scheduledTime.slice(0, 5) : '99:99';
+        if (timeA !== timeB) return timeA.localeCompare(timeB);
+        const nameA = (a.title ?? a.name ?? '').toLocaleLowerCase('pt-BR');
+        const nameB = (b.title ?? b.name ?? '').toLocaleLowerCase('pt-BR');
+        if (nameA !== nameB) return nameA.localeCompare(nameB, 'pt-BR');
+        if (a._kind !== b._kind) return a._kind === 'habit' ? -1 : 1;
+        return (a.habitId ?? a.id ?? 0) - (b.habitId ?? b.id ?? 0);
+    });
+}
+
+function computeDailyRoutineProgress(activities = []) {
+    const eligible = activities.filter((item) => item.state !== 'CANCELLED');
+    const total = eligible.length;
+    if (total === 0) {
+        return {
+            hasActivities: false,
+            total: 0,
+            completed: 0,
+            percentage: 0,
+            label: '—',
+            caption: 'Sem atividades programadas',
+        };
+    }
+    const completed = eligible.filter((item) => item.state === 'DONE').length;
+    const exactPct = completed * 100 / total;
+    let displayPct = Math.round(exactPct);
+    if (completed > 0 && displayPct === 0) displayPct = 1;
+    if (completed < total && displayPct === 100) displayPct = 99;
+    return {
+        hasActivities: true,
+        total,
+        completed,
+        percentage: exactPct,
+        label: `${displayPct}%`,
+        caption: `${completed} de ${total} ${total === 1 ? 'realizada' : 'realizadas'}`,
+    };
+}
+
+function calculateIntervalDuration(startTime, endTime) {
+    if (!startTime || !endTime) {
+        return { valid: false, durationMinutes: null, error: 'Informe os horários de início e fim.' };
+    }
+    const start = timeMinutes(startTime);
+    const end = timeMinutes(endTime);
+    if (end <= start) {
+        return { valid: false, durationMinutes: null, error: 'O horário final deve ser posterior ao início.' };
+    }
+    return { valid: true, durationMinutes: end - start, error: '' };
+}
+
+function formatRoutineTimeRange(scheduledTime, durationMinutes) {
+    if (!scheduledTime) return 'Sem horário';
+    const start = scheduledTime.slice(0, 5);
+    if (!durationMinutes) return start;
+    return `${start} – ${activityEnd({ scheduledTime, durationMinutes })}`;
+}
+
+function createSvgIcon(paths) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    for (const d of paths) {
+        const path = document.createElementNS(ns, 'path');
+        path.setAttribute('d', d);
+        svg.append(path);
+    }
+    return svg;
+}
+
+function renderMyRoutineHydration() {
+    const consumedEl = find('my-routine-water-consumed');
+    if (!consumedEl) return;
+    const targetEl = find('my-routine-water-target');
+    const setGoalBtn = find('my-routine-water-set-goal');
+    const bar = find('my-routine-water-bar');
+    const fill = find('my-routine-water-fill');
+    const pills = [...document.querySelectorAll('[data-routine-water]')];
+
+    if (!todayHydration) {
+        consumedEl.textContent = '0 ml';
+        targetEl.textContent = '';
+        setGoalBtn.hidden = true;
+        fill.style.width = '0%';
+        bar.setAttribute('aria-valuenow', '0');
+        pills.forEach((btn) => { btn.disabled = true; });
+        return;
+    }
+
+    const isFuture = todayHydration.date > todayHydration.today;
+    consumedEl.textContent = formatMl(todayHydration.consumedMl);
+    if (todayHydration.targetMl != null) {
+        targetEl.textContent = `/ ${formatMl(todayHydration.targetMl)}`;
+        targetEl.hidden = false;
+        setGoalBtn.hidden = true;
+        const pct = Math.max(0, Math.min(100, Number(todayHydration.percentage ?? 0)));
+        fill.style.width = `${pct}%`;
+        bar.setAttribute('aria-valuenow', String(Math.round(Number(todayHydration.percentage ?? 0))));
+        bar.setAttribute('aria-valuetext', `${formatMl(todayHydration.consumedMl)} de ${formatMl(todayHydration.targetMl)}`);
+    } else {
+        targetEl.textContent = '';
+        targetEl.hidden = true;
+        setGoalBtn.hidden = false;
+        fill.style.width = '0%';
+        bar.setAttribute('aria-valuenow', '0');
+        bar.setAttribute('aria-valuetext', `${formatMl(todayHydration.consumedMl)}, sem meta configurada`);
+    }
+    pills.forEach((btn) => {
+        btn.disabled = isFuture;
+        btn.title = isFuture ? 'Não é possível registrar consumo em data futura' : '';
+    });
+}
+
+function renderMyRoutine() {
+    const listEl = find('my-routine-list');
+    if (!listEl || !routine) return;
+
+    const [earliest, latest] = calendarBounds();
+    const isToday = selectedDate === serverToday;
+    const isFuture = selectedDate > serverToday;
+
+    find('my-routine-date-label').textContent = formatRoutineHeadingDate(selectedDate, serverToday);
+    find('my-routine-today').hidden = isToday;
+    find('my-routine-prev').disabled = selectedDate <= earliest;
+    find('my-routine-next').disabled = selectedDate >= latest;
+    const dateInput = find('my-routine-date-input');
+    dateInput.min = earliest;
+    dateInput.max = latest;
+    dateInput.value = selectedDate;
+
+    find('my-routine-list-title').textContent = isToday ? 'Atividades de hoje' : 'Atividades do dia';
+
+    const activities = combineRoutineActivities(routine.items, tasks, selectedDate);
+    const progress = computeDailyRoutineProgress(activities);
+
+    find('my-routine-progress-value').textContent = progress.label;
+    find('my-routine-progress-caption').textContent = progress.caption;
+    const progressTrack = find('my-routine-progress-bar');
+    const progressFill = find('my-routine-progress-fill');
+    const clampedPct = Math.max(0, Math.min(100, progress.percentage));
+    progressFill.style.width = `${clampedPct}%`;
+    progressTrack.setAttribute('aria-valuenow', String(Math.round(clampedPct)));
+    progressTrack.setAttribute('aria-valuetext', progress.hasActivities
+        ? `${progress.label} (${progress.caption})` : progress.caption);
+
+    const emptyEl = find('my-routine-empty');
+    if (activities.length === 0) {
+        listEl.replaceChildren();
+        listEl.hidden = true;
+        emptyEl.hidden = false;
+        return;
+    }
+
+    emptyEl.hidden = true;
+    listEl.hidden = false;
+    listEl.replaceChildren(...activities.map((item) => renderMyRoutineRow(item, selectedDate, isFuture)));
+}
+
+async function transitionRoutineState(item, date, targetState, extra = {}) {
+    const currentState = item.state ?? (item.completed ? 'DONE' : 'PENDING');
+    if (currentState === targetState && targetState !== 'MISSED') return null;
+    if (currentState !== 'PENDING' && targetState !== 'PENDING' && currentState !== targetState) {
+        const reopened = await request(activityPath(item, date) + '/state', {
+            method: 'PATCH', body: { state: 'PENDING', expectedState: currentState },
+        });
+        item = { ...item, ...reopened, _kind: item._kind };
+    }
+    return changeActivity(item, date, targetState, extra);
+}
+
+function renderMyRoutineRow(item, date, isFuture) {
+    const isHabit = item.habitId != null;
+    const name = item.title ?? item.name;
+    const state = item.state ?? (item.completed ? 'DONE' : 'PENDING');
+
+    const li = progressElement('li', null, 'my-routine-row');
+    li.dataset.state = state;
+    li.dataset.kind = isHabit ? 'habit' : 'task';
+
+    const statesBox = progressElement('div', null, 'my-routine-states');
+
+    const checkBtn = progressElement('button', null, 'my-routine-check');
+    checkBtn.type = 'button';
+    checkBtn.setAttribute('aria-pressed', String(state === 'DONE'));
+    checkBtn.setAttribute('aria-label', state === 'DONE' ? `Desmarcar conclusão de ${name}` : `Concluir ${name}`);
+    checkBtn.append(createSvgIcon(['M5 12.5 9.5 17 19 7.5']));
+
+    const missBtn = progressElement('button', null, 'my-routine-miss');
+    missBtn.type = 'button';
+    missBtn.setAttribute('aria-pressed', String(state === 'MISSED'));
+    missBtn.setAttribute('aria-label', state === 'MISSED'
+        ? `Desmarcar não realização de ${name}` : `Marcar ${name} como não realizada`);
+    missBtn.append(createSvgIcon(['M7 7l10 10M17 7 7 17']));
+
+    if (isHabit && isFuture && state === 'PENDING') {
+        checkBtn.disabled = true;
+        missBtn.disabled = true;
+        checkBtn.title = 'Hábitos futuros só podem ser registrados na data programada';
+        missBtn.title = 'Hábitos futuros só podem ser registrados na data programada';
+    } else {
+        checkBtn.addEventListener('click', () => run(checkBtn, async () => {
+            const nextState = state === 'DONE' ? 'PENDING' : 'DONE';
+            const msg = await transitionRoutineState(item, date, nextState);
+            if (msg != null) notice();
+        }));
+        missBtn.addEventListener('click', () => {
+            if (busy) return;
+            if (state === 'MISSED') {
+                run(missBtn, async () => {
+                    await transitionRoutineState(item, date, 'PENDING');
+                    notice();
+                });
+            } else {
+                openRoutineMissedModal(item, date, missBtn);
+            }
+        });
+    }
+    statesBox.append(checkBtn, missBtn);
+
+    const info = progressElement('div', null, 'my-routine-info');
+    const titleLine = progressElement('div', null, 'my-routine-title-line');
+    titleLine.append(progressElement('span', name, 'my-routine-name'));
+    if (item.category) {
+        titleLine.append(progressElement('span', item.category, 'my-routine-category'));
+    }
+
+    const meta = progressElement('p', null, 'my-routine-meta');
+    meta.append(progressElement('span', formatRoutineTimeRange(item.scheduledTime, item.durationMinutes)));
+    if (state === 'CANCELLED') {
+        meta.append(progressElement('span', '· Cancelada'));
+    }
+    if (item.observation) {
+        const obsTag = progressElement('span', '· Com observação', 'my-routine-obs-dot');
+        obsTag.title = item.observation;
+        meta.append(obsTag);
+    }
+
+    info.append(titleLine, meta);
+
+    const moreBtn = progressElement('button', null, 'my-routine-more');
+    moreBtn.type = 'button';
+    moreBtn.setAttribute('aria-haspopup', 'dialog');
+    moreBtn.setAttribute('aria-label', `Opções de ${name}`);
+    moreBtn.append(createSvgIcon(['M12 5.5v.01M12 12v.01M12 18.5v.01']));
+    moreBtn.addEventListener('click', () => openRoutineContextMenu(item, date, moreBtn));
+
+    li.append(statesBox, info, moreBtn);
+    return li;
+}
+
+const routineActionModal = find('routine-action-modal');
+let routineActionReturnFocus = null;
+
+function showRoutineActionModal({ subtitle = '', title, content, trigger }) {
+    find('routine-action-subtitle').textContent = subtitle;
+    find('routine-action-subtitle').hidden = !subtitle;
+    find('routine-action-title').textContent = title;
+    find('routine-action-content').replaceChildren(content);
+    const err = find('routine-action-error');
+    err.textContent = '';
+    err.hidden = true;
+    routineActionReturnFocus = trigger ?? null;
+    if (!routineActionModal.open) routineActionModal.showModal();
+}
+
+function closeRoutineActionModal() {
+    if (!routineActionModal?.open) return;
+    routineActionModal.close();
+    find('routine-action-content').replaceChildren();
+    find('routine-action-error').hidden = true;
+    if (routineActionReturnFocus?.isConnected) {
+        routineActionReturnFocus.focus({ preventScroll: true });
+    }
+    routineActionReturnFocus = null;
+}
+
+find('routine-action-close').addEventListener('click', () => { if (!busy) closeRoutineActionModal(); });
+routineActionModal.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    if (!busy) closeRoutineActionModal();
+});
+
+function openRoutineMissedModal(item, date, trigger, existingEntry = null) {
+    const name = item.title ?? item.name;
+    const form = progressElement('form', null, 'activity-form');
+
+    const reasonLabel = progressElement('label', 'Motivo (opcional)');
+    const reasonSelect = progressElement('select');
+    reasonSelect.id = 'routine-missed-reason';
+    reasonSelect.add(new Option('Sem motivo informado', ''));
+    for (const [value, label] of Object.entries(MISSED_REASONS)) {
+        reasonSelect.add(new Option(label, value));
+    }
+    reasonSelect.value = existingEntry?.reason ?? '';
+    reasonLabel.append(reasonSelect);
+
+    const detailsLabel = progressElement('label', 'Observação (opcional)');
+    const detailsInput = progressElement('textarea');
+    detailsInput.id = 'routine-missed-details';
+    detailsInput.rows = 3;
+    detailsInput.maxLength = 500;
+    detailsInput.placeholder = 'Se desejar, anote o contexto ou observação';
+    detailsInput.value = existingEntry?.details ?? item.observation ?? '';
+    detailsLabel.append(detailsInput);
+
+    const actions = progressElement('div', null, 'inline-actions routine-modal-actions');
+    const confirmBtn = progressElement('button', 'Confirmar', 'my-routine-add-btn');
+    confirmBtn.type = 'submit';
+    const cancelBtn = progressElement('button', 'Cancelar', 'quiet');
+    cancelBtn.type = 'button';
+    cancelBtn.addEventListener('click', () => { if (!busy) closeRoutineActionModal(); });
+    actions.append(confirmBtn, cancelBtn);
+
+    form.append(reasonLabel, detailsLabel, actions);
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        run(confirmBtn, async () => {
+            await transitionRoutineState(item, date, 'MISSED', {
+                reason: reasonSelect.value || null,
+                details: detailsInput.value,
+            });
+            closeRoutineActionModal();
+            notice();
+        });
+    });
+
+    showRoutineActionModal({
+        subtitle: 'Não realizada',
+        title: name,
+        content: form,
+        trigger,
+    });
+    reasonSelect.focus();
+}
+
+async function openRoutineObservationModal(item, date, trigger) {
+    const name = item.title ?? item.name;
+    const isHabit = item.habitId != null;
+    if (item.state === 'MISSED') {
+        let latestMissed = null;
+        await run(trigger, async () => {
+            const entries = await request(activityPath(item, date) + '/history');
+            latestMissed = entries.find((e) => e.newState === 'MISSED') ?? null;
+        });
+        openRoutineMissedModal(item, date, trigger, latestMissed);
+        return;
+    }
+
+    const form = progressElement('form', null, 'activity-form');
+    const label = progressElement('label', 'Observação');
+    const textarea = progressElement('textarea');
+    textarea.id = 'routine-observation-input';
+    textarea.rows = 3;
+    textarea.maxLength = 500;
+    textarea.placeholder = 'Adicione uma observação sobre esta atividade';
+    textarea.value = item.observation ?? '';
+    label.append(textarea);
+
+    const actions = progressElement('div', null, 'inline-actions routine-modal-actions');
+    const saveBtn = progressElement('button', 'Salvar', 'my-routine-add-btn');
+    saveBtn.type = 'submit';
+    const cancelBtn = progressElement('button', 'Cancelar', 'quiet');
+    cancelBtn.type = 'button';
+    cancelBtn.addEventListener('click', () => { if (!busy) closeRoutineActionModal(); });
+    actions.append(saveBtn, cancelBtn);
+
+    form.append(label, actions);
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        run(saveBtn, async () => {
+            const updated = await request(activityPath(item, date) + '/observation', {
+                method: 'PATCH',
+                body: { observation: textarea.value },
+            });
+            if (isHabit) {
+                await loadTodayContext(selectedDate);
+            } else {
+                replaceTask(updated);
+                renderTasks();
+                renderTodayTasks();
+                renderMyRoutine();
+            }
+            closeRoutineActionModal();
+            notice('Observação salva.');
+        });
+    });
+
+    showRoutineActionModal({
+        subtitle: item.observation ? 'Editar observação' : 'Adicionar observação',
+        title: name,
+        content: form,
+        trigger,
+    });
+    textarea.focus();
+}
+
+function openRoutineDeleteModal(item, date, trigger) {
+    const isHabit = item.habitId != null;
+    const name = item.title ?? item.name;
+    const form = progressElement('form', null, 'activity-form');
+
+    if (!isHabit) {
+        form.append(progressElement('p', `Tem certeza de que deseja excluir “${name}”?`, 'panel-meta'));
+        const actions = progressElement('div', null, 'inline-actions routine-modal-actions');
+        const deleteBtn = progressElement('button', 'Excluir', 'routine-danger-btn');
+        deleteBtn.type = 'submit';
+        const cancelBtn = progressElement('button', 'Cancelar', 'quiet');
+        cancelBtn.type = 'button';
+        cancelBtn.addEventListener('click', () => { if (!busy) closeRoutineActionModal(); });
+        actions.append(deleteBtn, cancelBtn);
+        form.append(actions);
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            run(deleteBtn, async () => {
+                await deleteTask(item);
+                closeRoutineActionModal();
+                notice('Atividade excluída.');
+            });
+        });
+    } else {
+        form.append(progressElement('p', 'Escolha como deseja excluir esta atividade recorrente:', 'panel-meta'));
+        const optionsBox = progressElement('div', null, 'routine-delete-options');
+
+        const makeOption = (value, titleText, descText, checked) => {
+            const label = progressElement('label', null, 'routine-delete-choice');
+            const radio = progressElement('input');
+            radio.type = 'radio';
+            radio.name = 'routine-delete-scope';
+            radio.value = value;
+            radio.checked = checked;
+            const textWrap = progressElement('span');
+            textWrap.append(progressElement('strong', titleText), progressElement('small', descText));
+            label.append(radio, textWrap);
+            return label;
+        };
+
+        optionsBox.append(
+            makeOption('ONLY_THIS', 'Somente esta ocorrência',
+                `Remove apenas em ${formatCompactDate(date)}, mantendo as demais datas e o histórico.`, true),
+            makeOption('THIS_AND_FOLLOWING', 'Esta e as próximas ocorrências',
+                `Encerra a repetição a partir de ${formatCompactDate(date)}, preservando os registros anteriores.`, false),
+        );
+
+        const actions = progressElement('div', null, 'inline-actions routine-modal-actions');
+        const deleteBtn = progressElement('button', 'Excluir', 'routine-danger-btn');
+        deleteBtn.type = 'submit';
+        const cancelBtn = progressElement('button', 'Cancelar', 'quiet');
+        cancelBtn.type = 'button';
+        cancelBtn.addEventListener('click', () => { if (!busy) closeRoutineActionModal(); });
+        actions.append(deleteBtn, cancelBtn);
+
+        form.append(optionsBox, actions);
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            const chosenScope = form.querySelector('input[name="routine-delete-scope"]:checked')?.value ?? 'ONLY_THIS';
+            run(deleteBtn, async () => {
+                const origin = item.occurrenceDate ?? date;
+                const params = new URLSearchParams({ scope: chosenScope, selectedDate: date });
+                await request(`/api/habits/${item.habitId}/occurrences/${origin}?${params}`, { method: 'DELETE' });
+                await loadTodayContext(selectedDate);
+                if (habits.length) {
+                    habits = await request('/api/habits');
+                    renderHabits();
+                }
+                if (historyHabitId === item.habitId) await loadHistory(item.habitId);
+                closeRoutineActionModal();
+                notice(chosenScope === 'ONLY_THIS' ? 'Ocorrência excluída.' : 'Ocorrência e próximas excluídas.');
+            });
+        });
+    }
+
+    showRoutineActionModal({
+        subtitle: 'Confirmar exclusão',
+        title: name,
+        content: form,
+        trigger,
+    });
+}
+
+function openRoutineContextMenu(item, date, trigger) {
+    if (busy) return;
+    const isHabit = item.habitId != null;
+    const name = item.title ?? item.name;
+    const content = document.createDocumentFragment();
+
+    if (item.observation) {
+        content.append(progressElement('p', item.observation, 'routine-obs-preview'));
+    }
+
+    const actions = progressElement('div', null, 'activity-actions');
+    activityAction(actions, item.observation ? 'Editar observação' : 'Adicionar observação', '✎', '', () => {
+        closeActivity();
+        void openRoutineObservationModal(item, date, trigger);
+    });
+    if (!isHabit || item.habitStatus !== 'ARCHIVED') {
+        activityAction(actions, 'Editar atividade', '⚙', '', () => {
+            closeActivity();
+            void openUnifiedDialog({ item, date, trigger });
+        });
+    }
+    activityAction(actions, 'Excluir', '×', 'activity-danger', () => {
+        closeActivity();
+        openRoutineDeleteModal(item, date, trigger);
+    });
+    content.append(actions);
+    showActivity(trigger, formatRoutineTimeRange(item.scheduledTime, item.durationMinutes), name, content);
+}
+
+/* ---------- Formulário de Cadastro e Edição Unificado ---------- */
+
+const unifiedDialog = find('unified-dialog');
+const unifiedForm = find('unified-form');
+const unifiedTimeModes = [...document.querySelectorAll('input[name="unified-time-mode"]')];
+const unifiedRecurrenceRadios = [...document.querySelectorAll('input[name="unified-recurrence"]')];
+const unifiedWeekdayBoxes = [...document.querySelectorAll('input[name="unified-weekday"]')];
+let unifiedContext = null;
+
+function populateUnifiedCategoryOptions(selectedCategory = '') {
+    const select = find('unified-category-select');
+    const customInput = find('unified-category-custom');
+    const options = new Set(ROUTINE_CATEGORY_OPTIONS);
+    habits.forEach((h) => { if (h.category) options.add(h.category); });
+    tasks.forEach((t) => { if (t.category) options.add(t.category); });
+    if (routine?.items) routine.items.forEach((i) => { if (i.category) options.add(i.category); });
+
+    select.replaceChildren(new Option('Sem categoria', ''));
+    for (const cat of options) {
+        select.add(new Option(cat, cat));
+    }
+    select.add(new Option('Outra categoria…', '__custom__'));
+
+    const clean = (selectedCategory ?? '').trim();
+    if (!clean) {
+        select.value = '';
+        customInput.value = '';
+        customInput.hidden = true;
+    } else if (options.has(clean)) {
+        select.value = clean;
+        customInput.value = '';
+        customInput.hidden = true;
+    } else {
+        select.value = '__custom__';
+        customInput.value = clean;
+        customInput.hidden = false;
+    }
+}
+
+function getUnifiedSelectedCategory() {
+    const select = find('unified-category-select');
+    if (select.value === '__custom__') {
+        return find('unified-category-custom').value.trim() || null;
+    }
+    return select.value.trim() || null;
+}
+
+function getUnifiedTimeMode() {
+    return unifiedTimeModes.find((r) => r.checked)?.value ?? 'FIXED';
+}
+
+function getUnifiedRecurrence() {
+    return unifiedRecurrenceRadios.find((r) => r.checked)?.value ?? 'NONE';
+}
+
+function syncUnifiedTimeFields() {
+    const interval = getUnifiedTimeMode() === 'INTERVAL';
+    find('unified-fixed-box').hidden = interval;
+    find('unified-interval-box').hidden = !interval;
+    const preview = find('unified-duration-preview');
+    if (!interval) {
+        preview.hidden = true;
+        preview.textContent = '';
+        return;
+    }
+    const start = find('unified-time-start').value;
+    const end = find('unified-time-end').value;
+    if (!start || !end) {
+        preview.hidden = true;
+        return;
+    }
+    const result = calculateIntervalDuration(start, end);
+    preview.hidden = false;
+    preview.textContent = result.valid
+        ? `Duração calculada: ${result.durationMinutes} min`
+        : result.error;
+}
+
+function syncUnifiedRecurrenceFields() {
+    const rec = getUnifiedRecurrence();
+    find('unified-weekdays-box').hidden = rec !== 'WEEKLY';
+    if (rec === 'WEEKLY' && unifiedWeekdayBoxes.every((b) => !b.checked)) {
+        const refDate = find('unified-date').value || selectedDate || serverToday;
+        if (refDate) {
+            const isoWeekday = ((parseIsoDate(refDate).getUTCDay() + 6) % 7) + 1;
+            const box = unifiedWeekdayBoxes.find((b) => Number(b.value) === isoWeekday);
+            if (box) box.checked = true;
+        }
+    }
+}
+
+function applyTimeValuesToUnified(scheduledTime, durationMinutes) {
+    const start = scheduledTime ? scheduledTime.slice(0, 5) : '';
+    if (start && durationMinutes != null && durationMinutes > 0) {
+        const endMinutes = timeMinutes(start) + durationMinutes;
+        if (endMinutes < 1440) {
+            unifiedTimeModes.forEach((r) => { r.checked = r.value === 'INTERVAL'; });
+            find('unified-time-start').value = start;
+            find('unified-time-end').value = plannerTime(endMinutes);
+            find('unified-time-fixed').value = start;
+            syncUnifiedTimeFields();
+            return;
+        }
+    }
+    unifiedTimeModes.forEach((r) => { r.checked = r.value === 'FIXED'; });
+    find('unified-time-fixed').value = start;
+    find('unified-time-start').value = start || '07:00';
+    find('unified-time-end').value = start ? plannerTime(Math.min(1439, timeMinutes(start) + 30)) : '07:30';
+    syncUnifiedTimeFields();
+}
+
+async function syncUnifiedHabitEditScope() {
+    if (!unifiedContext || unifiedContext.mode !== 'edit-habit') return;
+    const scope = find('unified-edit-scope').value;
+    const { item, date } = unifiedContext;
+    const single = scope === 'ONLY_THIS';
+
+    find('unified-identity-fields').hidden = single;
+    find('unified-recurrence-box').hidden = single;
+    find('unified-date-box').hidden = !single;
+    find('unified-date-label').textContent = 'Data da ocorrência';
+    find('unified-confirm-all-wrap').hidden = scope !== 'ALL';
+    find('unified-confirm-all').required = scope === 'ALL';
+    if (scope !== 'ALL') find('unified-confirm-all').checked = false;
+
+    if (single) {
+        find('unified-name').required = false;
+        find('unified-date').required = true;
+        find('unified-date').value = date;
+        applyTimeValuesToUnified(item.scheduledTime, item.durationMinutes);
+        unifiedContext.seriesConfig = null;
+        return;
+    }
+
+    find('unified-name').required = true;
+    find('unified-date').required = false;
+    const effectiveFrom = scope === 'ALL' || date < serverToday ? serverToday : date;
+    const config = await request(`/api/habits/${item.habitId}/scheduling?date=${effectiveFrom}`);
+    unifiedContext.seriesConfig = config;
+    unifiedContext.effectiveFrom = effectiveFrom < config.startDate ? config.startDate : effectiveFrom;
+
+    find('unified-name').value = config.name;
+    populateUnifiedCategoryOptions(config.category ?? '');
+    find('unified-description').value = config.description ?? '';
+    applyTimeValuesToUnified(config.scheduledTime, config.durationMinutes);
+
+    const freq = config.frequency === 'WEEKLY' ? 'WEEKLY' : 'DAILY';
+    unifiedRecurrenceRadios.forEach((r) => { r.checked = r.value === freq; });
+    const days = new Set(config.weekdays ?? []);
+    unifiedWeekdayBoxes.forEach((b) => { b.checked = days.has(Number(b.value)); });
+    syncUnifiedRecurrenceFields();
+}
+
+async function openUnifiedDialog({ item = null, date = selectedDate || serverToday, trigger = null } = {}) {
+    if (busy && item) return;
+    unifiedForm.reset();
+    const err = find('unified-error');
+    err.textContent = '';
+    err.hidden = true;
+    const [earliest, latest] = calendarBounds();
+    const dateField = find('unified-date');
+    dateField.min = earliest;
+    dateField.max = latest;
+
+    if (!item) {
+        unifiedContext = { mode: 'create', date, trigger };
+        find('unified-dialog-title').textContent = 'Adicionar atividade';
+        find('unified-submit').textContent = 'Adicionar';
+        find('unified-edit-scope-box').hidden = true;
+        find('unified-identity-fields').hidden = false;
+        find('unified-name').required = true;
+        find('unified-date-box').hidden = false;
+        find('unified-date-label').textContent = 'Data de início';
+        dateField.required = true;
+        dateField.value = date;
+        find('unified-recurrence-box').hidden = false;
+        find('unified-rec-none-wrap').hidden = false;
+        find('unified-confirm-all-wrap').hidden = true;
+        find('unified-confirm-all').required = false;
+
+        populateUnifiedCategoryOptions('');
+        unifiedTimeModes.forEach((r) => { r.checked = r.value === 'FIXED'; });
+        find('unified-time-fixed').value = '';
+        find('unified-time-start').value = '07:00';
+        find('unified-time-end').value = '08:00';
+        syncUnifiedTimeFields();
+
+        unifiedRecurrenceRadios.forEach((r) => { r.checked = r.value === 'NONE'; });
+        unifiedWeekdayBoxes.forEach((b) => { b.checked = false; });
+        syncUnifiedRecurrenceFields();
+
+        unifiedDialog.showModal();
+        find('unified-name').focus();
+        return;
+    }
+
+    if (item.habitId == null) {
+        unifiedContext = { mode: 'edit-task', item, date, trigger };
+        find('unified-dialog-title').textContent = 'Editar atividade';
+        find('unified-submit').textContent = 'Salvar alterações';
+        find('unified-edit-scope-box').hidden = true;
+        find('unified-identity-fields').hidden = false;
+        find('unified-name').required = true;
+        find('unified-name').value = item.title;
+        populateUnifiedCategoryOptions(item.category ?? '');
+        find('unified-description').value = item.notes ?? '';
+        applyTimeValuesToUnified(item.scheduledTime, item.durationMinutes);
+
+        find('unified-date-box').hidden = false;
+        find('unified-date-label').textContent = 'Data';
+        dateField.required = Boolean(item.scheduledDate);
+        dateField.value = item.scheduledDate ?? '';
+        find('unified-recurrence-box').hidden = true;
+        find('unified-confirm-all-wrap').hidden = true;
+        find('unified-confirm-all').required = false;
+
+        unifiedDialog.showModal();
+        find('unified-name').focus();
+        return;
+    }
+
+    unifiedContext = { mode: 'edit-habit', item, date, trigger, seriesConfig: null, effectiveFrom: date };
+    find('unified-dialog-title').textContent = 'Editar atividade recorrente';
+    find('unified-submit').textContent = 'Salvar alterações';
+    find('unified-edit-scope-box').hidden = false;
+    find('unified-rec-none-wrap').hidden = true;
+    find('unified-edit-scope').value = 'THIS_AND_FOLLOWING';
+
+    await run(trigger, () => syncUnifiedHabitEditScope());
+    unifiedDialog.showModal();
+    find('unified-edit-scope').focus();
+}
+
+function closeUnifiedDialog() {
+    if (!unifiedDialog?.open) return;
+    const returnTo = unifiedContext?.trigger;
+    unifiedDialog.close();
+    unifiedContext = null;
+    find('unified-error').hidden = true;
+    if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
+}
+
+find('unified-category-select').addEventListener('change', () => {
+    const isCustom = find('unified-category-select').value === '__custom__';
+    const customInput = find('unified-category-custom');
+    customInput.hidden = !isCustom;
+    if (isCustom) customInput.focus();
+});
+unifiedTimeModes.forEach((r) => r.addEventListener('change', syncUnifiedTimeFields));
+find('unified-time-start').addEventListener('input', syncUnifiedTimeFields);
+find('unified-time-end').addEventListener('input', syncUnifiedTimeFields);
+unifiedRecurrenceRadios.forEach((r) => r.addEventListener('change', syncUnifiedRecurrenceFields));
+find('unified-edit-scope').addEventListener('change', () => {
+    if (!busy) void run(find('unified-edit-scope'), () => syncUnifiedHabitEditScope());
+});
+find('unified-close').addEventListener('click', () => { if (!busy) closeUnifiedDialog(); });
+find('unified-cancel').addEventListener('click', () => { if (!busy) closeUnifiedDialog(); });
+unifiedDialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    if (!busy) closeUnifiedDialog();
+});
+
+function readUnifiedTiming() {
+    if (getUnifiedTimeMode() === 'FIXED') {
+        const fixed = find('unified-time-fixed').value;
+        return { valid: true, scheduledTime: fixed || null, durationMinutes: null };
+    }
+    const start = find('unified-time-start').value;
+    const end = find('unified-time-end').value;
+    const calc = calculateIntervalDuration(start, end);
+    if (!calc.valid) return { valid: false, error: calc.error };
+    return { valid: true, scheduledTime: start, durationMinutes: calc.durationMinutes };
+}
+
+unifiedForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (busy || !unifiedContext) return;
+
+    const timing = readUnifiedTiming();
+    if (!timing.valid) {
+        notice(timing.error, true);
+        return;
+    }
+
+    const { mode } = unifiedContext;
+    if (mode === 'create') {
+        const name = find('unified-name').value.trim();
+        if (!name) {
+            notice('Informe o nome da atividade.', true);
+            find('unified-name').focus();
+            return;
+        }
+        const category = getUnifiedSelectedCategory();
+        const description = find('unified-description').value.trim() || null;
+        const startDate = find('unified-date').value;
+        const recurrence = getUnifiedRecurrence();
+
+        if (recurrence === 'NONE') {
+            run(event.submitter, async () => {
+                const created = await request('/api/tasks', {
+                    method: 'POST',
+                    body: {
+                        title: name,
+                        category,
+                        notes: description,
+                        scheduledDate: startDate || null,
+                        scheduledTime: timing.scheduledTime,
+                        durationMinutes: timing.durationMinutes,
+                    },
+                });
+                tasks.unshift(created);
+                renderTasks();
+                renderTodayTasks();
+                renderMyRoutine();
+                refreshSuggestionLists();
+                closeUnifiedDialog();
+                notice('Atividade adicionada.');
+            });
+            return;
+        }
+
+        const weekdays = recurrence === 'WEEKLY'
+            ? unifiedWeekdayBoxes.filter((b) => b.checked).map((b) => Number(b.value))
+            : [];
+        if (recurrence === 'WEEKLY' && weekdays.length === 0) {
+            notice('Escolha ao menos um dia da semana.', true);
+            return;
+        }
+        run(event.submitter, async () => {
+            const saved = await request('/api/habits', {
+                method: 'POST',
+                body: {
+                    name,
+                    category,
+                    description,
+                    scheduledTime: timing.scheduledTime,
+                    durationMinutes: timing.durationMinutes,
+                    startDate,
+                    frequency: recurrence,
+                    weekdays,
+                },
+            });
+            if (habits.length) {
+                habits.push(saved);
+                renderHabits();
+            }
+            refreshSuggestionLists();
+            await loadTodayContext(selectedDate);
+            closeUnifiedDialog();
+            notice('Atividade recorrente adicionada.');
+        });
+        return;
+    }
+
+    if (mode === 'edit-task') {
+        const { item } = unifiedContext;
+        const name = find('unified-name').value.trim();
+        if (!name) {
+            notice('Informe o nome da atividade.', true);
+            find('unified-name').focus();
+            return;
+        }
+        const category = getUnifiedSelectedCategory();
+        const description = find('unified-description').value.trim() || null;
+        const nextDate = find('unified-date').value || null;
+        run(event.submitter, async () => {
+            const updated = await request(`/api/tasks/${item.id}`, {
+                method: 'PUT',
+                body: {
+                    title: name,
+                    category,
+                    notes: description,
+                    scheduledDate: nextDate,
+                    scheduledTime: timing.scheduledTime,
+                    durationMinutes: timing.durationMinutes,
+                    expectedSchedule: scheduleSnapshot(item),
+                },
+            });
+            replaceTask(updated);
+            renderTasks();
+            renderTodayTasks();
+            renderMyRoutine();
+            refreshSuggestionLists();
+            closeUnifiedDialog();
+            notice('Atividade atualizada.');
+        });
+        return;
+    }
+
+    if (mode === 'edit-habit') {
+        const { item, date, seriesConfig, effectiveFrom } = unifiedContext;
+        const scope = find('unified-edit-scope').value;
+        const origin = item.occurrenceDate ?? date;
+
+        if (scope === 'ONLY_THIS') {
+            const targetDate = find('unified-date').value;
+            const previous = scheduleSnapshot(item, date, false);
+            run(event.submitter, async () => {
+                await request(`/api/habits/${item.habitId}/occurrences/${origin}/scheduling`, {
+                    method: 'PATCH',
+                    body: {
+                        scope: 'ONLY_THIS',
+                        selectedDate: date,
+                        effectiveDate: targetDate,
+                        scheduledTime: timing.scheduledTime,
+                        durationMinutes: timing.durationMinutes,
+                        expectedSchedule: previous,
+                    },
+                });
+                await loadTodayContext(selectedDate);
+                if (historyHabitId === item.habitId) await loadHistory(item.habitId);
+                closeUnifiedDialog();
+                notice('Ocorrência atualizada.');
+            });
+            return;
+        }
+
+        const name = find('unified-name').value.trim();
+        if (!name) {
+            notice('Informe o nome da atividade.', true);
+            find('unified-name').focus();
+            return;
+        }
+        const recurrence = getUnifiedRecurrence();
+        const frequency = recurrence === 'WEEKLY' ? 'WEEKLY' : 'DAILY';
+        const weekdays = frequency === 'WEEKLY'
+            ? unifiedWeekdayBoxes.filter((b) => b.checked).map((b) => Number(b.value))
+            : [];
+        if (frequency === 'WEEKLY' && weekdays.length === 0) {
+            notice('Escolha ao menos um dia da semana.', true);
+            return;
+        }
+        if (scope === 'ALL' && !find('unified-confirm-all').checked) {
+            notice('Confirme a alteração de todas as ocorrências.', true);
+            find('unified-confirm-all').focus();
+            return;
+        }
+        const previous = seriesConfig ? scheduleSnapshot(seriesConfig, effectiveFrom, true) : null;
+        run(event.submitter, async () => {
+            await request(`/api/habits/${item.habitId}/occurrences/${origin}/scheduling`, {
+                method: 'PATCH',
+                body: {
+                    scope,
+                    selectedDate: date,
+                    scheduledTime: timing.scheduledTime,
+                    durationMinutes: timing.durationMinutes,
+                    frequency,
+                    weekdays,
+                    confirmed: scope === 'ALL' ? find('unified-confirm-all').checked : false,
+                    expectedSchedule: previous,
+                    name,
+                    category: getUnifiedSelectedCategory(),
+                    description: find('unified-description').value.trim() || null,
+                },
+            });
+            await loadTodayContext(selectedDate);
+            if (habits.length) {
+                habits = await request('/api/habits');
+                renderHabits();
+            }
+            refreshSuggestionLists();
+            if (historyHabitId === item.habitId) await loadHistory(item.habitId);
+            closeUnifiedDialog();
+            notice('Atividade recorrente atualizada.');
+        });
+    }
+});
+
+/* Eventos da Minha rotina */
+find('my-routine-prev').addEventListener('click', () => {
+    if (!busy) run(null, () => loadTodayContext(shiftIsoDate(selectedDate, -1)));
+});
+find('my-routine-next').addEventListener('click', () => {
+    if (!busy) run(null, () => loadTodayContext(shiftIsoDate(selectedDate, 1)));
+});
+find('my-routine-today').addEventListener('click', () => {
+    if (!busy) run(null, () => loadTodayContext(''));
+});
+find('my-routine-pick').addEventListener('click', () => {
+    if (busy) return;
+    const input = find('my-routine-date-input');
+    if (typeof input.showPicker === 'function') {
+        input.showPicker();
+    } else {
+        input.focus();
+        input.click();
+    }
+});
+find('my-routine-date-input').addEventListener('change', (event) => {
+    const value = event.target.value;
+    const valid = event.target.validity.valid;
+    event.target.value = selectedDate;
+    if (!value) return;
+    if (!valid) {
+        notice('Data fora do período permitido.', true);
+        return;
+    }
+    run(null, () => loadTodayContext(value));
+});
+find('my-routine-add').addEventListener('click', () => {
+    void openUnifiedDialog({ date: selectedDate, trigger: find('my-routine-add') });
+});
+find('my-routine-empty-add').addEventListener('click', () => {
+    void openUnifiedDialog({ date: selectedDate, trigger: find('my-routine-empty-add') });
+});
+find('my-routine-water-set-goal').addEventListener('click', () => {
+    if (!busy) run(null, () => openView('hydration'));
+});
+document.querySelectorAll('[data-routine-water]').forEach((btn) => {
+    btn.addEventListener('click', () => run(btn, async () => {
+        if (!todayHydration) return;
+        const amountMl = Number(btn.dataset.routineWater);
+        const date = todayHydration.date;
+        await request('/api/hydration/entries', { method: 'POST', body: { date, amountMl } });
+        todayHydration = await request(`/api/hydration?date=${encodeURIComponent(date)}`);
+        renderTodayHydration();
+    }));
+});
 
 try {
     await showApp(await request('/api/auth/session'));

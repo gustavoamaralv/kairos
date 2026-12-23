@@ -31,17 +31,27 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .shell { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
 .topbar {
     position: fixed; inset: 0 auto 0 0; width: var(--rail); overflow: auto;
-    background: var(--surface); border-right: 1px solid var(--line);
-    display: flex; flex-direction: column; padding: 20px 14px; gap: 24px;
+    background: var(--paper); border-right: 1px solid #16161b;
+    display: flex; flex-direction: column; padding: 26px 14px 20px; gap: 22px;
 }
-body:has(.topbar:not([hidden])) { --rail: 240px; padding-left: var(--rail); }
+body:has(.topbar:not([hidden])) { --rail: 232px; padding-left: var(--rail); }
 svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .brand { display: flex; align-items: center; gap: 12px; font-weight: 750; letter-spacing: .16em; }
 .brand svg { width: 36px; height: 36px; padding: 7px; border-radius: 10px; background: var(--purple); color: white; stroke-width: 3; }
-#menu { position: absolute; top: 17px; right: 14px; display: grid; place-items: center; color: var(--muted); }
-#app-nav { display: grid; gap: 6px; }
-#app-nav button { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: .95rem; font-weight: 550; }
-#app-nav [aria-current] { background: var(--selected); color: #d5c3ff; box-shadow: inset 3px 0 var(--purple); }
+.topbar .brand { padding-inline: 10px; font-size: 1.72rem; font-weight: 500; letter-spacing: .04em; color: #e2e2e8; }
+.topbar .brand-mark { display: none; }
+#menu { position: absolute; top: 22px; right: 14px; display: grid; place-items: center; color: var(--muted); }
+@media (min-width: 961px) {
+    #menu { opacity: 0; pointer-events: none; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; }
+}
+#app-nav { display: grid; gap: 4px; }
+#app-nav button {
+    display: flex; align-items: center; gap: 13px; color: #b0b0ba;
+    font-size: .96rem; font-weight: 450; border-radius: 13px; padding: 11px 16px; min-height: 46px;
+}
+#app-nav button:hover:not(:disabled):not([aria-current]) { background: #17171d; color: var(--ink); }
+#app-nav [aria-current] { background: #36244f; color: #f1eaff; font-weight: 600; box-shadow: none; }
+#app-nav [aria-current] svg { color: #b394ff; }
 .account { margin-top: auto; border-top: 1px solid var(--line); padding-top: 16px; display: flex; align-items: center; justify-content: space-between; }
 #username { overflow-wrap: anywhere; color: var(--muted); font-size: .9rem; }
 @media (min-width: 961px) {
@@ -51,7 +61,8 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
     #menu[aria-expanded="false"] + nav span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
     #logout { padding-inline: 10px; }
 }
-#notice { color: var(--success); margin: 0; padding-block: 16px; overflow-wrap: anywhere; min-height: 52px; }
+#notice { color: var(--success); margin: 0; padding-block: 12px; overflow-wrap: anywhere; }
+#notice:empty { display: none; }
 #notice.error { color: var(--missed-ink); }
 .login-layout { width: min(410px, 100%); margin: max(8px, 15svh - 52px) auto 40px; }
 .login-layout .brand { justify-content: center; font-size: 1.45rem; }
@@ -479,3 +490,596 @@ button { transition: background-color .15s ease; }
 .auth-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 12px; }
 .auth-links button { min-height: 36px; padding: 6px 8px; font-size: .88rem; }
 #verify-code { letter-spacing: .28em; text-align: center; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+
+/* KR-019.1 — Minha rotina */
+.shell:has(> section:not(#login-view):not([hidden])) {
+    padding-top: 24px;
+    padding-bottom: 48px;
+}
+
+#routine-view {
+    max-width: 960px;
+}
+
+.my-routine-header {
+    margin-bottom: 20px;
+}
+
+#my-routine-title {
+    font-size: clamp(1.85rem, 3vw, 2.22rem);
+    font-weight: 600;
+    letter-spacing: -.025em;
+    color: #ededf2;
+    margin: 0 0 12px;
+}
+
+.my-routine-subheader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.my-routine-date {
+    margin: 0;
+    font-size: .98rem;
+    font-weight: 400;
+    color: #b4b4be;
+}
+
+.my-routine-nav {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.my-routine-icon-btn {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    color: #d4d4dc;
+    background: transparent;
+}
+
+.my-routine-icon-btn svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 1.75;
+}
+
+.my-routine-icon-btn:hover:not(:disabled) {
+    background: #1f1f27;
+}
+
+.my-routine-today-btn {
+    min-height: 30px;
+    padding: 4px 10px;
+    margin-right: 6px;
+    border-radius: 8px;
+    background: #23222b;
+    border: 1px solid #32313d;
+    color: #d8c8ff;
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+.my-routine-hidden-date {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+    right: 34px;
+    bottom: 0;
+}
+
+.my-routine-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.my-routine-card {
+    background: #201f26;
+    border: 1px solid #2b2a33;
+    border-radius: 14px;
+    padding: 18px 22px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.my-routine-card-label {
+    font-size: .95rem;
+    font-weight: 450;
+    color: #b0b0ba;
+    margin: 0 0 10px;
+}
+
+.my-routine-water-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.my-routine-water-icon {
+    width: 19px;
+    height: 19px;
+    color: #3898ff;
+    stroke-width: 1.85;
+}
+
+.my-routine-card-metric {
+    font-size: 2.05rem;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #fafafa;
+    margin: 0 0 13px;
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.my-routine-water-goal {
+    font-size: .96rem;
+    font-weight: 450;
+    color: #b0b0ba;
+}
+
+.my-routine-goal-link {
+    min-height: 0;
+    padding: 2px 6px;
+    font-size: .9rem;
+    font-weight: 500;
+    color: #63aeff;
+    border-radius: 6px;
+}
+
+.my-routine-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: #3d3c47;
+    overflow: hidden;
+}
+
+.my-routine-fill {
+    height: 100%;
+    width: 0;
+    border-radius: 999px;
+    transition: width .2s ease;
+}
+
+.my-routine-fill-purple {
+    background: #9f7ef8;
+}
+
+.my-routine-fill-blue {
+    background: #4da3ff;
+}
+
+.my-routine-card-caption {
+    margin: 12px 0 0;
+    font-size: .91rem;
+    color: #b0b0ba;
+}
+
+.my-routine-water-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.my-routine-pill {
+    min-height: 28px;
+    padding: 4px 13px;
+    border-radius: 999px;
+    background: #2e2d37;
+    border: 1px solid #393844;
+    color: #f4f4f6;
+    font-size: .82rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+.my-routine-pill:hover:not(:disabled) {
+    background: #3a3946;
+}
+
+.my-routine-list-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+#my-routine-list-title {
+    font-size: 1.04rem;
+    font-weight: 700;
+    color: #f4f4f6;
+    margin: 0;
+}
+
+.my-routine-add-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 18px;
+    border-radius: 10px;
+    border: 0;
+    background: #784ce6;
+    color: #ffffff;
+    font-size: .94rem;
+    font-weight: 600;
+}
+
+.my-routine-add-btn svg {
+    width: 17px;
+    height: 17px;
+    stroke-width: 2;
+}
+
+.my-routine-add-btn:hover:not(:disabled) {
+    background: #8a60f2;
+}
+
+.my-routine-panel {
+    background: #141418;
+    border: 1px solid #202028;
+    border-radius: 16px;
+    padding: 4px 20px;
+}
+
+.my-routine-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.my-routine-row {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 16px 2px;
+    border-bottom: 1px solid #23232c;
+}
+
+.my-routine-row:last-child {
+    border-bottom: 0;
+}
+
+.my-routine-states {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+}
+
+.my-routine-check,
+.my-routine-miss {
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+}
+
+.my-routine-check svg,
+.my-routine-miss svg {
+    width: 15px;
+    height: 15px;
+    stroke-width: 2.1;
+}
+
+.my-routine-check {
+    background: #16261f;
+    border: 1px solid #20372c;
+    color: #4b8a68;
+}
+
+.my-routine-check:hover:not(:disabled) {
+    background: #1c3328;
+    color: #6ee7b7;
+}
+
+.my-routine-check[aria-pressed="true"] {
+    background: #1e824c;
+    border-color: #299e5f;
+    color: #f0fdf4;
+}
+
+.my-routine-check[aria-pressed="true"]:hover:not(:disabled) {
+    background: #239457;
+}
+
+.my-routine-miss {
+    background: #2d1f24;
+    border: 1px solid #3b272e;
+    color: #8f525d;
+}
+
+.my-routine-miss:hover:not(:disabled) {
+    background: #3d272f;
+    color: #fda4af;
+}
+
+.my-routine-miss[aria-pressed="true"] {
+    background: #a82e3e;
+    border-color: #c83c4e;
+    color: #fff1f2;
+}
+
+.my-routine-miss[aria-pressed="true"]:hover:not(:disabled) {
+    background: #bc3547;
+}
+
+.my-routine-info {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.my-routine-title-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.my-routine-name {
+    font-size: .98rem;
+    font-weight: 600;
+    color: #f4f4f6;
+    overflow-wrap: anywhere;
+}
+
+.my-routine-row[data-state="DONE"] .my-routine-name {
+    text-decoration: line-through;
+    color: #a6a6b0;
+}
+
+.my-routine-row[data-state="CANCELLED"] .my-routine-name {
+    color: #7e7e8a;
+}
+
+.my-routine-category {
+    font-size: .74rem;
+    font-weight: 500;
+    color: #9da3ae;
+    background: #202028;
+    border: 1px solid #2c2c36;
+    border-radius: 999px;
+    padding: 1px 8px;
+    white-space: nowrap;
+}
+
+.my-routine-meta {
+    margin: 3px 0 0;
+    font-size: .86rem;
+    color: #9e9ea8;
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.my-routine-obs-dot {
+    font-size: .78rem;
+    color: #a78bfa;
+}
+
+.my-routine-more {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    color: #c8c8d2;
+    flex: none;
+}
+
+.my-routine-more svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 2.8;
+}
+
+.my-routine-more:hover:not(:disabled) {
+    background: #22222b;
+    color: #fafafa;
+}
+
+.my-routine-empty {
+    text-align: center;
+    padding: 48px 20px;
+}
+
+.my-routine-empty-title {
+    font-size: 1.12rem;
+    font-weight: 600;
+    color: #d4d4dc;
+    margin: 0 0 16px;
+}
+
+/* Modais da Minha rotina */
+.routine-modal {
+    width: min(460px, calc(100% - 24px));
+    max-height: 92svh;
+    padding: 0;
+    background: #1b1a20;
+    border: 1px solid #2e2d38;
+    border-radius: 16px;
+    color: var(--ink);
+}
+
+.routine-modal::backdrop {
+    background: rgb(0 0 0 / .72);
+}
+
+.routine-modal-body {
+    padding: 20px 22px;
+}
+
+.routine-modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.routine-modal-header h2 {
+    font-size: 1.2rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.routine-modal-kicker {
+    margin: 0 0 4px;
+    font-size: .78rem;
+    color: var(--accent);
+}
+
+.routine-modal-close {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    font-size: 1.35rem;
+    flex: none;
+}
+
+.routine-time-fields {
+    margin-top: 12px;
+}
+
+.routine-time-fields input {
+    margin-bottom: 0;
+}
+
+.routine-duration-preview {
+    margin: 8px 0 0;
+}
+
+.routine-weekdays-wrap {
+    margin-top: 12px;
+}
+
+.routine-confirm-all {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 14px;
+    font-weight: 500;
+}
+
+.routine-modal-error {
+    color: var(--missed-ink);
+    margin: 0 0 12px;
+    font-size: .88rem;
+}
+
+.routine-modal-actions {
+    justify-content: flex-end;
+    margin-top: 8px;
+}
+
+.routine-delete-options {
+    display: grid;
+    gap: 10px;
+    margin: 14px 0 18px;
+}
+
+.routine-delete-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 12px;
+    border: 1px solid #2e2d38;
+    border-radius: 10px;
+    background: #141418;
+    cursor: pointer;
+    margin: 0;
+}
+
+.routine-delete-choice:has(input:checked) {
+    border-color: var(--purple);
+    background: #241b35;
+}
+
+.routine-delete-choice input {
+    width: auto;
+    margin: .2em 0 0;
+}
+
+.routine-delete-choice span {
+    display: grid;
+    gap: 2px;
+}
+
+.routine-delete-choice small {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.routine-danger-btn {
+    background: #a82e3e;
+    color: #ffffff;
+    border: 0;
+    min-height: 40px;
+    padding: 8px 16px;
+    border-radius: 10px;
+    font-weight: 600;
+}
+
+.routine-danger-btn:hover:not(:disabled) {
+    background: #c2384a;
+}
+
+.routine-obs-preview {
+    padding: 10px 12px;
+    margin: 0 0 10px;
+    border-radius: 8px;
+    background: #15151a;
+    border: 1px solid #272730;
+    font-size: .86rem;
+    color: #d4d4dc;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+    .my-routine-cards {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+    .my-routine-panel {
+        padding: 4px 14px;
+    }
+    .my-routine-check,
+    .my-routine-miss {
+        width: 34px;
+        height: 34px;
+        min-height: 34px;
+    }
+}

@@ -41,9 +41,10 @@ O Flyway controla o histórico do esquema (`V1` a `V3`) e o Hibernate valida os 
 | `GET /api/tasks` | Tarefas da conta, das mais novas para as mais antigas |
 | `POST /api/tasks` | Cria tarefa pendente, HTTP 201 |
 | `GET /api/tasks/{id}` | Consulta tarefa da conta |
-| `PUT /api/tasks/{id}` | Atualiza nome, anotações, data programada, horário e duração |
+| `PUT /api/tasks/{id}` | Atualiza nome, categoria, anotações, data programada, horário e duração |
 | `PATCH /api/tasks/{id}/completion` | Define `completed` como `true` ou `false` (`DONE` ou `PENDING`) |
 | `PATCH /api/tasks/{id}/state` | Altera o estado da tarefa (`PENDING`, `DONE`, `MISSED`, `CANCELLED`), com `expectedState`, `reason` e `details` opcionais |
+| `PATCH /api/tasks/{id}/observation` | Adiciona, atualiza ou limpa a observação da tarefa (até 500 caracteres) |
 | `GET /api/tasks/{id}/history` | Lista o histórico de alterações de estado da tarefa |
 | `DELETE /api/tasks/{id}` | Exclui a tarefa, HTTP 204 |
 | `GET /api/habits` | Hábitos da conta (ativos, pausados e arquivados) |
@@ -56,6 +57,8 @@ O Flyway controla o histórico do esquema (`V1` a `V3`) e o Hibernate valida os 
 | `GET /api/habits/{id}/history` | Histórico individual por período (`from` e `to`, padrão 30 dias até hoje) |
 | `PATCH /api/habits/{id}/occurrences/{date}` | Marca como realizado ou reabre ocorrência válida até hoje |
 | `PATCH /api/habits/{id}/occurrences/{date}/state` | Altera o estado da ocorrência na data (`PENDING`, `DONE`, `MISSED`, `CANCELLED`), sem alterar a recorrência |
+| `PATCH /api/habits/{id}/occurrences/{date}/observation` | Adiciona, atualiza ou limpa a observação individual da ocorrência na data |
+| `DELETE /api/habits/{id}/occurrences/{origin}` | Exclui somente a ocorrência selecionada (`scope=ONLY_THIS`) ou encerra a recorrência desta data em diante (`scope=THIS_AND_FOLLOWING`), preservando registros históricos |
 | `GET /api/habits/{id}/occurrences/{date}/history` | Lista o histórico de alterações de estado da ocorrência na data |
 | `GET /api/routine` | Rotina do dia (`date` opcional, padrão hoje em `America/Sao_Paulo`) |
 | `GET /api/routine/upcoming` | Hábitos programados nos sete dias seguintes, usando a linha do tempo das recorrências |
@@ -154,3 +157,11 @@ A migração aditiva `V10__email_registration_and_verification.sql` amplia `kair
 Novas contas cadastradas em `POST /api/auth/register` normalizam o e-mail em minúsculas, exigem senha entre 8 caracteres e 72 bytes UTF-8 com letra maiúscula e símbolo (hash BCrypt custo 12), permanecem com `email_verified = false` (`AccountPrincipal.isEnabled() == false`) até a confirmação em `POST /api/auth/verify-email` e recebem um código numérico de 6 dígitos gerado com `SecureRandom` e persistido exclusivamente como hash BCrypt. O código expira em 10 minutos, é invalidado após uso único ou após 5 tentativas incorretas (sob bloqueio `PESSIMISTIC_WRITE`) e respeita intervalo mínimo de 60 segundos para reenvio em `POST /api/auth/resend-verification`, além de CSRF e cotas por origem em `LoginRateLimitFilter`. Contas legadas sem `@` continuam autenticando por nome de usuário e preservam integralmente seus registros.
 
 A configuração SMTP fica fora do Git via `spring.config.import=optional:file:${KAIROS_MAIL_CONFIG:./private/mail.properties}` ou variáveis `KAIROS_MAIL_*` / `MAIL_*`, com suporte opcional a segredo cifrado por DPAPI em `private/mail-password.dpapi` através do wrapper `kairos.cmd` (que delega ao inicializador existente `data\kairos-local\kairos.cmd`). Conexões SMTP para hosts externos exigem TLS 1.2/1.3 com verificação de identidade do servidor (`SSLParameters` `HTTPS`).
+
+## Minha Rotina, categorias de tarefas e exclusão de ocorrências — KR-019.1
+
+A migração aditiva `V12__routine_categories_observations_and_exclusions.sql` acrescenta `category` (`VARCHAR(40)`) e `observation` (`VARCHAR(500)`) em `task`, além de `observation` (`VARCHAR(500)`) e `deleted` (`BOOLEAN NOT NULL DEFAULT FALSE`) em `habit_occurrence`, preservando `V1`–`V11`.
+
+- **Cadastro unificado:** atividades únicas reutilizam `task` e atividades recorrentes reutilizam `habit` / `habit_schedule`, sem modelos paralelos nem duplicação de registros. Intervalos de início e fim são convertidos em `scheduledTime` e `durationMinutes`.
+- **Exclusão de ocorrências recorrentes:** em `ONLY_THIS`, a linha de `habit_occurrence` permanece persistida com `deleted = true`, impedindo o reaparecimento da ocorrência após recarregar ou reiniciar e preservando as chaves estrangeiras de `activity_state_change` e `activity_schedule_change`. Em `THIS_AND_FOLLOWING`, `habit_schedule` recebe fronteira inativa a partir da data selecionada e ocorrências materializadas daquela data em diante são marcadas com `deleted = true`, preservando integralmente os registros históricos das datas anteriores.
+- **Progresso por categoria:** `GET /api/progress` retorna `categories`, agrupando de forma case-insensitive as tarefas e ocorrências de hábitos categorizadas do período, sem duplicar após reaberturas e ignorando itens `CANCELLED` ou ocorrências excluídas. Atividades sem categoria permanecem contabilizadas normalmente no progresso diário.

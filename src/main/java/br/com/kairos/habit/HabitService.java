@@ -184,6 +184,9 @@ class HabitService {
         validateRoutineDate(edit.selectedDate(), today);
         List<HabitSchedule> timeline = schedules.findAllByHabitId(id);
         HabitOccurrence occurrence = occurrences.findByHabitIdAndOccurrenceDate(id, origin).orElse(null);
+        if (occurrence != null && occurrence.deleted()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ocorrência não encontrada.");
+        }
         LocalDate current = occurrence == null ? origin : occurrence.effectiveDate();
         if (!current.equals(edit.selectedDate()) || (occurrence == null
                 && !ScheduleRule.isScheduled(origin, habit.startDate(), timeline))) {
@@ -194,10 +197,11 @@ class HabitService {
             LocalDate target = edit.effectiveDate();
             validateRoutineDate(target, today);
             boolean occupied = occurrences.findByHabitIdAndEffectiveDate(id, target)
-                    .filter(other -> !other.occurrenceDate().equals(origin)).isPresent();
+                    .filter(other -> !other.deleted() && !other.occurrenceDate().equals(origin)).isPresent();
             boolean otherOrigin = !target.equals(origin)
-                    && (occurrences.findByHabitIdAndOccurrenceDate(id, target).isPresent()
-                        || ScheduleRule.isScheduled(target, habit.startDate(), timeline));
+                    && (occurrences.findByHabitIdAndOccurrenceDate(id, target).filter(other -> !other.deleted()).isPresent()
+                        || (occurrences.findByHabitIdAndOccurrenceDate(id, target).isEmpty()
+                            && ScheduleRule.isScheduled(target, habit.startDate(), timeline)));
             if (occupied || (!target.equals(current) && otherOrigin)) {
                 throw collision(target);
             }
@@ -227,6 +231,9 @@ class HabitService {
         }
         HabitSchedule applicable = ScheduleRule.applicable(effective, timeline);
         requireExpected(edit.expectedSchedule(), programming(effective, applicable));
+        if (edit.name() != null) {
+            habit.updateMetadata(edit.name(), edit.description(), edit.category());
+        }
         Programming next = new Programming(effective, edit.scheduledTime(), edit.durationMinutes(), edit.weekdaysMask());
         Programming previous = programming(effective, applicable);
         if (next.equals(previous)) {
@@ -241,6 +248,53 @@ class HabitService {
                 edit.scheduledTime(), edit.durationMinutes());
         verifyNoCollisions(habit, timeline);
         recordSeries(habit, ScheduleHistory.Scope.valueOf(edit.scope().name()), previous, next, edit.observation());
+    }
+
+    enum DeleteScope { ONLY_THIS, THIS_AND_FOLLOWING }
+
+    @Transactional
+    void deleteOccurrences(long ownerId, long id, LocalDate origin, DeleteScope scope, LocalDate selectedDate) {
+        Habit habit = lockedHabit(ownerId, id);
+        LocalDate today = LocalDate.now(clock);
+        validateRoutineDate(selectedDate, today);
+        List<HabitSchedule> timeline = schedules.findAllByHabitId(id);
+        HabitOccurrence occurrence = occurrences.findByHabitIdAndOccurrenceDate(id, origin).orElse(null);
+        if (occurrence != null && occurrence.deleted()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ocorrência não encontrada.");
+        }
+        LocalDate current = occurrence == null ? origin : occurrence.effectiveDate();
+        if (!current.equals(selectedDate) || (occurrence == null
+                && !ScheduleRule.isScheduled(origin, habit.startDate(), timeline))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A ocorrência mudou. Atualize a rotina e tente novamente.");
+        }
+
+        if (scope == DeleteScope.ONLY_THIS) {
+            if (occurrence == null) {
+                occurrence = new HabitOccurrence(id, origin);
+            }
+            boolean restoreOrigin = !occurrence.effectiveDate().equals(origin)
+                    && occurrences.findByHabitIdAndEffectiveDate(id, origin).isEmpty();
+            occurrence.markDeleted(restoreOrigin);
+            occurrences.save(occurrence);
+            return;
+        }
+
+        for (HabitOccurrence existing : occurrences.findAllByHabitId(id)) {
+            if (!existing.deleted() && (existing.occurrenceDate().equals(origin)
+                    || !existing.effectiveDate().isBefore(current))) {
+                existing.markDeleted(false);
+            }
+        }
+        LocalDate effectiveFrom = current.isBefore(habit.startDate()) ? habit.startDate() : current;
+        timeline = ensureBoundary(habit, timeline, effectiveFrom);
+        for (HabitSchedule entry : timeline) {
+            if (!entry.effectiveFrom().isBefore(effectiveFrom)) {
+                entry.change(entry.weekdaysMask(), false);
+            }
+        }
+        if (!effectiveFrom.isAfter(today) || timeline.stream().noneMatch(HabitSchedule::active)) {
+            habit.status(HabitStatus.ARCHIVED);
+        }
     }
 
     private static void requireExpected(Programming expected, Programming current) {
@@ -275,6 +329,7 @@ class HabitService {
 
     private void verifyNoCollisions(Habit habit, List<HabitSchedule> timeline) {
         for (HabitOccurrence exception : occurrences.findAllByHabitIdAndScheduleExceptionTrue(habit.id())) {
+            if (exception.deleted()) continue;
             LocalDate date = exception.effectiveDate();
             if (!date.equals(exception.occurrenceDate()) && ScheduleRule.isScheduled(date, habit.startDate(), timeline)) {
                 throw collision(date);

@@ -2,6 +2,7 @@ package br.com.kairos.task;
 
 import br.com.kairos.account.AccountPrincipal;
 import br.com.kairos.activity.ActivityHistory;
+import br.com.kairos.activity.ObservationInput;
 import br.com.kairos.activity.StateChange;
 import br.com.kairos.activity.ScheduleHistory;
 import jakarta.validation.Valid;
@@ -75,6 +76,12 @@ class TaskController {
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
                          LocalDate confirmedScheduledDate) {
         return tasks.changeState(user.accountId(), id, input, confirmedScheduledDate);
+    }
+
+    @PatchMapping("/{id}/observation")
+    TaskView updateObservation(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id,
+                               @Valid @RequestBody ObservationInput input) {
+        return tasks.updateObservation(user.accountId(), id, input);
     }
 
     @GetMapping("/{id}/history")

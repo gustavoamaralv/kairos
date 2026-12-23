@@ -58,11 +58,15 @@ class Habit {
 
     /** Atualiza os dados descritivos. Data de início e recorrência têm regras próprias no serviço. */
     void update(HabitInput input) {
-        name = input.name().strip();
-        description = blankToNull(input.description());
-        category = blankToNull(input.category());
+        updateMetadata(input.name(), input.description(), input.category());
         scheduledTime = input.scheduledTime();
         durationMinutes = input.durationMinutes();
+    }
+
+    void updateMetadata(String newName, String newDescription, String newCategory) {
+        name = newName.strip();
+        description = blankToNull(newDescription);
+        category = blankToNull(newCategory);
     }
 
     private static String blankToNull(String value) {

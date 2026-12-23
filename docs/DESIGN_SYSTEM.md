@@ -51,3 +51,27 @@ Diretrizes visuais aprovadas para o futuro menu **Insights**, mantendo o tema es
 - **Gráficos de barras horizontais:** distribuição de frequência de todos os motivos de não realização, sempre acompanhada de rótulos e valores textuais legíveis.
 - **Ranking de dificuldades e cartões de sugestões:** lista ordenada das atividades com maior recorrência de dificuldade e cartões de recomendações práticas geradas localmente.
 - **Referência visual obrigatória:** preservar fielmente o layout aprovado por Gustavo no ChatGPT. **Solicitar o protótipo visual completo ao desenvolvedor antes de iniciar a implementação de interface do módulo Insights.**
+
+## Módulo Minha Rotina (KR-019.1)
+
+Referência visual aprovada diretamente por Gustavo para uso diário rápido, posicionando **Minha rotina** no topo do menu lateral (acima de **Visão geral**) e tornando-a a tela inicial após o login, enquanto o calendário permanece na **Visão geral**.
+
+| Papel na Minha Rotina | Cor | Uso aprovado |
+|---|---|---|
+| Fundo principal e menu lateral | `#09090B` | Fundo preto uniforme sem gradientes ou sombras exageradas |
+| Item ativo no menu lateral | `#36244F` / `#F1EAFF` / ícone `#B394FF` | Destaque roxo arredondado (`13 px`) do módulo ativo |
+| Cartões superiores (Progresso e Hidratação) | `#201F26` (borda `#2B2A33`) | Dois cartões compactos em grafite (`14 px` de raio) alinhados em duas colunas |
+| Barra de progresso do dia | `#9F7EF8` sobre trilho `#3D3C47` | Barra fina (`6 px`) exclusivamente roxa |
+| Barra e ícone de hidratação | `#4DA3FF` / ícone `#3898FF` sobre `#3D3C47` | Ícone azul de duas gotas à esquerda do título e barra fina (`6 px`) azul |
+| Botões rápidos de água (`+100 ml`, `+250 ml`) | `#2E2D37` (borda `#393844`) | Pílulas compactas abaixo da barra de hidratação |
+| Botão primário (`+ Adicionar` / `Adicionar tarefa`) | `#784CE6` (hover `#8A60F2`, texto `#FFFFFF`) | Ação principal alinhada à direita do subtítulo `Atividades de hoje` |
+| Painel da lista de atividades | `#141418` (borda `#202028`, divisórias `#23232C`) | Painel único com divisórias horizontais discretas, sem cartões individuais por item |
+| Quadrado de conclusão (`✓`) | Apagado `#16261F` / `#4B8A68` · Ativo `#1E824C` / `#F0FDF4` | Destaca somente quando concluída (`DONE`); permite desmarcar voltando a pendente |
+| Quadrado de não realização (`✕`) | Apagado `#2D1F24` / `#8F525D` · Ativo `#A82E3E` / `#FFF1F2` | Destaca somente quando não realizada (`MISSED`); permite desmarcar voltando a pendente |
+
+### Diretrizes obrigatórias de composição da Minha Rotina
+
+- **Cabeçalho limpo:** título `Minha rotina`, subtítulo com data por extenso (`Dia-da-semana, DD de mês`) à esquerda e navegação compacta (`<`, seletor de calendário e `>`) à direita.
+- **Ausência de excessos:** apenas os dois cartões compactos no topo (**Progresso do dia** e **Hidratação**). Não adicionar gráficos, rankings, cartões extras, gradientes, sombras pesadas ou textos explicativos redundantes. Diferenciar ausência de atividades (`—` e `Sem atividades programadas`) de progresso parcial (`0%` a `99%`, `X de Y realizadas`).
+- **Linha de atividade:** dois quadrados de estado à esquerda (`32–34 px`, raio `7 px`), nome da atividade (riscado e em tom atenuado `#A6A6B0` quando concluída) com categoria discreta opcional ao lado, horário abaixo do nome (`HH:MM`, `HH:MM – HH:MM` ou `Sem horário`) e botão de menu contextual de três pontos (`⋮`) alinhado à direita.
+- **Estado vazio:** centralizado dentro do painel único com o texto `"Crie sua rotina"` e o botão `"Adicionar tarefa"`, abrindo o formulário de cadastro unificado.

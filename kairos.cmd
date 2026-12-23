@@ -30,26 +30,38 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='
 exit /b %ERRORLEVEL%
 
 :rehearse_update
+if exist "%~dp0target\kr0191\private\Ensaio-KR0191.ps1" (
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0target\kr0191\private\Ensaio-KR0191.ps1"
+    exit /b %ERRORLEVEL%
+)
 if not exist "%~dp0target\kr018\private\Ensaio-KR018.ps1" (
-    echo Roteiro de ensaio nao encontrado em target\kr018\private\Ensaio-KR018.ps1.
+    echo Roteiro de ensaio nao encontrado em target\kr0191\private\Ensaio-KR0191.ps1.
     exit /b 1
 )
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0target\kr018\private\Ensaio-KR018.ps1"
 exit /b %ERRORLEVEL%
 
 :resolve_pid
+if exist "%~dp0target\kr0191\private\Ensaio-KR0191.ps1" (
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0target\kr0191\private\Ensaio-KR0191.ps1" -ResolverPidResidual
+    exit /b %ERRORLEVEL%
+)
 if not exist "%~dp0target\kr018\private\Ensaio-KR018.ps1" (
-    echo Roteiro de ensaio nao encontrado em target\kr018\private\Ensaio-KR018.ps1.
+    echo Roteiro de ensaio nao encontrado em target\kr0191\private\Ensaio-KR0191.ps1.
     exit /b 1
 )
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0target\kr018\private\Ensaio-KR018.ps1" -ResolverPidResidual
 exit /b %ERRORLEVEL%
 
 :apply_update
+shift
+if exist "%~dp0target\kr0191\private\Atualizar-KR0191.ps1" (
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0target\kr0191\private\Atualizar-KR0191.ps1" %1 %2 %3
+    exit /b %ERRORLEVEL%
+)
 if not exist "%~dp0target\kr018\private\Atualizar-KR018.ps1" (
-    echo Roteiro de atualizacao nao encontrado em target\kr018\private\Atualizar-KR018.ps1.
+    echo Roteiro de atualizacao nao encontrado em target\kr0191\private\Atualizar-KR0191.ps1.
     exit /b 1
 )
-shift
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0target\kr018\private\Atualizar-KR018.ps1" %1 %2 %3
 exit /b %ERRORLEVEL%

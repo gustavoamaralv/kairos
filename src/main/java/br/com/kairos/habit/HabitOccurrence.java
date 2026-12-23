@@ -35,6 +35,12 @@ class HabitOccurrence {
     private LocalTime scheduledTime;
     private Integer durationMinutes;
 
+    @Column(length = 500)
+    private String observation;
+
+    @Column(nullable = false)
+    private boolean deleted;
+
     private Instant completedAt;
 
     @Enumerated(EnumType.STRING)
@@ -86,6 +92,28 @@ class HabitOccurrence {
 
     Integer durationMinutes() {
         return durationMinutes;
+    }
+
+    String observation() {
+        return observation;
+    }
+
+    void updateObservation(String value) {
+        observation = value == null || value.isBlank() ? null : value.strip();
+    }
+
+    boolean deleted() {
+        return deleted;
+    }
+
+    void markDeleted(boolean restoreOrigin) {
+        deleted = true;
+        if (restoreOrigin) {
+            effectiveDate = occurrenceDate;
+            scheduleException = false;
+            scheduledTime = null;
+            durationMinutes = null;
+        }
     }
 
     void reschedule(LocalDate date, LocalTime time, Integer duration) {

@@ -32,6 +32,12 @@ class Task {
     @Column(length = 1000)
     private String notes;
 
+    @Column(length = 40)
+    private String category;
+
+    @Column(length = 500)
+    private String observation;
+
     private LocalDate scheduledDate;
     private LocalTime scheduledTime;
     private Integer durationMinutes;
@@ -59,9 +65,14 @@ class Task {
     void update(TaskInput input) {
         title = input.title().strip();
         notes = input.notes() == null || input.notes().isBlank() ? null : input.notes().strip();
+        category = input.category() == null || input.category().isBlank() ? null : input.category().strip();
         scheduledDate = input.scheduledDate();
         scheduledTime = input.scheduledTime();
         durationMinutes = input.durationMinutes();
+    }
+
+    void updateObservation(String value) {
+        observation = value == null || value.isBlank() ? null : value.strip();
     }
 
     ActivityState state() {
@@ -82,8 +93,8 @@ class Task {
     }
 
     TaskView view(ZoneId zone) {
-        return new TaskView(id, title, notes, scheduledDate, scheduledTime, durationMinutes, completed, state,
-                completedAt, punctuality(zone));
+        return new TaskView(id, title, notes, category, observation, scheduledDate, scheduledTime, durationMinutes,
+                completed, state, completedAt, punctuality(zone));
     }
 
     private TaskView.Punctuality punctuality(ZoneId zone) {

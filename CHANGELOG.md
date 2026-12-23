@@ -4,6 +4,7 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+- KR-019.1 posiciona Minha rotina acima da Visão geral como tela inicial após login (mantendo o calendário na Visão geral), reproduz o design aprovado com cartões compactos de Progresso do dia e Hidratação, lista cronológica em painel único com quadrados rápidos de conclusão e não realização reversíveis, cadastro unificado reutilizando tarefas e hábitos (horário fixo ou intervalo), menu contextual com observação, edição e exclusão (individual ou desta e das próximas em recorrentes, preservando histórico), estado vazio "Crie sua rotina" e migração aditiva V12 com categorias em tarefas integradas ao Progresso por categoria.
 - KR-016.6 exige confirmação para concluir tarefas de datas futuras. A V11 registra o instante da conclusão e permite exibir a pontualidade quando a programação está completa. A reabertura limpa a conclusão atual e mantém o histórico.
 
 ### KR-018 — Estabilização e acesso pessoal

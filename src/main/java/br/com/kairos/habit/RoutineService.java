@@ -2,6 +2,7 @@ package br.com.kairos.habit;
 
 import br.com.kairos.activity.ActivityHistory;
 import br.com.kairos.activity.ActivityState;
+import br.com.kairos.activity.ObservationInput;
 import br.com.kairos.activity.StateChange;
 import br.com.kairos.progress.Streaks;
 import org.springframework.http.HttpStatus;
@@ -92,12 +93,17 @@ public class RoutineService {
     }
 
     @Transactional(readOnly = true)
+    public Map<LocalDate, List<RoutineItem>> progressItems(long ownerId, LocalDate from, LocalDate to) {
+        return loadRange(ownerId, from, to);
+    }
+
+    @Transactional(readOnly = true)
     public Map<LocalDate, HabitDay> progress(long ownerId, LocalDate from, LocalDate to) {
         var now = java.time.ZonedDateTime.now(clock);
         LocalDate today = now.toLocalDate();
         LocalTime time = now.toLocalTime();
         Map<LocalDate, HabitDay> result = new LinkedHashMap<>();
-        loadRange(ownerId, from, to).forEach((date, items) -> {
+        progressItems(ownerId, from, to).forEach((date, items) -> {
             int scheduled = 0;
             int completed = 0;
             int completedAsScheduled = 0;
@@ -144,6 +150,10 @@ public class RoutineService {
 
         OccurrenceDays(List<HabitOccurrence> records) {
             for (HabitOccurrence record : records) {
+                if (record.deleted()) {
+                    movedAway.add(new Slot(record.habitId(), record.occurrenceDate()));
+                    continue;
+                }
                 byDate.put(new Slot(record.habitId(), record.effectiveDate()), record);
                 if (!record.effectiveDate().equals(record.occurrenceDate())) {
                     movedAway.add(new Slot(record.habitId(), record.occurrenceDate()));
@@ -208,6 +218,7 @@ public class RoutineService {
         List<HabitSchedule> timeline = schedules.findAllByHabitId(habitId);
         // An individual move may precede the start date or bring a future occurrence into the past.
         LocalDate from = occurrences.findAllByHabitIdAndScheduleExceptionTrue(habitId).stream()
+                .filter(occ -> !occ.deleted())
                 .map(HabitOccurrence::effectiveDate)
                 .filter(date -> date.isBefore(habit.startDate()))
                 .min(Comparator.naturalOrder()).orElse(habit.startDate());
@@ -228,6 +239,9 @@ public class RoutineService {
     public boolean canReflect(long ownerId, long habitId, LocalDate date) {
         Habit habit = ownedHabit(ownerId, habitId);
         HabitOccurrence record = occurrences.findByHabitIdAndOccurrenceDate(habitId, date).orElse(null);
+        if (record != null && record.deleted()) {
+            return false;
+        }
         LocalDate effective = record == null ? date : record.effectiveDate();
         return effective.isBefore(LocalDate.now(clock))
                 && (record != null && record.scheduleException()
@@ -245,7 +259,11 @@ public class RoutineService {
         Habit habit = habits.findLockedByIdAndOwnerId(habitId, ownerId).orElseThrow(RoutineService::missingHabit);
         LocalDate today = LocalDate.now(clock);
         var found = occurrences.findByHabitIdAndOccurrenceDate(habitId, date);
-        if (found.isEmpty() && occurrences.findByHabitIdAndEffectiveDate(habitId, date).isPresent()) {
+        if (found.isPresent() && found.get().deleted()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ocorrência não encontrada.");
+        }
+        if (found.isEmpty() && occurrences.findByHabitIdAndEffectiveDate(habitId, date)
+                .filter(occ -> !occ.deleted()).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Use a data original da ocorrência reagendada.");
         }
         LocalDate effective = found.map(HabitOccurrence::effectiveDate).orElse(date);
@@ -268,6 +286,50 @@ public class RoutineService {
             if (occurrence == null) occurrence = occurrences.save(new HabitOccurrence(habitId, date));
             changes.record(OCCURRENCE, occurrence.id(), previous, change);
             occurrence.changeState(change.state(), clock.instant());
+            if (change.state() == MISSED && (previous == MISSED || change.details() != null)) {
+                occurrence.updateObservation(change.details());
+            }
+        }
+        return item(habit, effective, timeline, scheduled, occurrence);
+    }
+
+    @Transactional
+    RoutineItem updateObservation(long ownerId, long habitId, LocalDate date, ObservationInput input) {
+        Habit habit = habits.findLockedByIdAndOwnerId(habitId, ownerId).orElseThrow(RoutineService::missingHabit);
+        LocalDate today = LocalDate.now(clock);
+        var found = occurrences.findByHabitIdAndOccurrenceDate(habitId, date);
+        if (found.isPresent() && found.get().deleted()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ocorrência não encontrada.");
+        }
+        if (found.isEmpty() && occurrences.findByHabitIdAndEffectiveDate(habitId, date)
+                .filter(occ -> !occ.deleted()).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Use a data original da ocorrência reagendada.");
+        }
+        LocalDate effective = found.map(HabitOccurrence::effectiveDate).orElse(date);
+        if ((found.isEmpty() && date.isBefore(habit.startDate()))
+                || effective.isBefore(today.minusDays(PAST_WINDOW_DAYS))
+                || effective.isAfter(today.plusDays(FUTURE_WINDOW_DAYS))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Data fora do período permitido.");
+        }
+        List<HabitSchedule> timeline = schedules.findAllByHabitId(habitId);
+        boolean scheduled = found.map(HabitOccurrence::scheduleException).orElse(false)
+                || ScheduleRule.isScheduled(date, habit.startDate(), timeline);
+        if (!scheduled && found.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "O hábito não está programado nesta data.");
+        }
+        HabitOccurrence occurrence = found.orElse(null);
+        if (occurrence == null && input.observation() != null) {
+            occurrence = occurrences.save(new HabitOccurrence(habitId, date));
+        }
+        if (occurrence != null) {
+            occurrence.updateObservation(input.observation());
+            if (occurrence.state() == MISSED) {
+                var latest = changes.list(OCCURRENCE, occurrence.id()).stream()
+                        .filter(entry -> entry.newState() == MISSED)
+                        .findFirst().orElse(null);
+                changes.record(OCCURRENCE, occurrence.id(), MISSED,
+                        new StateChange(MISSED, MISSED, latest == null ? null : latest.reason(), input.observation()));
+            }
         }
         return item(habit, effective, timeline, scheduled, occurrence);
     }
@@ -285,6 +347,7 @@ public class RoutineService {
         HabitSchedule schedule = ScheduleRule.applicable(date, timeline);
         boolean exception = record != null && record.scheduleException();
         return new RoutineItem(habit.id(), habit.name(), habit.description(), habit.category(),
+                record == null ? null : record.observation(),
                 exception ? record.scheduledTime() : schedule.scheduledTime(),
                 exception ? record.durationMinutes() : schedule.durationMinutes(),
                 record == null ? PENDING : record.state(), scheduled, habit.status(),
