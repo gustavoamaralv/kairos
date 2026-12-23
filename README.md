@@ -27,11 +27,11 @@ O projeto também possui caráter educacional, acompanhando a evolução do dese
 
 ## MVP web
 
-- Login e logout com contas provisionadas pelo terminal.
+- Tela inicial com login, criação de conta por e-mail único com confirmação por código de 6 dígitos e suporte preservado às contas provisionadas pelo terminal.
 - Navegação responsiva com Visão geral, Minha rotina, Tarefas, Hábitos, Metas, Hidratação, Exercícios e Progresso.
-- Criação, edição, exclusão, conclusão e reabertura de tarefas com data opcional, horário, duração, anotações e filtros.
-- Gerenciamento de hábitos recorrentes (diários ou em dias específicos da semana), com categoria personalizável, data de início, pausa, retomada e arquivamento.
-- Rotina diária e tarefas com estados pendente, realizado, não realizado (com motivo e observação opcionais) e cancelado, consulta a datas anteriores, histórico individual de transições e isolamento integral por conta.
+- Criação, edição, exclusão, conclusão, reabertura e reagendamento (inclusive por arraste no calendário, com histórico) de tarefas com data opcional, horário, duração, anotações e filtros.
+- Gerenciamento de hábitos recorrentes (diários ou em dias específicos da semana), com três escopos de edição de programação, categoria personalizável, data de início, pausa, retomada e arquivamento.
+- Rotina diária e tarefas com estados pendente, realizado, não realizado (com motivo e observação opcionais) e cancelado, consulta a datas anteriores, histórico individual de transições e de reagendamentos e isolamento integral por conta.
 
 ## Funcionalidades planejadas
 
@@ -66,10 +66,10 @@ O projeto também possui caráter educacional, acompanhando a evolução do dese
    java -jar target/kairos-0.1.0-SNAPSHOT.jar --spring.profiles.active=provision
    ```
 
-3. Inicie o servidor e abra <http://127.0.0.1:8080>.
+3. Inicie o servidor e abra <http://127.0.0.1:8080>. No ambiente local Windows já preparado com `data\kairos-local\kairos.cmd`, utilize `.\kairos.cmd smtp` uma vez para configurar o envio privado de códigos (DPAPI fora do Git) e `.\kairos.cmd` para iniciar no dia a dia.
 
    ```powershell
-   java -jar target/kairos-0.1.0-SNAPSHOT.jar
+   .\kairos.cmd
    ```
 
 Em Linux ou macOS, use `sh ./mvnw verify`. A suíte HTTP usa porta aleatória e H2 em memória por padrão. Para repetir contra PostgreSQL, aponte `KAIROS_TEST_DB_URL`, `KAIROS_TEST_DB_USER` e `KAIROS_TEST_DB_PASSWORD` para um banco de testes vazio e exclusivo. Use um banco limpo a cada rodada, pois a suíte cria contas fictícias fixas.

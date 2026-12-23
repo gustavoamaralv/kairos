@@ -1,5 +1,6 @@
 package br.com.kairos.task;
 
+import br.com.kairos.activity.ScheduleHistory.Programming;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -18,7 +19,8 @@ record TaskInput(
         @Size(max = 1000, message = "As anotações devem ter até 1.000 caracteres.") String notes,
         LocalDate scheduledDate, LocalTime scheduledTime,
         @Min(value = 1, message = "A duração mínima é de 1 minuto.")
-        @Max(value = 1440, message = "A duração máxima é de 1.440 minutos.") Integer durationMinutes
+        @Max(value = 1440, message = "A duração máxima é de 1.440 minutos.") Integer durationMinutes,
+        @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String observation, Programming expectedSchedule
 ) {
     @AssertTrue(message = "Informe o horário com precisão de minutos.")
     public boolean isMinutePrecision() {

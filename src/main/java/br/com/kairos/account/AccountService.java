@@ -6,6 +6,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -24,11 +25,22 @@ class AccountService implements UserDetailsService {
     @Override
     @Transactional(readOnly = true)
     public AccountPrincipal loadUserByUsername(String username) {
-        return Optional.ofNullable(username)
-                .filter(USERNAME.asMatchPredicate())
-                .flatMap(accounts::findByUsername)
-                .map(AccountPrincipal::new)
-                .orElseThrow(() -> new UsernameNotFoundException("Conta indisponível."));
+        if (username == null || username.indexOf('\0') >= 0) {
+            throw unavailable();
+        }
+        String trimmed = username.strip();
+        Optional<Account> found;
+        if (trimmed.contains("@")) {
+            String email = trimmed.toLowerCase(Locale.ROOT);
+            found = EmailVerificationService.isValidEmail(email)
+                    ? accounts.findByEmail(email).filter(Account::emailVerified)
+                    : Optional.empty();
+        } else {
+            found = USERNAME.matcher(trimmed).matches()
+                    ? accounts.findByUsername(trimmed).filter(account -> account.email() == null)
+                    : Optional.empty();
+        }
+        return found.map(AccountPrincipal::new).orElseThrow(AccountService::unavailable);
     }
 
     @Transactional
@@ -42,9 +54,25 @@ class AccountService implements UserDetailsService {
 
     @Transactional
     void rotatePassword(String username, String password) {
-        validateCredentials(username, password);
-        Account account = accounts.findByUsername(username)
-                .orElseThrow(() -> new IllegalArgumentException("Conta indisponível."));
+        if (username == null) {
+            throw new IllegalArgumentException("Conta indisponível.");
+        }
+        String trimmed = username.strip();
+        Account account;
+        if (trimmed.contains("@")) {
+            String email = trimmed.toLowerCase(Locale.ROOT);
+            if (!EmailVerificationService.isValidEmail(email)) {
+                throw new IllegalArgumentException("Informe um e-mail válido.");
+            }
+            validateAdminPassword(password);
+            account = accounts.findByEmail(email)
+                    .filter(Account::emailVerified)
+                    .orElseThrow(() -> new IllegalArgumentException("Conta indisponível."));
+        } else {
+            validateCredentials(trimmed, password);
+            account = accounts.findByUsername(trimmed)
+                    .orElseThrow(() -> new IllegalArgumentException("Conta indisponível."));
+        }
         if (passwordEncoder.matches(password, account.passwordHash())) {
             throw new IllegalArgumentException("Escolha uma senha diferente da atual.");
         }
@@ -55,8 +83,17 @@ class AccountService implements UserDetailsService {
         if (!USERNAME.matcher(username).matches()) {
             throw new IllegalArgumentException("Use de 3 a 40 caracteres: a-z, 0-9, ponto, hífen ou sublinhado.");
         }
-        if (password.isBlank() || password.codePointCount(0, password.length()) < 15 || !Passwords.fitsBcrypt(password)) {
+        validateAdminPassword(password);
+    }
+
+    private static void validateAdminPassword(String password) {
+        if (password == null || password.isBlank() || password.indexOf('\0') >= 0
+                || password.codePointCount(0, password.length()) < 15 || !Passwords.fitsBcrypt(password)) {
             throw new IllegalArgumentException("A senha deve ter pelo menos 15 caracteres e até 72 bytes UTF-8.");
         }
+    }
+
+    private static UsernameNotFoundException unavailable() {
+        return new UsernameNotFoundException("Conta indisponível.");
     }
 }

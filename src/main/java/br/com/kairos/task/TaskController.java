@@ -3,6 +3,7 @@ package br.com.kairos.task;
 import br.com.kairos.account.AccountPrincipal;
 import br.com.kairos.activity.ActivityHistory;
 import br.com.kairos.activity.StateChange;
+import br.com.kairos.activity.ScheduleHistory;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.ResponseEntity;
@@ -72,6 +73,11 @@ class TaskController {
     @GetMapping("/{id}/history")
     List<ActivityHistory.Entry> history(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id) {
         return tasks.history(user.accountId(), id);
+    }
+
+    @GetMapping("/{id}/scheduling/history")
+    List<ScheduleHistory.Entry> schedulingHistory(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id) {
+        return tasks.schedulingHistory(user.accountId(), id);
     }
 
     record Completion(@NotNull(message = "Informe o estado de conclusão.") Boolean completed) {

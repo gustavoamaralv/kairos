@@ -1,6 +1,7 @@
 package br.com.kairos.habit;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDate;
 import java.util.Collection;
@@ -12,8 +13,13 @@ interface HabitOccurrenceRepository extends JpaRepository<HabitOccurrence, Long>
 
     boolean existsByHabitIdAndOccurrenceDateBefore(long habitId, LocalDate date);
 
-    List<HabitOccurrence> findAllByHabitIdInAndOccurrenceDateBetween(Collection<Long> habitIds, LocalDate from, LocalDate to);
+    Optional<HabitOccurrence> findByHabitIdAndEffectiveDate(long habitId, LocalDate date);
+    List<HabitOccurrence> findAllByHabitIdAndScheduleExceptionTrue(long habitId);
 
-    List<HabitOccurrence> findAllByHabitIdAndOccurrenceDateBetween(long habitId, LocalDate from, LocalDate to);
-
+    @Query("""
+            select o from HabitOccurrence o
+            where o.habitId in :habitIds
+              and (o.occurrenceDate between :from and :to or o.effectiveDate between :from and :to)
+            """)
+    List<HabitOccurrence> findInRange(Collection<Long> habitIds, LocalDate from, LocalDate to);
 }

@@ -33,13 +33,50 @@
         <section id="login-view" class="login-layout" hidden aria-labelledby="login-title">
             <span class="brand"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3v18M20 3 9 14m4-4 8 11M9 3v4"/></svg>KAIROS</span>
             <h1 id="login-title">Faça o tempo ter <em>propósito.</em></h1>
+            <div id="auth-modes" class="auth-modes" role="group" aria-label="Opções de acesso">
+                <button id="auth-mode-login" type="button" data-auth-mode="login" aria-pressed="true">Entrar</button>
+                <button id="auth-mode-register" type="button" data-auth-mode="register" aria-pressed="false">Criar conta</button>
+                <button id="auth-mode-verify" type="button" data-auth-mode="verify" aria-pressed="false">Confirmar código</button>
+            </div>
             <form id="login-form" class="panel" method="post" action="/api/auth/login">
                 <h2>Acesse sua conta</h2>
-                <label for="login-username">Usuário</label>
-                <input id="login-username" name="username" autocomplete="username" maxlength="40" required>
+                <label for="login-username">E-mail ou usuário</label>
+                <input id="login-username" name="username" autocomplete="username" maxlength="254" required>
                 <label for="login-password">Senha</label>
-                <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+                <input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="72" required>
                 <button class="primary full" type="submit">Entrar <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+                <div class="auth-links">
+                    <button id="go-register" type="button" class="quiet">Criar nova conta</button>
+                    <button id="go-verify" type="button" class="quiet">Confirmar código</button>
+                </div>
+            </form>
+            <form id="register-form" class="panel auth-panel" hidden>
+                <h2>Criar conta</h2>
+                <p class="form-hint">Informe seu e-mail para receber um código de confirmação.</p>
+                <label for="register-email">E-mail</label>
+                <input id="register-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+                <label for="register-password">Senha</label>
+                <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+                <p class="form-hint auth-hint">Mínimo de 8 caracteres, com pelo menos uma letra maiúscula e um símbolo.</p>
+                <label for="register-password-confirm">Confirmar senha</label>
+                <input id="register-password-confirm" name="passwordConfirm" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+                <button class="primary full" type="submit">Criar conta e enviar código</button>
+                <div class="auth-links">
+                    <button id="register-to-login" type="button" class="quiet">Já tenho conta</button>
+                </div>
+            </form>
+            <form id="verify-form" class="panel auth-panel" hidden>
+                <h2>Confirmar e-mail</h2>
+                <p class="form-hint">Digite o código de 6 dígitos enviado ao seu e-mail. Ele vale por 10 minutos e tem uso único.</p>
+                <label for="verify-email">E-mail da conta</label>
+                <input id="verify-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+                <label for="verify-code">Código de verificação</label>
+                <input id="verify-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required>
+                <button class="primary full" type="submit">Confirmar código</button>
+                <div class="auth-links">
+                    <button id="resend-code" type="button" class="quiet">Reenviar código</button>
+                    <button id="verify-to-login" type="button" class="quiet">Voltar para entrar</button>
+                </div>
             </form>
         </section>
 
@@ -664,6 +701,7 @@
                 <button type="button" class="quiet habit-resume" hidden>Retomar</button>
                 <button type="button" class="quiet habit-archive" hidden>Arquivar</button>
                 <button type="button" class="quiet habit-history">Histórico</button>
+                <button type="button" class="quiet habit-series-history" aria-haspopup="dialog">Histórico da recorrência</button>
             </div>
         </li>
     </template>

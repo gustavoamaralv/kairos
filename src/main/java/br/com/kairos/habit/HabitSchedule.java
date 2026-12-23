@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 
 /** Um trecho da linha do tempo de recorrência de um hábito. Vale de {@code effectiveFrom} até o próximo trecho. */
 @Entity
@@ -28,6 +29,8 @@ class HabitSchedule {
 
     @Column(nullable = false)
     private boolean active;
+    private LocalTime scheduledTime;
+    private Integer durationMinutes;
 
     protected HabitSchedule() {
     }
@@ -53,6 +56,20 @@ class HabitSchedule {
 
     boolean active() {
         return active;
+    }
+
+    LocalTime scheduledTime() {
+        return scheduledTime;
+    }
+
+    Integer durationMinutes() {
+        return durationMinutes;
+    }
+
+    HabitSchedule timing(LocalTime time, Integer duration) {
+        scheduledTime = time;
+        durationMinutes = duration;
+        return this;
     }
 
     void change(int weekdaysMask, boolean active) {

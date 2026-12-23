@@ -67,4 +67,32 @@ class LoginRateLimiterTest {
         assertThat(limiter.reserve("2001:db8::ffff", null)).isEqualTo(300);
         assertThat(limiter.reserve("2001:db8::1", null)).isZero();
     }
+
+    @Test
+    void normalizaEmailsLongosELimitaCadastroEVerificacao() {
+        Clock clock = mock(Clock.class);
+        var now = new AtomicLong();
+        when(clock.millis()).thenAnswer(invocation -> now.get());
+        var limiter = new LoginRateLimiter(clock);
+        String upperEmail = "  Usuario.Muito.Longo.De.Teste.No.Kairos@Exemplo.Dominio.Local.Test  ";
+        String lowerEmail = "usuario.muito.longo.de.teste.no.kairos@exemplo.dominio.local.test";
+        for (int i = 0; i < 8; i++) {
+            assertThat(limiter.reserve("192.0.2.10", i % 2 == 0 ? upperEmail : lowerEmail)).isZero();
+        }
+        assertThat(limiter.reserve("192.0.2.10", upperEmail)).isEqualTo(300);
+
+        for (int i = 0; i < 15; i++) {
+            assertThat(limiter.reserveRegistration("192.0.2.20")).isZero();
+        }
+        assertThat(limiter.reserveRegistration("192.0.2.20")).isEqualTo(900);
+
+        for (int i = 0; i < 25; i++) {
+            assertThat(limiter.reserveVerification("192.0.2.20")).isZero();
+        }
+        assertThat(limiter.reserveVerification("192.0.2.20")).isEqualTo(900);
+
+        now.set(Duration.ofMinutes(15).toMillis());
+        assertThat(limiter.reserveRegistration("192.0.2.20")).isZero();
+        assertThat(limiter.reserveVerification("192.0.2.20")).isZero();
+    }
 }

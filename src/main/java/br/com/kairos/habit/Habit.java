@@ -109,9 +109,10 @@ class Habit {
         return durationMinutes;
     }
 
-    HabitView view(int weekdaysMask) {
+    HabitView view(HabitSchedule schedule) {
+        int weekdaysMask = schedule.weekdaysMask();
         boolean daily = weekdaysMask == Weekdays.ALL;
-        return new HabitView(id, name, description, category, scheduledTime, durationMinutes, startDate, status,
+        return new HabitView(id, name, description, category, schedule.scheduledTime(), schedule.durationMinutes(), startDate, status,
                 daily ? Frequency.DAILY : Frequency.WEEKLY, daily ? List.of() : Weekdays.days(weekdaysMask));
     }
 }

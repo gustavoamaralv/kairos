@@ -4,6 +4,19 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-018 — Estabilização e acesso pessoal
+
+- Migração aditiva `V10__email_registration_and_verification.sql` com ampliação de `kairos_user.username` para `VARCHAR(254)`, coluna `email` única (anulável para contas legadas), `email_verified` (`DEFAULT TRUE`) e controle transacional do código de confirmação.
+- Tela inicial responsiva com opções de **Entrar** (por e-mail ou usuário legado), **Criar conta** e **Confirmar código**, cadastro com senha validada e hash BCrypt custo 12, código numérico de 6 dígitos com hash BCrypt, validade de 10 minutos, uso único, limite de 5 tentativas e intervalo mínimo de 60 segundos para reenvio, mantendo contas não verificadas inativas.
+- Cliente SMTP TLS 1.2/1.3 nativo em JDK 21 sem novas dependências Maven, com configuração externa privada fora do Git (`private/mail.properties` e segredo protegido por DPAPI via `kairos.cmd`, reutilizando `data\kairos-local\kairos.cmd`).
+- Suspensão temporária de novas funcionalidades para priorizar a operação diária local estável, preservando o roadmap e registrando as próximas evoluções de produto.
+
+### KR-016.5 — Escopos de edição, arraste na agenda e histórico de reagendamentos
+
+- Migração aditiva `V8__habit_scheduling_scopes.sql` com vigência temporal de horário/duração em `habit_schedule` e exceções individuais por `effective_date` em `habit_occurrence`, permitindo editar *Apenas esta ocorrência*, *Esta e as próximas* ou *Todas as ocorrências* sem perder estado ou histórico.
+- Reagendamento visual por arrastar e soltar nas grades diária e semanal (com confirmação explícita, suporte a toque, alternativa manual por teclado e preservação da duração).
+- Migração aditiva `V9__activity_schedule_history.sql` (`activity_schedule_change`) para histórico auditável de alterações de programação de tarefas, ocorrências e séries de hábitos com observação opcional de até 500 caracteres.
+
 ### KR-016.4 — Estados, motivos e histórico de atividades
 
 - Migração aditiva `V7` com estados explícitos (`PENDING`, `DONE`, `MISSED`, `CANCELLED`) em tarefas e ocorrências de hábitos e tabela `activity_state_change` para histórico auditável de transições.

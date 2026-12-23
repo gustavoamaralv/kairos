@@ -244,3 +244,61 @@ test('resumo da rotina contabiliza não realizados e exclui cancelados da taxa d
         '3 programados · 1 realizado · 1 pendente · 1 não realizado · 33,3% dos programados'
     );
 });
+
+test('reagendamento encaixa de cinco em cinco minutos e respeita o dia civil', () => {
+    const context = vm.createContext({});
+    vm.runInContext(appFunctions('snapPlannerMinute', 'plannerTime'), context);
+    const snap = context.snapPlannerMinute;
+    assert.deepEqual([-20, 0, 542, 543, 1438, 1440, 1500].map(snap),
+        [0, 0, 540, 545, 1435, 1435, 1435]);
+    assert.equal(context.plannerTime(snap(665)), '11:05');
+});
+
+test('alternância da tela inicial sincroniza formulários de login, cadastro e código', () => {
+    let focused = '';
+    const makeControl = id => ({
+        id,
+        value: '',
+        hidden: false,
+        attrs: {},
+        setAttribute(k, v) { this.attrs[k] = v; },
+        focus() { focused = id; },
+    });
+    const elements = Object.fromEntries([
+        'login-view', 'login-username', 'login-password',
+        'register-email', 'register-password',
+        'verify-email', 'verify-code',
+    ].map(id => [id, makeControl(id)]));
+    const authModeButtons = ['login', 'register', 'verify'].map(mode => ({
+        dataset: { authMode: mode },
+        pressed: '',
+        setAttribute(k, v) { if (k === 'aria-pressed') this.pressed = v; },
+    }));
+    const loginForm = { hidden: false };
+    const registerForm = { hidden: true };
+    const verifyForm = { hidden: true };
+    const context = vm.createContext({
+        authModeButtons, loginForm, registerForm, verifyForm,
+        find: id => elements[id],
+    });
+    vm.runInContext(appFunctions('setAuthMode'), context);
+
+    context.setAuthMode('register');
+    assert.equal(loginForm.hidden, true);
+    assert.equal(registerForm.hidden, false);
+    assert.equal(verifyForm.hidden, true);
+    assert.deepEqual(authModeButtons.map(b => b.pressed), ['false', 'true', 'false']);
+    assert.equal(focused, 'register-email');
+
+    context.setAuthMode('verify', { email: 'ficticio@kairos.test' });
+    assert.equal(registerForm.hidden, true);
+    assert.equal(verifyForm.hidden, false);
+    assert.equal(elements['verify-email'].value, 'ficticio@kairos.test');
+    assert.equal(focused, 'verify-code');
+
+    context.setAuthMode('login', { email: 'ficticio@kairos.test' });
+    assert.equal(loginForm.hidden, false);
+    assert.equal(verifyForm.hidden, true);
+    assert.equal(elements['login-username'].value, 'ficticio@kairos.test');
+    assert.equal(focused, 'login-password');
+});

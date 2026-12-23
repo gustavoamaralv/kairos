@@ -15,6 +15,9 @@ import static org.springframework.http.HttpMethod.POST;
 
 final class LoginRateLimitFilter extends OncePerRequestFilter {
     private final RequestMatcher login = PathPatternRequestMatcher.withDefaults().matcher(POST, "/api/auth/login");
+    private final RequestMatcher register = PathPatternRequestMatcher.withDefaults().matcher(POST, "/api/auth/register");
+    private final RequestMatcher resend = PathPatternRequestMatcher.withDefaults().matcher(POST, "/api/auth/resend-verification");
+    private final RequestMatcher verify = PathPatternRequestMatcher.withDefaults().matcher(POST, "/api/auth/verify-email");
     private final LoginRateLimiter limiter;
     private final Semaphore authenticationSlots = new Semaphore(4);
 
@@ -25,7 +28,10 @@ final class LoginRateLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        if (!login.matches(request)) {
+        boolean isLogin = login.matches(request);
+        boolean isRegisterOrResend = !isLogin && (register.matches(request) || resend.matches(request));
+        boolean isVerify = !isLogin && !isRegisterOrResend && verify.matches(request);
+        if (!isLogin && !isRegisterOrResend && !isVerify) {
             chain.doFilter(request, response);
             return;
         }
@@ -34,7 +40,12 @@ final class LoginRateLimitFilter extends OncePerRequestFilter {
             return;
         }
         try {
-            long retryAfter = limiter.reserve(request.getRemoteAddr(), request.getParameter("username"));
+            String origin = request.getRemoteAddr();
+            long retryAfter = isLogin
+                    ? limiter.reserve(origin, request.getParameter("username"))
+                    : isRegisterOrResend
+                    ? limiter.reserveRegistration(origin)
+                    : limiter.reserveVerification(origin);
             if (retryAfter > 0) {
                 reject(response, retryAfter);
                 return;
@@ -45,8 +56,11 @@ final class LoginRateLimitFilter extends OncePerRequestFilter {
         }
     }
 
-    private static void reject(HttpServletResponse response, long retryAfter) {
+    private static void reject(HttpServletResponse response, long retryAfter) throws IOException {
         response.setStatus(429);
         response.setHeader("Retry-After", Long.toString(retryAfter));
+        response.setCharacterEncoding("UTF-8");
+        response.setContentType("application/problem+json");
+        response.getWriter().write("{\"status\":429,\"detail\":\"Muitas tentativas. Aguarde antes de tentar novamente.\"}");
     }
 }

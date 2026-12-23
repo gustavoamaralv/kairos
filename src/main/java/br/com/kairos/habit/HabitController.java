@@ -3,6 +3,7 @@ package br.com.kairos.habit;
 import br.com.kairos.account.AccountPrincipal;
 import br.com.kairos.activity.ActivityHistory;
 import br.com.kairos.activity.StateChange;
+import br.com.kairos.activity.ScheduleHistory;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -96,6 +97,33 @@ class HabitController {
     List<ActivityHistory.Entry> occurrenceHistory(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id,
                                                    @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return routine.occurrenceHistory(user.accountId(), id, date);
+    }
+
+    @GetMapping("/{id}/scheduling")
+    HabitView configuration(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id,
+                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return habits.configuration(user.accountId(), id, date);
+    }
+
+    @PatchMapping("/{id}/occurrences/{origin}/scheduling")
+    ResponseEntity<Void> editSchedule(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id,
+                                     @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate origin,
+                                     @Valid @RequestBody HabitScheduleEdit edit) {
+        habits.editSchedule(user.accountId(), id, origin, edit);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/scheduling/history")
+    List<ScheduleHistory.Entry> schedulingHistory(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id) {
+        return habits.schedulingHistory(user.accountId(), id, null);
+    }
+
+    @GetMapping("/{id}/occurrences/{origin}/scheduling/history")
+    List<ScheduleHistory.Entry> occurrenceScheduleHistory(@AuthenticationPrincipal AccountPrincipal user,
+                                                         @PathVariable long id,
+                                                         @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                                                         LocalDate origin) {
+        return habits.schedulingHistory(user.accountId(), id, origin);
     }
 
     record Completion(@NotNull(message = "Informe o estado de conclusão.") Boolean completed) {

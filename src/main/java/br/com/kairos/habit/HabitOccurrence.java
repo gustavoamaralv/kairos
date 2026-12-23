@@ -12,6 +12,7 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 
 /** Estado explícito de uma ocorrência. A linha permanece disponível para o histórico após a reabertura. */
 @Entity
@@ -27,6 +28,13 @@ class HabitOccurrence {
     @Column(nullable = false, updatable = false)
     private LocalDate occurrenceDate;
 
+    @Column(nullable = false)
+    private LocalDate effectiveDate;
+    @Column(nullable = false)
+    private boolean scheduleException;
+    private LocalTime scheduledTime;
+    private Integer durationMinutes;
+
     private Instant completedAt;
 
     @Enumerated(EnumType.STRING)
@@ -39,6 +47,7 @@ class HabitOccurrence {
     HabitOccurrence(long habitId, LocalDate occurrenceDate) {
         this.habitId = habitId;
         this.occurrenceDate = occurrenceDate;
+        this.effectiveDate = occurrenceDate;
     }
 
     long id() {
@@ -62,5 +71,27 @@ class HabitOccurrence {
 
     LocalDate occurrenceDate() {
         return occurrenceDate;
+    }
+    LocalDate effectiveDate() {
+        return effectiveDate;
+    }
+
+    boolean scheduleException() {
+        return scheduleException;
+    }
+
+    LocalTime scheduledTime() {
+        return scheduledTime;
+    }
+
+    Integer durationMinutes() {
+        return durationMinutes;
+    }
+
+    void reschedule(LocalDate date, LocalTime time, Integer duration) {
+        effectiveDate = date;
+        scheduleException = true;
+        scheduledTime = time;
+        durationMinutes = duration;
     }
 }

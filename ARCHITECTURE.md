@@ -32,7 +32,10 @@ O Flyway controla o histórico do esquema (`V1` a `V3`) e o Hibernate valida os 
 | Método e rota | Resultado |
 |---|---|
 | `GET /api/auth/csrf` | Nome do cabeçalho e token CSRF |
-| `POST /api/auth/login` | Login por formulário codificado, HTTP 204 |
+| `POST /api/auth/register` | Cadastro pendente por e-mail único e senha, com envio de código de 6 dígitos, HTTP 201 |
+| `POST /api/auth/verify-email` | Confirmação de propriedade do e-mail por código válido e de uso único, HTTP 204 |
+| `POST /api/auth/resend-verification` | Reenvio de código de confirmação respeitando cooldown de 60s, HTTP 202 |
+| `POST /api/auth/login` | Login por formulário codificado (e-mail verificado ou usuário legado), HTTP 204 |
 | `GET /api/auth/session` | Usuário autenticado |
 | `POST /api/auth/logout` | Encerramento da sessão, HTTP 204 |
 | `GET /api/tasks` | Tarefas da conta, das mais novas para as mais antigas |
@@ -85,6 +88,7 @@ A migração V4 cria uma anotação por conta, atividade e período. A criação
 | [AuthRateLimiter.java](https://github.com/gustavoamaralv/financecontrol-web/blob/main/src/main/java/br/com/financecontrol/security/AuthRateLimiter.java) e [AuthRateLimitFilter.java](https://github.com/gustavoamaralv/financecontrol-web/blob/main/src/main/java/br/com/financecontrol/security/AuthRateLimitFilter.java) · blobs `70c5b2f` e `141cefb` | Adaptação da janela com expiração, memória limitada e filtro antes da autenticação. Reserva atômica por endereço da conexão direta. |
 | [Usuario.java](https://github.com/gustavoamaralv/financecontrol-web/blob/main/src/main/java/br/com/financecontrol/model/Usuario.java), [UsuarioRepository.java](https://github.com/gustavoamaralv/financecontrol-web/blob/main/src/main/java/br/com/financecontrol/repository/UsuarioRepository.java) e [pom.xml](https://github.com/gustavoamaralv/financecontrol-web/blob/main/pom.xml) · blobs `f175ecd`, `e085e30` e `c46238b` | Referência para conta JPA, busca por identificador e combinação PostgreSQL/Flyway. Esquema próprio do KAIROS. |
 | [index.html](https://github.com/gustavoamaralv/financecontrol-web/blob/main/src/main/resources/static/index.html) e [app.js](https://github.com/gustavoamaralv/financecontrol-web/blob/main/src/main/resources/static/app.js) · blobs `babbbcd` e `8c86119` | Referência para frontend estático, formulário, cliente HTTP e renovação do CSRF. Interface KAIROS original. |
+| `V4__email_verification.sql`, `Usuario.java`, `EmailVerificationService.java` e `AuthController.java` (HEAD versionado do FinanceControl Web) | Referência na `KR-018` para colunas de verificação em conta, código numérico de 6 dígitos com hash BCrypt, validade de 10 minutos, bloqueio após 5 tentativas, cooldown de 60s no reenvio e bloqueio de login enquanto `email_verified = false`. O envio SMTP do KAIROS foi implementado com sockets TLS nativos do JDK 21, sem novas dependências Maven. |
 
 A leitura do FinanceControl foi limitada aos arquivos versionados acessíveis pelo conector GitHub. As migrações SQL, os testes de segurança e o tratador de erros da referência ficaram sem confirmação. O KAIROS implementa esses artefatos com código próprio.
 
@@ -118,3 +122,27 @@ A migração aditiva `V7` separa o estado atual da atividade do histórico de tr
 - `activity_state_change` registra cada transição ou atualização de detalhes (`changed_at` em UTC, `previous_state`, `new_state`, `reason` opcional do enum `MissedReason` e `details` até 500 caracteres restritos a `new_state = 'MISSED'`), vinculada exclusivamente a `task_id` ou `occurrence_id` (`ON DELETE CASCADE`). Na migração `V6 -> V7`, realizações anteriores de hábitos geram evento inicial `DONE` com `completed_at`; tarefas anteriores preservam o estado atual sem timestamp histórico inventado.
 - Transições diretas entre estados finais exigem reabertura prévia para `PENDING` (`409 Conflict`). As escritas bloqueiam o titular (`PESSIMISTIC_WRITE` em `Task` ou `Habit`) e validam `expectedState` opcional (`409 Conflict` em corrida concorrente). Datas futuras de hábitos aceitam `CANCELLED` e reabertura para `PENDING`, mantendo bloqueados `DONE` e `MISSED` (`400 Bad Request`).
 - Atividades `CANCELLED` saem dos denominadores de progresso diário, resumo da rotina, `/api/progress` e `streaks`. No dia atual de `/api/progress`, apenas ocorrências com horário futuro ainda em `PENDING` aguardam o horário programado para entrar no denominador `scheduled`; ocorrências marcadas como `DONE` ou `MISSED` são contabilizadas imediatamente.
+
+## Escopos da programação de hábitos — KR-016.5A
+
+A V8 preenche horário e duração nas vigências de `habit_schedule` com os valores disponíveis na V7. Cada combinação de frequência, dias, horário e duração vale a partir de `effective_from`. As alterações da série preservam as vigências anteriores e os limites de pausa, retomada e arquivamento. No cadastro, o fluxo existente aplica mudanças de programação a partir do dia seguinte para hábitos já iniciados.
+
+A chave `(habit_id, occurrence_date)` identifica a ocorrência original, inclusive antes de materializar seu estado. O calendário e o histórico por intervalo exibem `effective_date`. A exceção pode mover a data e substituir ou limpar horário e duração. O ID persistido, o timestamp de conclusão, as transições e a data de referência das anotações são preservados. A rotina suprime a posição original quando há um deslocamento e usa a data efetiva também em progresso e sequências.
+
+`PATCH /api/habits/{id}/occurrences/{origin}/scheduling` exige a data que o usuário tinha selecionado. `ONLY_THIS` recebe a data de destino, horário e duração. `THIS_AND_FOLLOWING` aplica a nova configuração a partir da data selecionada ou hoje, o que vier depois. `ALL` exige `confirmed: true` e aplica a partir de hoje. A data de início do hábito limita a vigência das alterações de série. `GET /api/habits/{id}/scheduling?date=AAAA-MM-DD` retorna a configuração da série na data solicitada.
+
+O bloqueio pessimista do hábito é compartilhado com os demais comandos de escrita da conta. A restrição única em `(habit_id, effective_date)` protege as linhas persistidas. O serviço rejeita com 409 datas ocupadas por outra ocorrência efetiva, datas originais já vinculadas a outro registro e colisões entre o destino de uma exceção e a recorrência. Operações sobre hábitos de outra conta retornam 404.
+
+## Histórico de programação — KR-016.5C
+
+A V9 adiciona `activity_schedule_change` com um vínculo exclusivo por registro a tarefa, ocorrência ou série de hábito. Cada evento guarda timestamp UTC, datas, horários, durações e máscaras semanais aplicáveis antes e depois, além da observação opcional de até 500 caracteres. Edições de série geram um único evento quando alteram a configuração. As ocorrências existentes e futuras mantêm seus vínculos e a contagem de reagendamentos individuais pode usar o escopo `INDIVIDUAL`.
+
+Os serviços verificam o titular e bloqueiam a tarefa ou hábito antes de comparar a programação e persistir o evento na transação da mudança. Os formulários enviam a programação exibida para detectar alterações concorrentes. Os endpoints `/scheduling/history` da tarefa, da ocorrência e do hábito entregam o histórico de programação. A interface intercala os eventos individuais com o histórico de estados, mantendo uma consulta própria para a recorrência.
+
+## Cadastro por e-mail, verificação e acesso local — KR-018
+
+A migração aditiva `V10__email_registration_and_verification.sql` amplia `kairos_user.username` para `VARCHAR(254)` e adiciona `email` (`UNIQUE`, anulável para contas legadas), `email_verified` (`DEFAULT TRUE`, mantendo contas anteriores ativas), `verification_code_hash`, `verification_expires_at`, `verification_attempts` e `verification_last_sent_at`.
+
+Novas contas cadastradas em `POST /api/auth/register` normalizam o e-mail em minúsculas, exigem senha entre 8 caracteres e 72 bytes UTF-8 com letra maiúscula e símbolo (hash BCrypt custo 12), permanecem com `email_verified = false` (`AccountPrincipal.isEnabled() == false`) até a confirmação em `POST /api/auth/verify-email` e recebem um código numérico de 6 dígitos gerado com `SecureRandom` e persistido exclusivamente como hash BCrypt. O código expira em 10 minutos, é invalidado após uso único ou após 5 tentativas incorretas (sob bloqueio `PESSIMISTIC_WRITE`) e respeita intervalo mínimo de 60 segundos para reenvio em `POST /api/auth/resend-verification`, além de CSRF e cotas por origem em `LoginRateLimitFilter`. Contas legadas sem `@` continuam autenticando por nome de usuário e preservam integralmente seus registros.
+
+A configuração SMTP fica fora do Git via `spring.config.import=optional:file:${KAIROS_MAIL_CONFIG:./private/mail.properties}` ou variáveis `KAIROS_MAIL_*` / `MAIL_*`, com suporte opcional a segredo cifrado por DPAPI em `private/mail-password.dpapi` através do wrapper `kairos.cmd` (que delega ao inicializador existente `data\kairos-local\kairos.cmd`). Conexões SMTP para hosts externos exigem TLS 1.2/1.3 com verificação de identidade do servidor (`SSLParameters` `HTTPS`).

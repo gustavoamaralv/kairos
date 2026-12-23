@@ -124,10 +124,20 @@ O assistente terá caráter orientativo e não substituirá profissionais de sa�
 
 ### Contas e privacidade
 
-- Cadastro e autenticação de usuários.
-- Isolamento dos dados de cada conta.
-- Proteção de informações pessoais.
+- Tela inicial local com opções de login, criação de conta por e-mail único e senha, e confirmação de propriedade do e-mail mediante código de verificação de uso único com validade e limites de tentativas/reenvio (`KR-018`).
+- Login por e-mail para novas contas verificadas, preservando o acesso e os registros de contas anteriores provisionadas pelo terminal.
+- Isolamento integral dos dados de cada conta autenticada.
+- Proteção de informações pessoais e configuração de envio de e-mails por mecanismo privado fora do Git.
 - Controle de acesso aos registros.
+
+### Evoluções futuras planejadas (pós-estabilização local)
+
+Com novas funcionalidades temporariamente suspensas durante a estabilização para uso diário local (`KR-018`), estão registradas para as próximas etapas do produto:
+
+1. Acompanhamento e gerenciamento contínuos de tarefas e hábitos.
+2. Heatmaps mensais e anuais de consistência.
+3. Insights por categoria, recordes, dificuldades e correlações com humor e energia.
+4. Diário rápido e revisão diária/semanal com ajustes de metas.
 
 ## 7. Diferencial pretendido
 
@@ -156,7 +166,7 @@ Metas quantitativas, hidratação, exercícios, dashboard de indicadores, evolu�
 
 ## 10. Limitações atuais
 
-O MVP web foi projetado para execução local com PostgreSQL dedicado. A administração da conta é feita pelo terminal no provisionamento. Cadastro público, recuperação automática de senha e publicação ficam fora desta entrega. O protótipo em memória integra o histórico de aprendizado.
+O KAIROS está direcionado à estabilização para uso diário exclusivamente local (`KR-018`), com persistência em PostgreSQL dedicado e inicialização pelo launcher local existente. O cadastro local exige confirmação do endereço de e-mail por código de 6 dígitos (requerendo configuração SMTP privada fora do Git para envio real), sem ativar contas não verificadas. Recuperação automática de senha, hospedagem externa (`KR-015` suspensa) e novas funcionalidades além da estabilização permanecem para etapas futuras. O protótipo de console em memória integra o histórico de aprendizado.
 
 ## 11. Decisões pendentes
 

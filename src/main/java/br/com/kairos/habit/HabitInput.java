@@ -1,5 +1,6 @@
 package br.com.kairos.habit;
 
+import br.com.kairos.activity.ScheduleHistory.Programming;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -26,7 +27,8 @@ record HabitInput(
         @Max(value = 1440, message = "A duração máxima é de 1.440 minutos.") Integer durationMinutes,
         @NotNull(message = "Informe a data de início.") LocalDate startDate,
         @NotNull(message = "Informe a frequência.") Frequency frequency,
-        List<Integer> weekdays
+        List<Integer> weekdays,
+        @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String observation, Programming expectedSchedule
 ) {
     @AssertTrue(message = "Informe o horário com precisão de minutos.")
     public boolean isMinutePrecision() {

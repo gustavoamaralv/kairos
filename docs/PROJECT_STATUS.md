@@ -7,10 +7,10 @@
 | Projeto | KAIROS (nome provisório; anteriormente denominado TIKADO) |
 | Desenvolvedor | Gustavo Amaral |
 | Última atualização | 22/12/2026 |
-| Fase atual | MVP web para uso pessoal |
-| Atividade atual | KR-016.4 — Estados, motivos e histórico de atividades |
-| Etapa atual | Aprovação funcional concluída (consolidação preparada) |
-| Situação | Gustavo aprovou a validação funcional dos estados, motivos, histórico e da consistência dos indicadores (40% com ocorrência futura `MISSED` e 50% após reabertura para `PENDING`). `V1`–`V6` preservadas byte a byte e `V7` validada em H2 e PostgreSQL 17.9 descartável; aguardando autorização para commit, integração à `main`, push e atualização local. [Evidências](HANDOFF.md) |
+| Fase atual | Estabilização do MVP web para uso diário exclusivamente local |
+| Atividade atual | KR-018 — Estabilização e acesso pessoal (consolidada com KR-016.5A/B/C) |
+| Etapa atual | Consolidada e publicada na `main`; atualização da instância pessoal pronta para execução pelo operador |
+| Situação | `KR-018` e `KR-016.5A/B/C` (`V8`, `V9` e `V10`) consolidadas na `main`. Revisão direcionada de segurança, privacidade e hashes concluída (`JAR SHA-256: 4ED0001071B80BAF96C9621F89135B8DE585019DD74DC2E9F0EFA786953B2BA5`, preservando `V1`–`V7` idênticas ao JAR pessoal). Roteiros privados de configuração SMTP, ensaio `V7 -> V10` e atualização pessoal validados em fixture fictícia e disponíveis via `.\kairos.cmd`. Banco pessoal preservado sem manutenção nesta sessão. [Evidências](HANDOFF.md#kr-018--estabilização-e-acesso-pessoal) |
 
 ## 2. Ambiente de desenvolvimento
 
@@ -30,6 +30,12 @@
 | Codificação do PROJECT_STATUS.md | UTF-8 verificada |
 
 ## 3. Histórico de atividades
+
+### KR-018 — Estabilização e acesso pessoal
+
+- Prioridade imediata com suspensão de novas funcionalidades para disponibilizar versão estável de uso diário local, preservando integralmente as alterações locais, migrações (`V8`, `V9`) e evidências da `KR-016.5A/B/C` na branch `feat/kr0165-habit-scheduling`.
+- Migração aditiva `V10__email_registration_and_verification.sql`, tela inicial responsiva com opções de login, cadastro e confirmação de código, cadastro por e-mail único e senha com confirmação por código de 6 dígitos (BCrypt custo 12, validade de 10 minutos, uso único, limite de 5 tentativas e cooldown de 60 segundos no reenvio, sem ativar contas não verificadas), login por e-mail preservando contas legadas e seus registros, configuração SMTP externa fora do Git (`private/mail.properties` e suporte DPAPI no `kairos.cmd` reutilizando `data\kairos-local\kairos.cmd`).
+- Validação concluída com `11/11` testes Node, `53` aprovados em H2 (`1` ignorado exclusivo de PostgreSQL), `54/54` aprovados em PostgreSQL 17.9 descartável, ensaio real de migração `V7 -> V8 -> V9 -> V10` com persistência e isolamento após encerramento e reinício do JAR e verificação E2E no Chrome headless em `1440`, `390` e `320 px`. [Evidências](HANDOFF.md#kr-018--estabilização-e-acesso-pessoal)
 
 ### Finalização da KR-012
 
@@ -433,7 +439,13 @@ Não foi necessário modificar a codificação desse arquivo.
 
 ## 11. Próxima atividade
 
-As próximas entregas do calendário estão no [roadmap](ROADMAP.md). A KR-015 fica suspensa.
+1. Validação funcional e aprovação da `KR-018` (junto às alterações preservadas da `KR-016.5A/B/C`) por Gustavo na prévia local (`http://127.0.0.1:18180/`), seguida de configuração privada do SMTP e atualização autorizada da instância pessoal (`V7 -> V10` com backup frio verificado).
+2. Novas implementações permanecem suspensas até a consolidação da estabilização local. Ficam registradas no [roadmap](ROADMAP.md) como funcionalidades futuras:
+   - Acompanhamento e gerenciamento de tarefas e hábitos.
+   - Heatmaps mensais e anuais de consistência.
+   - Insights por categoria, recordes, dificuldades e correlações com humor e energia.
+   - Diário rápido e revisão diária/semanal com ajustes de metas.
+   - Entregas anteriores planejadas (`KR-016.6` e `KR-017`) preservadas no roadmap; `KR-015` (hospedagem) segue suspensa.
 
 ## 12. Manutenção deste documento
 

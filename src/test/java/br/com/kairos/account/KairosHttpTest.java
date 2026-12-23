@@ -180,8 +180,10 @@ class KairosHttpTest {
         assertThatThrownBy(() -> accounts.provision("teste.bytes", "é".repeat(37))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> accounts.provision("Nome inválido", PASSWORD)).isInstanceOf(IllegalArgumentException.class);
         Browser guest = new Browser();
+        assertThat(guest.send("POST", "/api/auth/register", "{}", null, Browser.JSON).statusCode())
+                .isEqualTo(403);
         assertThat(guest.send("POST", "/api/auth/register", "{}", guest.token(), Browser.JSON).statusCode())
-                .isEqualTo(401);
+                .isEqualTo(400);
     }
 
     private Browser signedIn(String username) throws Exception {

@@ -3,6 +3,8 @@ package br.com.kairos.task;
 import br.com.kairos.activity.ActivityHistory;
 import br.com.kairos.activity.ActivityState;
 import br.com.kairos.activity.StateChange;
+import br.com.kairos.activity.ScheduleHistory;
+import br.com.kairos.activity.ScheduleHistory.Programming;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,9 +20,12 @@ class TaskService {
     private final TaskRepository tasks;
     private final ActivityHistory history;
 
-    TaskService(TaskRepository tasks, ActivityHistory history) {
+    private final ScheduleHistory scheduling;
+
+    TaskService(TaskRepository tasks, ActivityHistory history, ScheduleHistory scheduling) {
         this.tasks = tasks;
         this.history = history;
+        this.scheduling = scheduling;
     }
 
     List<TaskView> list(long ownerId) {
@@ -38,8 +43,16 @@ class TaskService {
 
     @Transactional
     TaskView update(long ownerId, long id, TaskInput input) {
-        Task task = ownedTask(ownerId, id);
+        Task task = tasks.findLockedByIdAndOwnerId(id, ownerId).orElseThrow(TaskService::missingTask);
+        TaskView current = task.view();
+        Programming previous = new Programming(current.scheduledDate(), current.scheduledTime(), current.durationMinutes(), null);
+        if (input.expectedSchedule() != null && !input.expectedSchedule().equals(previous)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A programação da tarefa mudou. Atualize e tente novamente.");
+        }
         task.update(input);
+        scheduling.record(ScheduleHistory.Subject.TASK, id, ScheduleHistory.Scope.INDIVIDUAL, previous,
+                new Programming(input.scheduledDate(), input.scheduledTime(), input.durationMinutes(), null),
+                input.observation());
         return task.view();
     }
 
@@ -61,6 +74,11 @@ class TaskService {
     List<ActivityHistory.Entry> history(long ownerId, long id) {
         ownedTask(ownerId, id);
         return history.list(TASK, id);
+    }
+
+    List<ScheduleHistory.Entry> schedulingHistory(long ownerId, long id) {
+        ownedTask(ownerId, id);
+        return scheduling.list(ScheduleHistory.Subject.TASK, id);
     }
 
     @Transactional

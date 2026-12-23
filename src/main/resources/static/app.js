@@ -1,6 +1,9 @@
 const find = (id) => document.getElementById(id);
 
 const loginForm = find('login-form');
+const registerForm = find('register-form');
+const verifyForm = find('verify-form');
+const authModeButtons = [...document.querySelectorAll('[data-auth-mode]')];
 const taskForm = find('task-form');
 const habitForm = find('habit-form');
 const historyFilterForm = find('history-filter-form');
@@ -160,7 +163,7 @@ async function request(path, { method = 'GET', body } = {}) {
 }
 
 function notice(message = '', error = false) {
-    const element = find(taskDialog.open ? 'dialog-error' : activityDialog.open ? 'activity-notice' : 'notice');
+    const element = find(activityDialog.open ? 'activity-notice' : taskDialog.open ? 'dialog-error' : 'notice');
     element.textContent = message;
     element.classList.toggle('error', error);
     if (element.id === 'activity-notice') element.hidden = !message;
@@ -307,7 +310,32 @@ function showLogin() {
     find('account').hidden = true;
     ['today-view', 'progress-view', 'tasks-view', 'habits-view', 'goals-view', 'hydration-view', 'exercises-view']
         .forEach((id) => { find(id).hidden = true; });
+    registerForm?.reset();
+    verifyForm?.reset();
+    setAuthMode('login', { focus: false });
     find('login-view').hidden = false;
+}
+
+function setAuthMode(mode, { email = '', focus = true } = {}) {
+    authModeButtons.forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.authMode === mode));
+    });
+    loginForm.hidden = mode !== 'login';
+    if (registerForm) registerForm.hidden = mode !== 'register';
+    if (verifyForm) verifyForm.hidden = mode !== 'verify';
+    if (email) {
+        if (mode === 'login') find('login-username').value = email;
+        else if (mode === 'register') find('register-email').value = email;
+        else if (mode === 'verify') find('verify-email').value = email;
+    }
+    if (focus && !find('login-view').hidden) {
+        const target = mode === 'register'
+            ? (email ? 'register-password' : 'register-email')
+            : mode === 'verify'
+                ? (email ? 'verify-code' : 'verify-email')
+                : (email ? 'login-password' : 'login-username');
+        find(target)?.focus();
+    }
 }
 
 function setActiveView(view, { focusHeading = false } = {}) {
@@ -545,7 +573,7 @@ async function run(control, action, { login = false } = {}) {
     } catch (error) {
         if (error.status === 401) {
             showLogin();
-            notice(login ? 'Usuário ou senha inválidos.' : 'Sua sessão terminou. Entre novamente.', true);
+            notice(login ? 'Credenciais inválidas ou e-mail ainda não confirmado.' : 'Sua sessão terminou. Entre novamente.', true);
         } else {
             if (error.status === 403) csrf = undefined;
             notice(error instanceof ApiError ? error.message : 'Não foi possível conectar ao KAIROS.', true);
@@ -892,7 +920,7 @@ function activityAction(list, label, icon, tone, handler) {
 }
 
 function activityPath(item, date) {
-    return item.habitId == null ? `/api/tasks/${item.id}` : `/api/habits/${item.habitId}/occurrences/${date}`;
+    return item.habitId == null ? `/api/tasks/${item.id}` : `/api/habits/${item.habitId}/occurrences/${item.occurrenceDate ?? date}`;
 }
 
 async function changeActivity(item, date, state, extra = {}) {
@@ -945,7 +973,9 @@ function showMissedForm(item, date, trigger, entry, save) {
 }
 
 async function showActivityHistory(item, date, trigger) {
-    const entries = await request(activityPath(item, date) + '/history');
+    const path = activityPath(item, date);
+    const [states, scheduling] = await Promise.all([request(path + '/history'), request(path + '/scheduling/history')]);
+    const entries = [...states, ...scheduling].sort((a, b) => Date.parse(b.changedAt) - Date.parse(a.changedAt));
     const habit = item.habitId != null;
     const content = progressElement('div');
     const list = progressElement('ol', null, 'activity-history');
@@ -955,6 +985,10 @@ async function showActivityHistory(item, date, trigger) {
     });
     for (const entry of entries) {
         const row = progressElement('li');
+        if (entry.scope) {
+            list.append(scheduleHistoryRow(entry, timestamp));
+            continue;
+        }
         const current = plannerStateLabel(habit, entry.newState);
         const previous = entry.previousState && plannerStateLabel(habit, entry.previousState);
         const description = previous === current ? `${current} · Detalhes atualizados`
@@ -968,7 +1002,189 @@ async function showActivityHistory(item, date, trigger) {
     }
     if (entries.length) content.append(list);
     activityAction(content, 'Voltar', '↶', '', () => openActivity(item, date, trigger));
-    showActivity(trigger, 'Histórico de estados', item.title ?? item.name, content);
+    showActivity(trigger, 'Histórico da atividade', item.title ?? item.name, content);
+}
+
+function scheduleSnapshot(item, date = item.scheduledDate, recurring = false) {
+    const weekdays = recurring ? (item.frequency === 'DAILY' ? 127
+        : item.weekdays.reduce((mask, day) => mask | (1 << (day - 1)), 0)) : null;
+    return { date, time: item.scheduledTime?.slice(0, 5) || null, duration: item.durationMinutes ?? null, weekdays };
+}
+
+function scheduleSummary({ date, time, duration, weekdays }) {
+    const days = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    const recurrence = weekdays === 127 ? 'Diária' : weekdays == null ? null
+        : days.filter((_, index) => weekdays & (1 << index)).join(', ');
+    return [date ? formatFullDate(date) : 'Sem data', time?.slice(0, 5) || 'Sem horário',
+        duration == null ? 'Sem duração' : `${duration} min`, recurrence].filter(Boolean).join(' · ');
+}
+
+function scheduleComparison(previous, next) {
+    const comparison = progressElement('dl', null, 'activity-schedule-comparison');
+    comparison.append(progressElement('dt', 'Programação anterior'), progressElement('dd', scheduleSummary(previous)),
+        progressElement('dt', 'Nova programação'), progressElement('dd', scheduleSummary(next)));
+    return comparison;
+}
+
+function scheduleHistoryRow(entry, timestamp) {
+    const row = progressElement('li');
+    const time = progressElement('time', timestamp.format(new Date(entry.changedAt)), 'panel-meta');
+    time.dateTime = entry.changedAt;
+    const labels = { INDIVIDUAL: 'Reagendamento', THIS_AND_FOLLOWING: 'Esta e as próximas ocorrências',
+        ALL: 'Todas as ocorrências', SERIES_SETTINGS: 'Configuração da recorrência' };
+    row.append(time, progressElement('strong', labels[entry.scope]), scheduleComparison(entry.previous, entry.next));
+    if (entry.observation) row.append(progressElement('p', entry.observation, 'activity-history-details'));
+    return row;
+}
+
+async function showSeriesHistory(habit, trigger, back) {
+    const entries = await request(`/api/habits/${habit.habitId ?? habit.id}/scheduling/history`);
+    const content = progressElement('div');
+    const timestamp = new Intl.DateTimeFormat('pt-BR', {
+        timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'medium',
+    });
+    const list = progressElement('ol', null, 'activity-history');
+    list.append(...entries.map(entry => scheduleHistoryRow(entry, timestamp)));
+    content.append(entries.length ? list : progressElement('p', 'Nenhuma alteração registrada.'));
+    if (back) activityAction(content, 'Voltar', '↶', '', back);
+    showActivity(trigger, 'Histórico da recorrência', habit.name, content);
+}
+
+function confirmScheduleChange({ name, previous, next, trigger, scope, submit }) {
+    const form = progressElement('form', null, 'activity-form');
+    if (scope) form.append(progressElement('p', scope, 'panel-meta'));
+    form.append(scheduleComparison(previous, next));
+    const label = progressElement('label', 'Observação (opcional)');
+    const observation = progressElement('textarea');
+    observation.maxLength = 500;
+    observation.rows = 3;
+    label.append(observation);
+    const buttons = progressElement('div', null, 'form-actions');
+    const confirm = progressElement('button', 'Confirmar reagendamento');
+    confirm.type = 'submit';
+    const cancel = progressElement('button', 'Cancelar', 'quiet');
+    cancel.type = 'button';
+    cancel.addEventListener('click', closeActivity);
+    buttons.append(confirm, cancel);
+    form.append(label, buttons);
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        submit(confirm, observation.value.trim() || null);
+    });
+    showActivity(trigger, 'Confirmar reagendamento', name, form);
+    cancel.focus();
+}
+
+const HABIT_EDIT_SCOPES = {
+    ONLY_THIS: 'Somente esta ocorrência',
+    THIS_AND_FOLLOWING: 'Esta e as próximas ocorrências',
+    ALL: 'Todas as ocorrências',
+};
+
+async function showHabitScheduleForm(item, date, trigger, scope, label, save) {
+    const single = scope === 'ONLY_THIS';
+    const effectiveFrom = scope === 'ALL' || date < serverToday ? serverToday : date;
+    const values = single ? item
+        : await request(`/api/habits/${item.habitId}/scheduling?date=${effectiveFrom}`);
+    if (!activityDialog.open) return;
+
+    const form = progressElement('form', null, 'activity-form');
+    const input = (labelText, type, value) => {
+        const field = progressElement('input');
+        field.type = type;
+        field.value = value ?? '';
+        const label = progressElement('label', labelText);
+        label.append(field);
+        form.append(label);
+        return field;
+    };
+
+    let destination;
+    let frequency;
+    let weekdays = [];
+    if (single) {
+        destination = input('Data', 'date', date);
+        destination.required = true;
+        destination.min = shiftIsoDate(serverToday, -730);
+        destination.max = shiftIsoDate(serverToday, 366);
+    } else {
+        form.append(progressElement('p', `Programação a partir de ${formatFullDate(effectiveFrom)}.`, 'panel-meta'));
+        const frequencyLabel = progressElement('label', 'Frequência');
+        frequency = progressElement('select');
+        frequency.add(new Option('Diária', 'DAILY'));
+        frequency.add(new Option('Semanal', 'WEEKLY'));
+        frequency.value = values.frequency;
+        frequencyLabel.append(frequency);
+        const days = progressElement('fieldset', null, 'activity-weekdays');
+        days.append(progressElement('legend', 'Dias da semana'));
+        weekdays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((name, index) => {
+            const day = progressElement('input');
+            day.type = 'checkbox';
+            day.value = index + 1;
+            day.checked = values.weekdays.includes(index + 1);
+            const dayLabel = progressElement('label', name, 'activity-checkbox');
+            dayLabel.prepend(day);
+            days.append(dayLabel);
+            return day;
+        });
+        const syncDays = () => { days.hidden = frequency.value !== 'WEEKLY'; };
+        frequency.addEventListener('change', syncDays);
+        syncDays();
+        form.append(frequencyLabel, days);
+    }
+    const time = input('Horário (opcional)', 'time', values.scheduledTime?.slice(0, 5));
+    const duration = input('Duração em minutos (opcional)', 'number', values.durationMinutes);
+    duration.min = 1;
+    duration.max = 1440;
+    let confirmation;
+    if (scope === 'ALL') {
+        const checkLabel = progressElement('label', 'Confirmo a alteração de toda a programação a partir de hoje.', 'activity-checkbox');
+        confirmation = progressElement('input');
+        confirmation.type = 'checkbox';
+        confirmation.required = true;
+        checkLabel.prepend(confirmation);
+        form.append(checkLabel);
+    }
+    const buttons = progressElement('div', null, 'form-actions');
+    const submit = progressElement('button', 'Salvar programação');
+    submit.type = 'submit';
+    const back = progressElement('button', 'Voltar', 'quiet');
+    back.type = 'button';
+    back.addEventListener('click', () => openActivity(item, date, trigger));
+    buttons.append(submit, back);
+    form.append(buttons);
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        const selectedDays = weekdays.filter(day => day.checked).map(day => Number(day.value));
+        if (frequency?.value === 'WEEKLY' && selectedDays.length === 0) {
+            notice('Escolha ao menos um dia da semana.', true);
+            weekdays[0].focus();
+            return;
+        }
+        const effective = single ? date : (effectiveFrom < values.startDate ? values.startDate : effectiveFrom);
+        const previous = scheduleSnapshot(values, effective, !single);
+        const nextValues = { frequency: frequency?.value, weekdays: selectedDays, scheduledTime: time.value,
+            durationMinutes: duration.value ? Number(duration.value) : null };
+        const next = scheduleSnapshot(nextValues, single ? destination.value : effective, !single);
+        confirmScheduleChange({ name: item.name, previous, next, trigger, scope: label,
+            submit: (confirm, observation) => save(confirm, async () => {
+            await request(activityPath(item, date) + '/scheduling', {
+                method: 'PATCH',
+                body: {
+                    scope, selectedDate: date, effectiveDate: destination?.value ?? null,
+                    scheduledTime: time.value || null, durationMinutes: duration.value ? Number(duration.value) : null,
+                    frequency: frequency?.value ?? null, weekdays: frequency?.value === 'WEEKLY' ? selectedDays : [],
+                    confirmed: confirmation?.checked ?? false, observation, expectedSchedule: previous,
+                },
+            });
+            if (calendarMode === 'day') await loadTodayContext(selectedDate);
+            else await loadCalendarPeriod(calendarMode, calendarDate);
+            if (historyHabitId === item.habitId) await loadHistory(item.habitId);
+            return single ? 'Ocorrência atualizada.' : 'Programação atualizada.';
+        }) });
+    });
+    showActivity(trigger, label, item.name, form);
+    (destination ?? frequency).focus();
 }
 
 function openActivity(item, date, trigger) {
@@ -1024,22 +1240,14 @@ function openActivity(item, date, trigger) {
     }
     activityAction(actions, 'Ver histórico', '≡', '', button => run(button, () => showActivityHistory(item, date, trigger)));
     if (habit) {
+        activityAction(actions, 'Histórico da recorrência', '↻', '', button =>
+            run(button, () => showSeriesHistory(item, trigger, () => openActivity(item, date, trigger))));
         if (item.habitStatus !== 'ARCHIVED') {
             const series = progressElement('div', null, 'activity-series');
-            const description = progressElement('p', 'Afeta a programação do hábito.', 'panel-meta');
-            series.append(description);
-            activityAction(series, 'Editar recorrência', '↻', '', button => {
-                if (busy) return;
-                closeActivity();
-                run(button, async () => {
-                    await openView('habits');
-                    const source = habits.find(h => h.id === item.habitId);
-                    if (source && source.status !== 'ARCHIVED') editHabit(source);
-                    else notice('A recorrência já não está disponível para edição.', true);
-                });
-            });
-            series.querySelector('button').setAttribute('aria-describedby', 'activity-series-description');
-            description.id = 'activity-series-description';
+            for (const [scope, label] of Object.entries(HABIT_EDIT_SCOPES)) {
+                activityAction(series, label, '✎', '', button => run(button,
+                    () => showHabitScheduleForm(item, date, trigger, scope, label, mutate)));
+            }
             content.append(series);
         }
     } else {
@@ -1056,6 +1264,178 @@ function openActivity(item, date, trigger) {
     }
     showActivity(trigger, `${habit ? 'Ocorrência de hábito' : 'Tarefa'} · ${date ? formatFullDate(date) : 'Sem data'}`,
         item.title ?? item.name, content);
+}
+
+function snapPlannerMinute(minutes) {
+    return Math.max(0, Math.min(1435, Math.round(minutes / 5) * 5));
+}
+
+function plannerTime(minutes) {
+    return String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+}
+
+function confirmPlannerMove(item, date, destination, trigger) {
+    const { date: nextDate, time } = destination;
+    const previous = scheduleSnapshot(item, date);
+    const next = { ...previous, date: nextDate, time };
+    confirmScheduleChange({ name: item.title ?? item.name, previous, next, trigger,
+        scope: item.habitId != null ? 'Somente esta ocorrência' : null,
+        submit: (confirm, observation) => run(confirm, async () => {
+        const path = activityPath(item, date);
+        let success = 'Atividade reagendada.';
+        if (item.habitId != null) {
+            await request(path + '/scheduling', {
+                method: 'PATCH',
+                body: { scope: 'ONLY_THIS', selectedDate: date, effectiveDate: nextDate,
+                    scheduledTime: time, durationMinutes: item.durationMinutes, observation, expectedSchedule: previous },
+            });
+        } else {
+            const current = await request(path);
+            if (current.scheduledDate !== date || current.scheduledTime !== item.scheduledTime
+                    || current.durationMinutes !== item.durationMinutes) {
+                throw new ApiError(409, 'A programação da tarefa mudou. Atualize a agenda e tente novamente.');
+            }
+            const updated = await request(path, {
+                method: 'PUT',
+                body: { title: current.title, notes: current.notes, scheduledDate: nextDate,
+                    scheduledTime: time, durationMinutes: current.durationMinutes, observation, expectedSchedule: previous },
+            });
+            replaceTask(updated);
+            renderTasks();
+            renderTodayTasks();
+        }
+        try {
+            if (calendarMode === 'day') await loadCalendarPeriod('day', nextDate);
+            else await loadCalendarPeriod(calendarMode, calendarDate);
+        } catch (error) {
+            if (error.status === 401) throw error;
+            success = 'Atividade reagendada. Reabra a agenda para atualizar a exibição.';
+        }
+        closeActivity();
+        notice(success);
+    }) });
+}
+
+function bindPlannerMove(button, item, date, start) {
+    let preventClick = false;
+    button.addEventListener('click', event => {
+        if (preventClick && event.detail !== 0) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
+        preventClick = false;
+    }, true);
+    button.addEventListener('pointerdown', event => {
+        preventClick = false;
+        if (!event.isPrimary || event.button !== 0 || busy || activityDialog.open
+                || (event.pointerType === 'touch' && !event.target.closest('.planner-drag-handle'))) return;
+        const { clientX: startX, clientY: startY, pointerId } = event;
+        const source = button.closest('[data-drop-date]');
+        if (!source) return;
+        const scrollport = source.closest('#hours, #calendar-period');
+        const bounds = source.getBoundingClientRect();
+        const offset = startY - (bounds.top + start * bounds.height / 1440);
+        const controller = new AbortController();
+        const options = { signal: controller.signal };
+        const preview = progressElement('div', null, 'planner-drag-preview');
+        preview.setAttribute('aria-hidden', 'true');
+        let active = false;
+        let frame;
+        let destination;
+        let minute = snapPlannerMinute(start);
+        let x = startX;
+        let y = startY;
+
+        const renderDestination = () => {
+            const element = document.elementFromPoint(x, y);
+            const column = element?.closest('[data-drop-date]');
+            const adjacent = calendarMode === 'day' && element?.closest('#prev-day, #next-day');
+            destination = null;
+            preview.remove();
+            preview.classList.toggle('planner-drag-adjacent', Boolean(adjacent));
+            if (column && scrollport.contains(column)) {
+                const rect = column.getBoundingClientRect();
+                minute = snapPlannerMinute((y - offset - rect.top) * 1440 / rect.height);
+                const visibleDuration = Math.min(item.durationMinutes ?? 0, 1440 - minute);
+                preview.style.top = dayOffset(minute);
+                preview.style.height = dayOffset(visibleDuration);
+                preview.classList.toggle('planner-drag-end', minute >= 1430);
+                destination = { date: column.dataset.dropDate, time: plannerTime(minute) };
+                column.append(preview);
+            } else if (adjacent && !adjacent.disabled) {
+                const nextDate = shiftIsoDate(date, adjacent.id === 'prev-day' ? -1 : 1);
+                destination = { date: nextDate, time: plannerTime(minute) };
+                adjacent.parentElement.append(preview);
+            }
+            if (destination) {
+                preview.textContent = adjacent ? `${formatCompactDate(destination.date)} · ${destination.time}`
+                    : destination.time;
+            }
+        };
+
+        const edgeSpeed = (position, from, to) => {
+            const edge = Math.min(36, (to - from) / 3);
+            if (position < from || position > to) return 0;
+            if (position < from + edge) return -Math.ceil((from + edge - position) / 3);
+            if (position > to - edge) return Math.ceil((position - to + edge) / 3);
+            return 0;
+        };
+
+        const tick = () => {
+            if (!button.isConnected || activityDialog.open || busy) return finish();
+            const rect = scrollport.getBoundingClientRect();
+            if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+                scrollport.scrollBy(edgeSpeed(x, rect.left, rect.right), edgeSpeed(y, rect.top, rect.bottom));
+            } else if (y < 36 || y > innerHeight - 36) {
+                window.scrollBy(0, edgeSpeed(y, 0, innerHeight));
+            }
+            renderDestination();
+            frame = requestAnimationFrame(tick);
+        };
+
+        function finish(pointer) {
+            if (pointer?.pointerId != null && pointer.pointerId !== pointerId) return;
+            if (active && pointer?.type === 'pointerup') {
+                x = pointer.clientX;
+                y = pointer.clientY;
+                renderDestination();
+            }
+            controller.abort();
+            cancelAnimationFrame(frame);
+            preview.remove();
+            button.classList.remove('planner-drag-source');
+            if (button.hasPointerCapture(pointerId)) button.releasePointerCapture(pointerId);
+            if (active && pointer?.type === 'pointerup' && destination
+                    && (destination.date !== date || destination.time !== plannerTime(start))) {
+                confirmPlannerMove(item, date, destination, button);
+            }
+        }
+
+        window.addEventListener('pointermove', move => {
+            if (move.pointerId !== pointerId) return;
+            x = move.clientX;
+            y = move.clientY;
+            if (!active && Math.hypot(x - startX, y - startY) >= (event.pointerType === 'touch' ? 10 : 6)) {
+                active = true;
+                preventClick = true;
+                button.setPointerCapture(pointerId);
+                button.classList.add('planner-drag-source');
+                tick();
+            }
+        }, options);
+        window.addEventListener('pointerup', finish, options);
+        window.addEventListener('pointercancel', finish, options);
+        button.addEventListener('lostpointercapture', lost => {
+            if (lost.target === button) finish(lost);
+        }, options);
+        window.addEventListener('blur', finish, options);
+        window.addEventListener('keydown', key => {
+            if (key.key === 'Escape') {
+                if (active) key.preventDefault();
+                finish();
+            }
+        }, options);
+    });
 }
 
 function plannerEvent(block, date) {
@@ -1083,6 +1463,13 @@ function plannerEvent(block, date) {
     }
     surface.append(progressElement('strong', name), label);
     button.append(surface);
+    if (item.habitStatus !== 'ARCHIVED') {
+        const handle = progressElement('span', '⋮⋮', 'planner-drag-handle');
+        handle.setAttribute('aria-hidden', 'true');
+        handle.title = 'Arrastar para reagendar';
+        button.append(handle);
+        bindPlannerMove(button, item, date, start);
+    }
     labelPlannerEvent(button, plannerState(item, undefined, date));
     button.setAttribute('aria-haspopup', 'dialog');
     button.addEventListener('click', () => openActivity(item, date, button));
@@ -1284,6 +1671,7 @@ function renderCalendarWeek(days) {
         const loose = items.filter(item => !item.scheduledTime);
         untimed.append(calendarEntries(date, loose, enabled, enabled ? 2 : loose.length));
         const track = progressElement('div', null, 'calendar-week-track');
+        if (enabled) track.dataset.dropDate = date;
         track.setAttribute('aria-label', formatFullDate(date));
         track.setAttribute('role', 'group');
         track.append(...hours.map(time => {
@@ -1347,6 +1735,7 @@ function renderAgenda() {
     const dayTasks = tasks.filter(task => task.scheduledDate === selectedDate);
     const activities = filterCalendarItems([...routine.items, ...dayTasks]);
     const grid = progressElement('div', null, 'planner-grid');
+    grid.dataset.dropDate = selectedDate;
     grid.append(...Array.from({ length: 24 }, (_, index) => {
         const time = String(index).padStart(2, '0') + ':00';
         const add = progressElement('button', time, 'slot');
@@ -1804,6 +2193,8 @@ function renderHabit(habit) {
     const resumeBtn = row.querySelector('.habit-resume');
     const archiveBtn = row.querySelector('.habit-archive');
     const historyBtn = row.querySelector('.habit-history');
+    const seriesHistory = row.querySelector('.habit-series-history');
+    seriesHistory.addEventListener('click', () => run(seriesHistory, () => showSeriesHistory(habit, seriesHistory)));
 
     editBtn.hidden = habit.status === 'ARCHIVED';
     pauseBtn.hidden = habit.status !== 'ACTIVE';
@@ -1921,11 +2312,11 @@ function renderHistory() {
         badge.textContent = STATE_LABELS[entry.state] ?? entry.state;
         badge.classList.add(STATE_CLASSES[entry.state] ?? 'badge-pending');
 
-        reflectionAction(row, 'HABIT', habit.id, entry.date, habitInsights, false);
+        reflectionAction(row, 'HABIT', habit.id, entry.occurrenceDate, habitInsights, false);
         const actions = row.querySelector('.occurrence-menu');
         actions.setAttribute('aria-label', `Ações da ocorrência em ${formatCompactDate(entry.date)}`);
         actions.addEventListener('click', () => openActivity({
-            ...habit, habitId: habit.id, habitStatus: habit.status, state: entry.state, scheduled: entry.scheduled,
+            ...habit, ...entry, habitId: habit.id, habitStatus: habit.status,
         }, entry.date, actions));
         const toggle = row.querySelector('.history-toggle');
         const pending = entry.state === 'PENDING';
@@ -1933,7 +2324,7 @@ function renderHistory() {
         toggle.textContent = pending ? 'Marcar realizado' : 'Reabrir';
         toggle.setAttribute('aria-label', `${toggle.textContent} em ${formatCompactDate(entry.date)}`);
         toggle.addEventListener('click', () => run(toggle, async () => {
-            notice(await changeActivity({ habitId: habit.id, state: entry.state }, entry.date, pending ? 'DONE' : 'PENDING'));
+            notice(await changeActivity({ ...entry, habitId: habit.id }, entry.date, pending ? 'DONE' : 'PENDING'));
         }));
         return row;
     }));
@@ -2506,6 +2897,38 @@ function renderExercises() {
 
 /* ---------- Eventos ---------- */
 
+authModeButtons.forEach((button) => button.addEventListener('click', () => {
+    if (busy) return;
+    notice();
+    setAuthMode(button.dataset.authMode);
+}));
+
+find('go-register')?.addEventListener('click', () => {
+    if (busy) return;
+    notice();
+    const current = find('login-username').value.trim();
+    setAuthMode('register', { email: current.includes('@') ? current : '' });
+});
+
+find('go-verify')?.addEventListener('click', () => {
+    if (busy) return;
+    notice();
+    const current = find('login-username').value.trim();
+    setAuthMode('verify', { email: current.includes('@') ? current : '' });
+});
+
+find('register-to-login')?.addEventListener('click', () => {
+    if (busy) return;
+    notice();
+    setAuthMode('login', { email: find('register-email').value.trim() });
+});
+
+find('verify-to-login')?.addEventListener('click', () => {
+    if (busy) return;
+    notice();
+    setAuthMode('login', { email: find('verify-email').value.trim() });
+});
+
 loginForm.addEventListener('submit', (event) => {
     event.preventDefault();
     run(event.submitter, async () => {
@@ -2517,6 +2940,64 @@ loginForm.addEventListener('submit', (event) => {
         notice();
         find('today-title').focus();
     }, { login: true }).finally(() => { find('login-password').value = ''; });
+});
+
+registerForm?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const email = find('register-email').value.trim();
+    const password = find('register-password').value;
+    const confirmPassword = find('register-password-confirm').value;
+    if (password !== confirmPassword) {
+        notice('A confirmação da senha não confere.', true);
+        find('register-password-confirm').focus();
+        return;
+    }
+    if ([...password].length < 8 || new TextEncoder().encode(password).length > 72
+            || !/\p{Lu}/u.test(password) || !/[^\p{L}\p{N}\s]/u.test(password)) {
+        notice('A senha deve ter pelo menos 8 caracteres (até 72 bytes), com letra maiúscula e símbolo.', true);
+        find('register-password').focus();
+        return;
+    }
+    run(event.submitter, async () => {
+        const result = await request('/api/auth/register', {
+            method: 'POST', body: { email, password },
+        });
+        registerForm.reset();
+        setAuthMode('verify', { email: result.email });
+        notice('Conta criada. Informe o código de 6 dígitos enviado ao seu e-mail.');
+    }).finally(() => {
+        find('register-password').value = '';
+        find('register-password-confirm').value = '';
+    });
+});
+
+verifyForm?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const email = find('verify-email').value.trim();
+    const code = find('verify-code').value.trim();
+    run(event.submitter, async () => {
+        await request('/api/auth/verify-email', {
+            method: 'POST', body: { email, code },
+        });
+        verifyForm.reset();
+        setAuthMode('login', { email });
+        notice('E-mail confirmado com sucesso. Entre com sua senha.');
+    });
+});
+
+find('resend-code')?.addEventListener('click', () => {
+    if (busy) return;
+    const emailInput = find('verify-email');
+    if (!emailInput.reportValidity()) return;
+    run(find('resend-code'), async () => {
+        await request('/api/auth/resend-verification', {
+            method: 'POST', body: { email: emailInput.value.trim() },
+        });
+        notice('Se houver cadastro pendente fora do intervalo de 60 segundos, um novo código foi enviado.');
+        find('verify-code').focus();
+    });
 });
 
 find('reflection-form').addEventListener('submit', (event) => {
@@ -2608,19 +3089,23 @@ todayWaterButtons.forEach((button) => button.addEventListener('click', () => run
 
 taskForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    run(event.submitter, async () => {
-        const duration = find('task-duration');
-        const body = {
-            title: find('task-title').value.trim(),
-            notes: find('task-notes').value,
-            scheduledDate: find('task-date').value || null,
-            scheduledTime: find('task-time').value || null,
-            durationMinutes: duration.value ? duration.valueAsNumber : null,
-        };
-        const isNew = editingTaskId === null;
-        const task = await request(isNew ? '/api/tasks' : `/api/tasks/${editingTaskId}`, {
-            method: isNew ? 'POST' : 'PUT', body,
+    if (busy) return;
+    const duration = find('task-duration');
+    const body = {
+        title: find('task-title').value.trim(),
+        notes: find('task-notes').value,
+        scheduledDate: find('task-date').value || null,
+        scheduledTime: find('task-time').value || null,
+        durationMinutes: duration.value ? duration.valueAsNumber : null,
+    };
+    const id = editingTaskId;
+    const existing = tasks.find(item => item.id === id);
+    const isNew = id === null;
+    const persist = (control, observation) => run(control, async () => {
+        const task = await request(isNew ? '/api/tasks' : `/api/tasks/${id}`, {
+            method: isNew ? 'POST' : 'PUT', body: { ...body, observation, expectedSchedule: existing ? scheduleSnapshot(existing) : null },
         });
+        closeActivity();
         if (isNew) {
             tasks.unshift(task);
             setTaskFilter('all');
@@ -2644,6 +3129,11 @@ taskForm.addEventListener('submit', (event) => {
         }
         notice(isNew ? 'Tarefa adicionada.' : 'Tarefa atualizada.');
     });
+    const previous = existing && scheduleSnapshot(existing);
+    const next = scheduleSnapshot(body);
+    if (previous && JSON.stringify(previous) !== JSON.stringify(next)) {
+        confirmScheduleChange({ name: body.title, previous, next, trigger: event.submitter, submit: persist });
+    } else persist(event.submitter, null);
 });
 
 find('cancel-edit').addEventListener('click', () => {
@@ -2663,30 +3153,35 @@ frequencyRadios.forEach((radio) => radio.addEventListener('change', syncFrequenc
 
 habitForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    run(event.submitter, async () => {
-        const frequency = selectedFrequency();
-        const weekdays = frequency === 'WEEKLY'
-            ? weekdayBoxes.filter((box) => box.checked).map((box) => Number(box.value))
-            : [];
-        if (frequency === 'WEEKLY' && weekdays.length === 0) {
-            notice('Escolha ao menos um dia da semana para a frequência semanal.', true);
-            return;
-        }
-        const duration = find('habit-duration');
-        const body = {
-            name: find('habit-name').value.trim(),
-            description: find('habit-description').value,
-            category: find('habit-category').value.trim() || null,
-            scheduledTime: find('habit-time').value || null,
-            durationMinutes: duration.value ? duration.valueAsNumber : null,
-            startDate: find('habit-start').value,
-            frequency,
-            weekdays,
-        };
-        const isNew = editingHabitId === null;
-        const saved = await request(isNew ? '/api/habits' : `/api/habits/${editingHabitId}`, {
-            method: isNew ? 'POST' : 'PUT', body,
+    if (busy) return;
+    const frequency = selectedFrequency();
+    const weekdays = frequency === 'WEEKLY'
+        ? weekdayBoxes.filter((box) => box.checked).map((box) => Number(box.value))
+        : [];
+    if (frequency === 'WEEKLY' && weekdays.length === 0) {
+        notice('Escolha ao menos um dia da semana para a frequência semanal.', true);
+        return;
+    }
+    const duration = find('habit-duration');
+    const body = {
+        name: find('habit-name').value.trim(),
+        description: find('habit-description').value,
+        category: find('habit-category').value.trim() || null,
+        scheduledTime: find('habit-time').value || null,
+        durationMinutes: duration.value ? duration.valueAsNumber : null,
+        startDate: find('habit-start').value,
+        frequency,
+        weekdays,
+    };
+    const id = editingHabitId;
+    const existing = habits.find(item => item.id === id);
+    const isNew = id === null;
+    const persist = (control, observation) => run(control, async () => {
+        const saved = await request(isNew ? '/api/habits' : `/api/habits/${id}`, {
+            method: isNew ? 'POST' : 'PUT', body: { ...body, observation,
+                expectedSchedule: existing ? scheduleSnapshot(existing, existing.startDate, true) : null },
         });
+        closeActivity();
         if (isNew) {
             habits.push(saved);
             setHabitFilter('ACTIVE');
@@ -2701,6 +3196,12 @@ habitForm.addEventListener('submit', (event) => {
         find('habit-name').focus();
         notice(isNew ? 'Hábito cadastrado.' : 'Hábito atualizado.');
     });
+    const previous = existing && scheduleSnapshot(existing, existing.startDate, true);
+    const next = scheduleSnapshot(body, body.startDate, true);
+    if (previous && JSON.stringify(previous) !== JSON.stringify(next)) {
+        confirmScheduleChange({ name: body.name, previous, next, trigger: event.submitter,
+            scope: 'Configuração da recorrência', submit: persist });
+    } else persist(event.submitter, null);
 });
 
 find('cancel-habit-edit').addEventListener('click', () => {

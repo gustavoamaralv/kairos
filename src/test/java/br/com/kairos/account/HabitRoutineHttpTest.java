@@ -65,6 +65,11 @@ class HabitRoutineHttpTest {
         accounts.provision("habito.estados", PASSWORD);
         accounts.provision("habito.isolado", PASSWORD);
         accounts.provision("habito.progresso", PASSWORD);
+        accounts.provision("agenda.excecao", PASSWORD);
+        accounts.provision("agenda.outra", PASSWORD);
+        accounts.provision("agenda.serie", PASSWORD);
+        accounts.provision("agenda.concorrente", PASSWORD);
+        accounts.provision("agenda.historico", PASSWORD);
     }
 
     @BeforeEach
@@ -736,6 +741,253 @@ class HabitRoutineHttpTest {
         assertThat(database.queryForObject("""
                 SELECT details FROM "kr0164_migration_probe".activity_reflection WHERE subject_id = 34 AND reason = 'SAUDE'
                 """, String.class)).isEqualTo("Anotação anterior");
+    }
+
+    @Test
+    void excecaoPreservaIdentidadeEstadoEHistoricoERecusaColisoes() throws Exception {
+        Browser owner = signedIn("agenda.excecao");
+        Token token = owner.token();
+        Browser other = signedIn("agenda.outra");
+        long id = createHabit(owner, token, """
+                {"name":"Alongar","startDate":"2026-12-14","frequency":"WEEKLY","weekdays":[1,3],
+                 "scheduledTime":"08:00","durationMinutes":20}
+                """);
+        String origin = "/api/habits/" + id + "/occurrences/2026-12-16";
+        assertThat(change(owner, token, origin, """
+                {"state":"MISSED","reason":"CANSACO","details":"Observação fictícia"}
+                """).statusCode()).isEqualTo(200);
+        long occurrenceId = database.queryForObject("SELECT id FROM habit_occurrence WHERE habit_id = ?",
+                Long.class, id);
+        JsonNode before = read(owner.get(origin + "/history"));
+        String sameDay = """
+                {"scope":"ONLY_THIS","selectedDate":"2026-12-16","effectiveDate":"2026-12-16",
+                 "scheduledTime":"08:00","durationMinutes":20}
+                """;
+        assertThat(schedule(owner, token, origin, sameDay)).isEqualTo(204);
+        assertThat(database.queryForObject("SELECT schedule_exception FROM habit_occurrence WHERE id = ?",
+                Boolean.class, occurrenceId)).isFalse();
+        String sameDayChange = sameDay.replace("08:00", "08:45").replace("20}", "25}");
+        assertThat(schedule(owner, token, origin, sameDayChange)).isEqualTo(204);
+        assertThat(schedule(owner, token, origin, sameDayChange)).isEqualTo(204);
+        JsonNode revised = read(owner.get("/api/routine?date=2026-12-16")).path("items").valueStream()
+                .filter(i -> i.path("habitId").asLong() == id).findFirst().orElseThrow();
+        assertThat(revised.path("scheduledTime").asString()).startsWith("08:45");
+        assertThat(revised.path("durationMinutes").asInt()).isEqualTo(25);
+        String move = """
+                {"scope":"ONLY_THIS","selectedDate":"2026-12-16","effectiveDate":"2026-12-17",
+                 "scheduledTime":"10:30","durationMinutes":35}
+                """;
+        assertThat(schedule(other, other.token(), origin, move)).isEqualTo(404);
+        assertThat(schedule(owner, token, origin, move.replace("2026-12-17", "2026-12-21"))).isEqualTo(409);
+        assertThat(schedule(owner, token, origin, move)).isEqualTo(204);
+        assertThat(schedule(owner, token, origin, move)).isEqualTo(409);
+        assertThat(hasItem(read(owner.get("/api/routine?date=2026-12-16")), id)).isFalse();
+        JsonNode target = read(owner.get("/api/routine?date=2026-12-17"));
+        assertThat(itemState(target, id)).isEqualTo("MISSED");
+        assertThat(itemScheduled(target, id)).isTrue();
+        assertThat(target.path("items").valueStream().filter(i -> i.path("habitId").asLong() == id).findFirst()
+                .orElseThrow().path("occurrenceDate").asString()).isEqualTo("2026-12-16");
+        assertThat(read(owner.get(origin + "/history"))).isEqualTo(before);
+        assertThat(database.queryForObject("SELECT id FROM habit_occurrence WHERE habit_id = ?", Long.class, id))
+                .isEqualTo(occurrenceId);
+
+        assertThat(schedule(owner, token, origin, move.replace("2026-12-16", "2026-12-17")
+                .replace("\"10:30\"", "null"))).isEqualTo(204);
+        assertThat(read(owner.get(origin + "/history"))).isEqualTo(before);
+        assertThat(change(owner, token, origin, "{\"state\":\"PENDING\"}").statusCode()).isEqualTo(200);
+        assertThat(change(owner, token, origin, "{\"state\":\"DONE\"}").statusCode()).isEqualTo(200);
+        assertThat(itemState(read(owner.get("/api/routine?date=2026-12-17")), id)).isEqualTo("DONE");
+        JsonNode correctedHistory = read(owner.get(origin + "/history"));
+        assertThat(schedule(owner, token, origin, sameDayChange.replace(
+                "\"selectedDate\":\"2026-12-16\"", "\"selectedDate\":\"2026-12-17\""))).isEqualTo(204);
+        assertThat(hasItem(read(owner.get("/api/routine?date=2026-12-17")), id)).isFalse();
+        assertThat(itemState(read(owner.get("/api/routine?date=2026-12-16")), id)).isEqualTo("DONE");
+        assertThat(read(owner.get(origin + "/history"))).isEqualTo(correctedHistory);
+
+    }
+
+    @Test
+    void serieVersionadaUsaVigenciaConfirmacaoEProtegeExcecoes() throws Exception {
+        Browser owner = signedIn("agenda.serie");
+        Token token = owner.token();
+        long id = createHabit(owner, token, """
+                {"name":"Praticar desenho","startDate":"2026-12-14","frequency":"WEEKLY","weekdays":[1,3],
+                 "scheduledTime":"08:00","durationMinutes":20}
+                """);
+        String series = "/api/habits/" + id;
+        String today = series + "/occurrences/2026-12-21";
+        String future = series + "/occurrences/2026-12-23";
+        assertThat(schedule(owner, token, today, """
+                {"scope":"ONLY_THIS","selectedDate":"2026-12-21","effectiveDate":"2026-12-22",
+                 "scheduledTime":"09:00","durationMinutes":10}
+                """)).isEqualTo(204);
+        assertThat(schedule(owner, token, future, """
+                {"scope":"THIS_AND_FOLLOWING","selectedDate":"2026-12-23","frequency":"WEEKLY","weekdays":[3,5],
+                 "scheduledTime":"14:00","durationMinutes":45}
+                """)).isEqualTo(204);
+        assertThat(read(owner.get(series + "/scheduling?date=2026-12-22")).path("scheduledTime").asString())
+                .startsWith("08:00");
+        assertThat(read(owner.get(series + "/scheduling?date=2026-12-23")).path("scheduledTime").asString())
+                .startsWith("14:00");
+        String all = """
+                {"scope":"ALL","selectedDate":"2026-12-23","frequency":"WEEKLY","weekdays":[3],
+                 "scheduledTime":"16:00","durationMinutes":25,"confirmed":true}
+                """;
+        assertThat(schedule(owner, token, future, all.replace("true", "false"))).isEqualTo(400);
+        assertThat(schedule(owner, token, future, all.replace("[3]", "[2,3]"))).isEqualTo(409);
+        assertThat(read(owner.get(series + "/scheduling?date=2026-12-23")).path("scheduledTime").asString())
+                .startsWith("14:00");
+        assertThat(schedule(owner, token, future, all)).isEqualTo(204);
+        assertThat(read(owner.get(series + "/scheduling?date=2026-12-20")).path("scheduledTime").asString())
+                .startsWith("08:00");
+        assertThat(read(owner.get(series + "/scheduling?date=2026-12-21")).path("scheduledTime").asString())
+                .startsWith("16:00");
+        JsonNode exception = read(owner.get("/api/routine?date=2026-12-22")).path("items").valueStream()
+                .filter(i -> i.path("habitId").asLong() == id).findFirst().orElseThrow();
+        assertThat(exception.path("scheduledTime").asString()).startsWith("09:00");
+        assertThat(exception.path("durationMinutes").asInt()).isEqualTo(10);
+    }
+
+    @Test
+    void alteracoesConcorrentesNaoOcupamOMesmoDia() throws Exception {
+        Browser owner = signedIn("agenda.concorrente");
+        Browser sameOwner = signedIn("agenda.concorrente");
+        Token token = owner.token();
+        Token secondToken = sameOwner.token();
+        long id = createHabit(owner, token, """
+                {"name":"Ensaio concorrente","startDate":"2026-12-21","frequency":"WEEKLY","weekdays":[1,3]}
+                """);
+        String path = "/api/habits/" + id + "/occurrences/";
+        String payload = """
+                {"scope":"ONLY_THIS","selectedDate":"%s","effectiveDate":"2026-12-24","scheduledTime":"09:00"}
+                """;
+        var ready = new CountDownLatch(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(() -> {
+                ready.countDown();
+                assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+                return schedule(owner, token, path + "2026-12-21", payload.formatted("2026-12-21"));
+            });
+            var second = pool.submit(() -> {
+                ready.countDown();
+                assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+                return schedule(sameOwner, secondToken, path + "2026-12-23", payload.formatted("2026-12-23"));
+            });
+            assertThat(java.util.List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(204, 409);
+        }
+        assertThat(database.queryForObject("SELECT COUNT(*) FROM habit_occurrence WHERE habit_id = ?",
+                Integer.class, id)).isEqualTo(1);
+        assertThat(database.queryForObject("""
+                SELECT COUNT(*) FROM activity_schedule_change c
+                JOIN habit_occurrence o ON o.id = c.occurrence_id WHERE o.habit_id = ?
+                """, Integer.class, id)).isEqualTo(1);
+    }
+
+    @Test
+    void migracaoV7PreservaIdentidadeHistoricoETemposDaRecorrencia() {
+        String schema = "kr0165_migration_probe";
+        Flyway.configure().dataSource(database.getDataSource()).schemas(schema).target("7").load().migrate();
+        database.update("""
+                INSERT INTO "kr0165_migration_probe".kairos_user (id, username, password_hash) VALUES (81, 'fixture', 'ficticio')
+                """);
+        database.update("""
+                INSERT INTO "kr0165_migration_probe".habit
+                  (id, owner_id, name, scheduled_time, duration_minutes, start_date, status, version)
+                VALUES (82, 81, 'Hábito V7', TIME '07:45:00', 20, DATE '2026-12-01', 'ACTIVE', 1)
+                """);
+        database.update("""
+                INSERT INTO "kr0165_migration_probe".habit_schedule (habit_id, effective_from, weekdays_mask, active)
+                VALUES (82, DATE '2026-12-01', 127, TRUE)
+                """);
+        database.update("""
+                INSERT INTO "kr0165_migration_probe".habit_occurrence (id, habit_id, occurrence_date, state)
+                VALUES (83, 82, DATE '2026-12-15', 'MISSED')
+                """);
+        database.update("""
+                INSERT INTO "kr0165_migration_probe".activity_state_change
+                  (occurrence_id, changed_at, previous_state, new_state, reason, details)
+                VALUES (83, TIMESTAMP WITH TIME ZONE '2026-12-15 12:00:00+00', 'PENDING', 'MISSED', 'CANSACO', 'Registro V7')
+                """);
+        Flyway.configure().dataSource(database.getDataSource()).schemas(schema).target("8").load().migrate();
+        Flyway.configure().dataSource(database.getDataSource()).schemas(schema).load().migrate();
+        assertThat(database.queryForObject(
+                "SELECT COUNT(*) FROM \"kr0165_migration_probe\".activity_schedule_change", Integer.class)).isZero();
+        assertThat(database.queryForObject("""
+                SELECT COUNT(*) FROM "kr0165_migration_probe".habit_occurrence o
+                JOIN "kr0165_migration_probe".activity_state_change c ON c.occurrence_id = o.id
+                JOIN "kr0165_migration_probe".habit_schedule s ON s.habit_id = o.habit_id
+                WHERE o.id = 83 AND o.occurrence_date = o.effective_date AND o.schedule_exception = FALSE
+                  AND o.state = 'MISSED' AND c.reason = 'CANSACO' AND c.details = 'Registro V7'
+                  AND s.scheduled_time = TIME '07:45:00' AND s.duration_minutes = 20
+                """, Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void historicoDeProgramacaoSeparaTarefaOcorrenciaESerie() throws Exception {
+        Browser owner = signedIn("agenda.historico");
+        Browser other = signedIn("agenda.outra");
+        Token token = owner.token();
+        var task = owner.send("POST", "/api/tasks", """
+                {"title":"Revisar agenda", "scheduledDate":"2026-12-21","scheduledTime":"08:00","durationMinutes":30}
+                """, token, Browser.JSON);
+        assertThat(task.statusCode()).isEqualTo(201);
+        String taskPath = "/api/tasks/" + read(task).path("id").asLong();
+        String taskEdit = """
+                {"title":"Revisar agenda","scheduledDate":"2026-12-22","scheduledTime":"10:00","durationMinutes":30,
+                 "expectedSchedule":{"date":"2026-12-21","time":"08:00","duration":30},"observation":"  Ajuste de rotina  "}
+                """;
+        assertThat(owner.send("PUT", taskPath, taskEdit, token, Browser.JSON).statusCode()).isEqualTo(200);
+        assertThat(owner.send("PUT", taskPath, taskEdit, token, Browser.JSON).statusCode()).isEqualTo(409);
+        JsonNode taskEvents = read(owner.get(taskPath + "/scheduling/history"));
+        assertThat(taskEvents).hasSize(1);
+        JsonNode taskChange = taskEvents.get(0);
+        assertThat(taskChange.path("scope").asString()).isEqualTo("INDIVIDUAL");
+        assertThat(taskChange.path("changedAt").asString()).isEqualTo("2026-12-21T15:00:00Z");
+        assertThat(taskChange.path("previous").path("date").asString()).isEqualTo("2026-12-21");
+        assertThat(taskChange.path("next").path("time").asString()).startsWith("10:00");
+        assertThat(taskChange.path("observation").asString()).isEqualTo("Ajuste de rotina");
+        assertThat(other.get(taskPath + "/scheduling/history").statusCode()).isEqualTo(404);
+        assertThat(read(owner.get(taskPath + "/history"))).isEmpty();
+
+        long id = createHabit(owner, token, """
+                {"name":"Planejar","startDate":"2026-12-21","frequency":"WEEKLY","weekdays":[1,3],
+                 "scheduledTime":"08:00","durationMinutes":30}
+                """);
+        String habitPath = "/api/habits/" + id;
+        String occurrence = habitPath + "/occurrences/2026-12-21";
+        String single = """
+                {"scope":"ONLY_THIS","selectedDate":"2026-12-21","effectiveDate":"2026-12-22",
+                 "scheduledTime":"09:00","durationMinutes":30}
+                """;
+        assertThat(schedule(owner, token, occurrence, single.replace("2026-12-22", "2026-12-23"))).isEqualTo(409);
+        assertThat(read(owner.get(occurrence + "/scheduling/history"))).isEmpty();
+        assertThat(schedule(owner, token, occurrence, single.replace("\"scope\"", "\"observation\":\"" + "a".repeat(501) + "\",\"scope\"")))
+                .isEqualTo(400);
+        assertThat(schedule(owner, token, occurrence, single)).isEqualTo(204);
+        assertThat(schedule(owner, token, occurrence, single.replace("\"selectedDate\":\"2026-12-21\"", "\"selectedDate\":\"2026-12-22\"")))
+                .isEqualTo(204);
+        JsonNode history = read(owner.get(occurrence + "/scheduling/history"));
+        assertThat(history).hasSize(1);
+        assertThat(history.get(0).path("observation").isNull()).isTrue();
+        assertThat(history.get(0).path("next").path("date").asString()).isEqualTo("2026-12-22");
+        String series = """
+                {"scope":"ALL","selectedDate":"2026-12-22","frequency":"WEEKLY","weekdays":[3,5],
+                 "scheduledTime":"11:00","durationMinutes":20,"confirmed":true,"observation":"Alteração da série"}
+                """;
+        assertThat(schedule(owner, token, occurrence, series)).isEqualTo(204);
+        assertThat(schedule(owner, token, occurrence, series)).isEqualTo(204);
+        assertThat(read(owner.get(occurrence + "/scheduling/history"))).isEqualTo(history);
+        JsonNode recurring = read(owner.get(habitPath + "/scheduling/history"));
+        assertThat(recurring).hasSize(1);
+        assertThat(recurring.get(0).path("scope").asString()).isEqualTo("ALL");
+        assertThat(recurring.get(0).path("observation").asString()).isEqualTo("Alteração da série");
+        assertThat(other.get(occurrence + "/scheduling/history").statusCode()).isEqualTo(404);
+        assertThat(other.get(habitPath + "/scheduling/history").statusCode()).isEqualTo(404);
+    }
+
+    private int schedule(Browser browser, Token token, String path, String payload) throws Exception {
+        return browser.send("PATCH", path + "/scheduling", payload, token, Browser.JSON).statusCode();
     }
 
     private HttpResponse<String> change(Browser browser, Token token, String path, String body) throws Exception {
