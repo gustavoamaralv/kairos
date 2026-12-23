@@ -123,6 +123,14 @@ A migração aditiva `V7` separa o estado atual da atividade do histórico de tr
 - Transições diretas entre estados finais exigem reabertura prévia para `PENDING` (`409 Conflict`). As escritas bloqueiam o titular (`PESSIMISTIC_WRITE` em `Task` ou `Habit`) e validam `expectedState` opcional (`409 Conflict` em corrida concorrente). Datas futuras de hábitos aceitam `CANCELLED` e reabertura para `PENDING`, mantendo bloqueados `DONE` e `MISSED` (`400 Bad Request`).
 - Atividades `CANCELLED` saem dos denominadores de progresso diário, resumo da rotina, `/api/progress` e `streaks`. No dia atual de `/api/progress`, apenas ocorrências com horário futuro ainda em `PENDING` aguardam o horário programado para entrar no denominador `scheduled`; ocorrências marcadas como `DONE` ou `MISSED` são contabilizadas imediatamente.
 
+## Conclusão e pontualidade de tarefas — KR-016.6
+
+A V11 adiciona `task.completed_at` anulável em UTC. A conclusão grava o mesmo instante no estado atual e no histórico, sob o bloqueio da tarefa. Repetir `DONE` preserva o instante. Reabrir limpa o instante atual e conserva o histórico. Tarefas já concluídas na V10 mantêm seu estado com instante desconhecido.
+
+`PATCH /api/tasks/{id}/state` e `PATCH /api/tasks/{id}/completion` exigem `confirmedScheduledDate=AAAA-MM-DD` na query para concluir uma tarefa programada para uma data futura. A data informada deve coincidir com a programação sob bloqueio. Concluir preserva a programação.
+
+A API deriva `punctuality` no fuso configurado por `kairos.timezone`. Antes do início é `EARLY`, do início ao fim inclusive é `ON_TIME` e após o fim é `LATE`. O cálculo usa a data, o horário e a duração da programação vigente e o instante real da conclusão. Sem qualquer um desses dados, a pontualidade fica indisponível.
+
 ## Escopos da programação de hábitos — KR-016.5A
 
 A V8 preenche horário e duração nas vigências de `habit_schedule` com os valores disponíveis na V7. Cada combinação de frequência, dias, horário e duração vale a partir de `effective_from`. As alterações da série preservam as vigências anteriores e os limites de pausa, retomada e arquivamento. No cadastro, o fluxo existente aplica mudanças de programação a partir do dia seguinte para hábitos já iniciados.

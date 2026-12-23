@@ -40,6 +40,7 @@ const hydrationWaterButtons = [...document.querySelectorAll('[data-water-ml]')];
 
 const WEEKDAY_LABELS = { 1: 'Seg', 2: 'Ter', 3: 'Qua', 4: 'Qui', 5: 'Sex', 6: 'Sáb', 7: 'Dom' };
 const STATE_LABELS = { DONE: 'Realizado', PENDING: 'Pendente', MISSED: 'Não realizado', CANCELLED: 'Cancelado', LATE: 'Atrasado' };
+const TASK_PUNCTUALITY_LABELS = { EARLY: 'Antecipada', ON_TIME: 'No prazo', LATE: 'Atrasada' };
 const STATE_CLASSES = { DONE: 'badge-done', PENDING: 'badge-pending', MISSED: 'badge-missed', CANCELLED: 'badge-cancelled', LATE: 'badge-missed' };
 const MISSED_REASONS = {
     SEM_TEMPO: 'Falta de tempo', CANSACO: 'Cansaço ou indisposição', ESQUECIMENTO: 'Esquecimento',
@@ -924,10 +925,18 @@ function activityPath(item, date) {
 }
 
 async function changeActivity(item, date, state, extra = {}) {
-    const updated = await request(activityPath(item, date) + '/state', {
+    const habit = item.habitId != null;
+    let path = activityPath(item, date) + '/state';
+    if (!habit && state === 'DONE' && item.scheduledDate && item.scheduledDate > serverToday) {
+        const scheduledDate = formatFullDate(item.scheduledDate);
+        if (!window.confirm(`Concluir “${item.title}” antecipadamente? A tarefa continua programada para ${scheduledDate}.`)) {
+            return null;
+        }
+        path += '?' + new URLSearchParams({ confirmedScheduledDate: item.scheduledDate });
+    }
+    const updated = await request(path, {
         method: 'PATCH', body: { state, expectedState: item.state, ...extra },
     });
-    const habit = item.habitId != null;
     if (habit) {
         if (calendarMode !== 'day') await loadCalendarPeriod(calendarMode, calendarDate);
         else await loadTodayContext(selectedDate);
@@ -1200,6 +1209,14 @@ function openActivity(item, date, trigger) {
         ['Duração', item.durationMinutes == null ? 'Sem duração' : `${item.durationMinutes} min`],
         ['Estado', plannerStateLabel(habit, state)],
     ];
+    if (!habit && state === 'DONE') {
+        const completedAt = item.completedAt ? new Intl.DateTimeFormat('pt-BR', {
+            timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short',
+        }).format(new Date(item.completedAt)) : 'Data e hora indisponíveis';
+        values.push(['Conclusão real', completedAt]);
+        const punctuality = TASK_PUNCTUALITY_LABELS[item.punctuality];
+        if (punctuality) values.push(['Pontualidade', punctuality]);
+    }
     for (const [label, value] of values) {
         const fact = progressElement('div');
         const detail = progressElement('dd', value);
@@ -1211,6 +1228,7 @@ function openActivity(item, date, trigger) {
     content.append(facts, actions);
     const mutate = (button, operation) => run(button, async () => {
         const message = await operation();
+        if (message == null) return;
         closeActivity();
         notice(message);
     });
@@ -1802,16 +1820,12 @@ function renderTodayTasks({ agenda = true } = {}) {
         const completeBtn = row.querySelector('.compact-complete');
         completeBtn.hidden = task.state !== 'PENDING';
         meta.push(plannerStateLabel(false, plannerState(task)));
+        if (task.punctuality) meta.push(TASK_PUNCTUALITY_LABELS[task.punctuality]);
         row.querySelector('.compact-meta').textContent = meta.join(' · ');
         completeBtn.setAttribute('aria-label', `Concluir ${task.title}`);
         completeBtn.addEventListener('click', () => run(completeBtn, async () => {
-            const updated = await request(`/api/tasks/${task.id}/completion`, {
-                method: 'PATCH', body: { completed: true },
-            });
-            replaceTask(updated);
-            renderTasks();
-            renderTodayTasks();
-            notice('Tarefa concluída.');
+            const message = await changeActivity(task, task.scheduledDate, 'DONE');
+            if (message != null) notice(message);
         }));
         return row;
     }));
@@ -2035,6 +2049,7 @@ function renderTask(task) {
     row.querySelector('h3').textContent = task.title;
     const details = [plannerStateLabel(false, plannerState(task)),
         task.scheduledDate ? formatCompactDate(task.scheduledDate) : 'Sem data'];
+    if (task.punctuality) details.push(TASK_PUNCTUALITY_LABELS[task.punctuality]);
     if (task.scheduledTime) details.push(task.scheduledTime.slice(0, 5));
     if (task.durationMinutes) details.push(`${task.durationMinutes} min`);
     row.querySelector('.task-meta').textContent = details.join(' · ');
@@ -2046,6 +2061,7 @@ function renderTask(task) {
     toggle.setAttribute('aria-label', `${toggle.textContent} ${task.title}`);
     toggle.addEventListener('click', () => run(toggle, async () => {
         const message = await toggleTask(task);
+        if (message == null) return;
         find('tasks-title').focus({ preventScroll: true });
         notice(message);
     }));

@@ -1,5 +1,15 @@
 # Continuidade do KAIROS
 
+## KR-016.6 — Conclusão antecipada e pontualidade de tarefas
+
+- Início na branch `feat/kr0166-task-punctuality`, a partir de `0d7bb8d`, com árvore limpa. Gustavo confirmou o encerramento da sessão anterior, a exclusividade de escrita e o escopo. A implementação e a validação usam dados fictícios.
+- Checkpoint. A V11 e a interface de conclusão estão implementadas. As duas rotas de conclusão exigem confirmação vinculada à data futura e compartilham o mesmo serviço. Os 11 testes JavaScript existentes passaram.
+- Validação. PostgreSQL 17.9 descartável com 25 cenários aprovados após a reexecução dirigida do teste de agenda, ajustado para enviar a confirmação exigida. O ensaio V10 → V11 preservou a programação, o estado e o histórico fictícios e manteve nula a conclusão real desconhecida. O cluster de testes foi encerrado.
+- Prévia em [127.0.0.1:18167](http://127.0.0.1:18167/), com H2 em memória, cookie exclusivo e dados fictícios. Chrome headless validou as três classificações, os dados incompletos e legados, o cancelamento da confirmação e o ciclo de conclusão e reabertura em 1440 e 390 px. Capturas em `target/kr0166/`. Banco e instância pessoal preservados.
+- Em 23/12/2026, Gustavo aprovou a entrega funcional e visual e autorizou commit, integração fast-forward e push para a `main`. A consolidação reaproveita as evidências acima e confere as migrações V1–V10 contra o artefato público V10.
+- Artefato para manutenção em `target/kr0166/build/target/kairos-0.1.0-SNAPSHOT.jar`, SHA-256 `965C31DF3A4DA6E7FBCE68115A65332405CEDEE0C1FA5D754DF205E2D996F91D`. As migrações V1–V10 são idênticas byte a byte às do JAR público V10. A V11 é a única migração nova.
+- Roteiros locais de manutenção em `target/kr0166/private/`, fora do Git. O backup frio com WAL e tablespace externos e o ensaio V10 → V11 passaram em uma fixture fictícia. A manutenção da instância pessoal fica a cargo do operador, conforme `RECUPERACAO.md` nessa pasta.
+
 ## KR-018 — Estabilização e acesso pessoal
 
 - Início na branch `feat/kr0165-habit-scheduling` (HEAD em `2e85373`), preservando integralmente todas as alterações locais da KR-016.5A/B/C (`V8`, `V9`, código-fonte, testes e evidências em `target/kr0165/`). Exclusividade de escrita verificada antes de qualquer edição (ausência de `.git/index.lock` e última modificação anterior às 17h30).

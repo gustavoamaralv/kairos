@@ -6,11 +6,11 @@
 |---|---|
 | Projeto | KAIROS (nome provisório; anteriormente denominado TIKADO) |
 | Desenvolvedor | Gustavo Amaral |
-| Última atualização | 22/12/2026 |
+| Última atualização | 23/12/2026 |
 | Fase atual | Estabilização do MVP web para uso diário exclusivamente local |
-| Atividade atual | KR-018 — Estabilização e acesso pessoal (consolidada com KR-016.5A/B/C) |
-| Etapa atual | Consolidada e publicada na `main`; atualização da instância pessoal pronta para execução pelo operador |
-| Situação | `KR-018` e `KR-016.5A/B/C` (`V8`, `V9` e `V10`) consolidadas na `main`. Revisão direcionada de segurança, privacidade e hashes concluída (`JAR SHA-256: 4ED0001071B80BAF96C9621F89135B8DE585019DD74DC2E9F0EFA786953B2BA5`, preservando `V1`–`V7` idênticas ao JAR pessoal). Roteiros privados de configuração SMTP, ensaio `V7 -> V10` e atualização pessoal validados em fixture fictícia e disponíveis via `.\kairos.cmd`. Banco pessoal preservado sem manutenção nesta sessão. [Evidências](HANDOFF.md#kr-018--estabilização-e-acesso-pessoal) |
+| Atividade atual | KR-016.6 — Conclusão antecipada e pontualidade de tarefas |
+| Etapa atual | Aprovação funcional e visual registrada em 23/12/2026. Manutenção pessoal a cargo do operador. |
+| Situação | A `V11` foi aprovada na branch `feat/kr0166-task-punctuality`, baseada em `0d7bb8d`. Banco e instância pessoal preservados. [Evidências](HANDOFF.md#kr-0166--conclusão-antecipada-e-pontualidade-de-tarefas) |
 
 ## 2. Ambiente de desenvolvimento
 
@@ -30,6 +30,10 @@
 | Codificação do PROJECT_STATUS.md | UTF-8 verificada |
 
 ## 3. Histórico de atividades
+
+### KR-016.6 — Conclusão antecipada e pontualidade de tarefas
+
+- Confirmação explícita para tarefas de datas futuras, registro do instante real e pontualidade derivada do intervalo programado. A reabertura limpa a conclusão atual e mantém o histórico. Gustavo aprovou a prévia isolada. [Evidências](HANDOFF.md#kr-0166--conclusão-antecipada-e-pontualidade-de-tarefas)
 
 ### KR-018 — Estabilização e acesso pessoal
 
@@ -439,13 +443,14 @@ Não foi necessário modificar a codificação desse arquivo.
 
 ## 11. Próxima atividade
 
-1. Validação funcional e aprovação da `KR-018` (junto às alterações preservadas da `KR-016.5A/B/C`) por Gustavo na prévia local (`http://127.0.0.1:18180/`), seguida de configuração privada do SMTP e atualização autorizada da instância pessoal (`V7 -> V10` com backup frio verificado).
-2. Novas implementações permanecem suspensas até a consolidação da estabilização local. Ficam registradas no [roadmap](ROADMAP.md) como funcionalidades futuras:
+1. Manutenção privada da `KR-016.6` pelo operador, com backup frio e ensaio isolado V10 → V11.
+2. Validação funcional e aprovação da `KR-018` (junto às alterações preservadas da `KR-016.5A/B/C`), seguida de configuração privada do SMTP e atualização autorizada da instância pessoal (`V7 -> V10` com backup frio verificado).
+3. Ficam registradas no [roadmap](ROADMAP.md) como funcionalidades futuras:
    - Acompanhamento e gerenciamento de tarefas e hábitos.
    - Heatmaps mensais e anuais de consistência.
    - Insights por categoria, recordes, dificuldades e correlações com humor e energia.
    - Diário rápido e revisão diária/semanal com ajustes de metas.
-   - Entregas anteriores planejadas (`KR-016.6` e `KR-017`) preservadas no roadmap; `KR-015` (hospedagem) segue suspensa.
+   - `KR-017` (Insights). A `KR-015` (hospedagem) segue suspensa.
 
 ## 12. Manutenção deste documento
 

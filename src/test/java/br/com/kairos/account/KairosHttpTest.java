@@ -105,7 +105,9 @@ class KairosHttpTest {
             assertThat(owner.send("PUT", path, body, token, Browser.JSON).statusCode()).isEqualTo(200);
             assertThat(read(owner.get(path)).path("scheduledDate").asString()).isEqualTo(date);
         }
-        var completed = owner.send("PATCH", path + "/completion", "{\"completed\":true}", token, Browser.JSON);
+        var completed = owner.send("PATCH", path + "/completion?confirmedScheduledDate=2028-03-01",
+                "{\"completed\":true}", token, Browser.JSON);
+        assertThat(completed.statusCode()).isEqualTo(200);
         assertThat(read(completed).path("scheduledDate").asString()).isEqualTo("2028-03-01");
         assertThat(signedIn("teste.beta").get(path).statusCode()).isEqualTo(404);
         assertThat(read(owner.send("PUT", path, TASK, token, Browser.JSON)).path("scheduledDate").isNull()).isTrue();

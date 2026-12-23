@@ -10,6 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import static br.com.kairos.activity.ActivityHistory.Subject.TASK;
@@ -21,30 +24,32 @@ class TaskService {
     private final ActivityHistory history;
 
     private final ScheduleHistory scheduling;
+    private final Clock clock;
 
-    TaskService(TaskRepository tasks, ActivityHistory history, ScheduleHistory scheduling) {
+    TaskService(TaskRepository tasks, ActivityHistory history, ScheduleHistory scheduling, Clock clock) {
         this.tasks = tasks;
         this.history = history;
         this.scheduling = scheduling;
+        this.clock = clock;
     }
 
     List<TaskView> list(long ownerId) {
-        return tasks.findAllByOwnerIdOrderByIdDesc(ownerId).stream().map(Task::view).toList();
+        return tasks.findAllByOwnerIdOrderByIdDesc(ownerId).stream().map(this::view).toList();
     }
 
     TaskView find(long ownerId, long id) {
-        return ownedTask(ownerId, id).view();
+        return view(ownedTask(ownerId, id));
     }
 
     @Transactional
     TaskView create(long ownerId, TaskInput input) {
-        return tasks.save(new Task(ownerId, input)).view();
+        return view(tasks.save(new Task(ownerId, input)));
     }
 
     @Transactional
     TaskView update(long ownerId, long id, TaskInput input) {
         Task task = tasks.findLockedByIdAndOwnerId(id, ownerId).orElseThrow(TaskService::missingTask);
-        TaskView current = task.view();
+        TaskView current = view(task);
         Programming previous = new Programming(current.scheduledDate(), current.scheduledTime(), current.durationMinutes(), null);
         if (input.expectedSchedule() != null && !input.expectedSchedule().equals(previous)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A programação da tarefa mudou. Atualize e tente novamente.");
@@ -53,22 +58,33 @@ class TaskService {
         scheduling.record(ScheduleHistory.Subject.TASK, id, ScheduleHistory.Scope.INDIVIDUAL, previous,
                 new Programming(input.scheduledDate(), input.scheduledTime(), input.durationMinutes(), null),
                 input.observation());
-        return task.view();
+        return view(task);
     }
 
     @Transactional
-    TaskView setCompleted(long ownerId, long id, boolean completed) {
+    TaskView setCompleted(long ownerId, long id, boolean completed, LocalDate confirmedScheduledDate) {
         return changeState(ownerId, id, new StateChange(completed ? ActivityState.DONE : ActivityState.PENDING,
-                null, null, null));
+                null, null, null), confirmedScheduledDate);
     }
 
     @Transactional
-    TaskView changeState(long ownerId, long id, StateChange change) {
+    TaskView changeState(long ownerId, long id, StateChange change, LocalDate confirmedScheduledDate) {
         Task task = tasks.findLockedByIdAndOwnerId(id, ownerId).orElseThrow(TaskService::missingTask);
         change.validateFrom(task.state());
-        history.record(TASK, id, task.state(), change);
-        task.changeState(change.state());
-        return task.view();
+        var changedAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        var scheduledDate = task.scheduledDate();
+        if (task.state() != ActivityState.DONE && change.state() == ActivityState.DONE && scheduledDate != null
+                && scheduledDate.isAfter(LocalDate.ofInstant(changedAt, clock.getZone()))
+                && !scheduledDate.equals(confirmedScheduledDate)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Confirme a conclusão para a data programada atual.");
+        }
+        history.record(TASK, id, task.state(), change, changedAt);
+        task.changeState(change.state(), changedAt);
+        return view(task);
+    }
+
+    private TaskView view(Task task) {
+        return task.view(clock.getZone());
     }
 
     List<ActivityHistory.Entry> history(long ownerId, long id) {

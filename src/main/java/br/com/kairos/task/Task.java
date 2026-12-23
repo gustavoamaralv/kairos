@@ -11,8 +11,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 
 @Entity
 @Table(name = "task")
@@ -36,6 +38,8 @@ class Task {
 
     @Column(nullable = false)
     private boolean completed;
+
+    private Instant completedAt;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
@@ -64,12 +68,35 @@ class Task {
         return state;
     }
 
-    void changeState(ActivityState state) {
+    void changeState(ActivityState state, Instant changedAt) {
+        if (this.state == state) {
+            return;
+        }
         this.state = state;
         completed = state == ActivityState.DONE;
+        completedAt = completed ? changedAt : null;
     }
 
-    TaskView view() {
-        return new TaskView(id, title, notes, scheduledDate, scheduledTime, durationMinutes, completed, state);
+    LocalDate scheduledDate() {
+        return scheduledDate;
+    }
+
+    TaskView view(ZoneId zone) {
+        return new TaskView(id, title, notes, scheduledDate, scheduledTime, durationMinutes, completed, state,
+                completedAt, punctuality(zone));
+    }
+
+    private TaskView.Punctuality punctuality(ZoneId zone) {
+        if (completedAt == null || scheduledDate == null || scheduledTime == null || durationMinutes == null) {
+            return null;
+        }
+        var start = scheduledDate.atTime(scheduledTime).atZone(zone);
+        if (completedAt.isBefore(start.toInstant())) {
+            return TaskView.Punctuality.EARLY;
+        }
+        if (completedAt.isAfter(start.plusMinutes(durationMinutes).toInstant())) {
+            return TaskView.Punctuality.LATE;
+        }
+        return TaskView.Punctuality.ON_TIME;
     }
 }

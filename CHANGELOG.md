@@ -4,6 +4,8 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+- KR-016.6 exige confirmação para concluir tarefas de datas futuras. A V11 registra o instante da conclusão e permite exibir a pontualidade quando a programação está completa. A reabertura limpa a conclusão atual e mantém o histórico.
+
 ### KR-018 — Estabilização e acesso pessoal
 
 - Migração aditiva `V10__email_registration_and_verification.sql` com ampliação de `kairos_user.username` para `VARCHAR(254)`, coluna `email` única (anulável para contas legadas), `email_verified` (`DEFAULT TRUE`) e controle transacional do código de confirmação.

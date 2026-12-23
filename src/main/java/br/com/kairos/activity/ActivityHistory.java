@@ -40,6 +40,10 @@ public class ActivityHistory {
     }
 
     public void record(Subject subject, long id, ActivityState previous, StateChange change) {
+        record(subject, id, previous, change, clock.instant());
+    }
+
+    public void record(Subject subject, long id, ActivityState previous, StateChange change, Instant changedAt) {
         if (previous == change.state()) {
             if (previous != ActivityState.MISSED) {
                 return;
@@ -54,7 +58,7 @@ public class ActivityHistory {
                 VALUES (:id, :at, :previous, :state, :reason, :details)
                 """)
                 .param("id", id)
-                .param("at", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
+                .param("at", OffsetDateTime.ofInstant(changedAt, ZoneOffset.UTC))
                 .param("previous", previous.name())
                 .param("state", change.state().name())
                 .param("reason", change.reason() == null ? null : change.reason().name())

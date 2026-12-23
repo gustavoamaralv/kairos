@@ -28,6 +28,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -572,6 +573,84 @@ class HabitRoutineHttpTest {
         assertThat(events.get(2).path("changedAt").asString()).isEqualTo("2026-12-21T15:01:00Z");
         assertThat(events.get(3).path("reason").isNull()).isTrue();
         assertThat(events.get(3).path("details").isNull()).isTrue();
+    }
+
+    @Test
+    void conclusaoDeTarefaValidaConfirmacaoELimitesDaProgramacao() throws Exception {
+        Browser owner = signedIn("habito.estados");
+        Token token = owner.token();
+        String path = createTaskForCompletion(owner, token, """
+                {"title":"Tarefa futura fictícia","scheduledDate":"2026-12-22",
+                 "scheduledTime":"23:50","durationMinutes":20}
+                """);
+        String done = "{\"state\":\"DONE\"}";
+        String completion = "{\"completed\":true}";
+
+        assertThat(change(owner, token, path, done).statusCode()).isEqualTo(409);
+        assertThat(owner.send("PATCH", path + "/completion", completion, token, Browser.JSON).statusCode()).isEqualTo(409);
+        assertThat(owner.send("PATCH", path + "/state?confirmedScheduledDate=2026-12-23", done, token, Browser.JSON)
+                .statusCode()).isEqualTo(409);
+        assertThat(read(owner.get(path + "/history"))).isEmpty();
+
+        String confirmed = path + "/completion?confirmedScheduledDate=2026-12-22";
+        var response = owner.send("PATCH", confirmed, completion, token, Browser.JSON);
+        assertThat(response.statusCode()).isEqualTo(200);
+        var early = read(response);
+        assertThat(early.path("scheduledDate").asString()).isEqualTo("2026-12-22");
+        assertThat(early.path("scheduledTime").asString()).startsWith("23:50");
+        assertThat(early.path("durationMinutes").asInt()).isEqualTo(20);
+        assertThat(early.path("completedAt").asString()).isEqualTo("2026-12-21T15:00:00Z");
+        assertThat(early.path("punctuality").asString()).isEqualTo("EARLY");
+
+        clock.set(Instant.parse("2026-12-23T02:50:00Z"));
+        assertThat(read(change(owner, token, path, done)).path("completedAt")).isEqualTo(early.path("completedAt"));
+        assertThat(read(owner.get(path + "/history"))).hasSize(1);
+        assertThat(read(change(owner, token, path, "{\"state\":\"PENDING\"}")).path("completedAt").isNull()).isTrue();
+        assertThat(read(change(owner, token, path, done)).path("punctuality").asString()).isEqualTo("ON_TIME");
+
+        clock.set(Instant.parse("2026-12-23T03:10:00Z"));
+        change(owner, token, path, "{\"state\":\"PENDING\"}");
+        assertThat(read(change(owner, token, path, done)).path("punctuality").asString()).isEqualTo("ON_TIME");
+        clock.set(clock.instant().plusSeconds(1));
+        change(owner, token, path, "{\"state\":\"PENDING\"}");
+        var late = read(change(owner, token, path, done));
+        assertThat(late.path("punctuality").asString()).isEqualTo("LATE");
+        assertThat(late.path("completedAt").asString()).isEqualTo("2026-12-23T03:10:01Z");
+        assertThat(read(owner.get(path))).isEqualTo(late);
+        var history = read(owner.get(path + "/history"));
+        assertThat(history).hasSize(7);
+        assertThat(history.get(0).path("changedAt")).isEqualTo(late.path("completedAt"));
+    }
+
+    @Test
+    void conclusaoDeTarefaComDadosIncompletosOuLegadosNaoInventaPontualidade() throws Exception {
+        Browser owner = signedIn("habito.estados");
+        Token token = owner.token();
+        for (String body : List.of(
+                "{\"title\":\"Sem horário\",\"scheduledDate\":\"2026-12-21\"}",
+                "{\"title\":\"Sem duração\",\"scheduledDate\":\"2026-12-21\",\"scheduledTime\":\"11:00\"}",
+                "{\"title\":\"Sem data\",\"scheduledTime\":\"11:00\",\"durationMinutes\":30}")) {
+            var done = read(change(owner, token, createTaskForCompletion(owner, token, body), "{\"state\":\"DONE\"}"));
+            assertThat(done.path("completedAt").asString()).isEqualTo("2026-12-21T15:00:00Z");
+            assertThat(done.path("punctuality").isNull()).isTrue();
+        }
+
+        String legacy = createTaskForCompletion(owner, token, """
+                {"title":"Conclusão legada","scheduledDate":"2026-12-21","scheduledTime":"11:00","durationMinutes":30}
+                """);
+        database.update("UPDATE task SET state = 'DONE', completed = true WHERE id = ?",
+                Long.parseLong(legacy.substring(legacy.lastIndexOf('/') + 1)));
+        var unchanged = read(change(owner, token, legacy, "{\"state\":\"DONE\"}"));
+        assertThat(unchanged.path("state").asString()).isEqualTo("DONE");
+        assertThat(unchanged.path("completedAt").isNull()).isTrue();
+        assertThat(unchanged.path("punctuality").isNull()).isTrue();
+        assertThat(read(owner.get(legacy + "/history"))).isEmpty();
+    }
+
+    private String createTaskForCompletion(Browser owner, Token token, String body) throws Exception {
+        var response = owner.send("POST", "/api/tasks", body, token, Browser.JSON);
+        assertThat(response.statusCode()).isEqualTo(201);
+        return response.headers().firstValue("Location").orElseThrow();
     }
 
     @Test

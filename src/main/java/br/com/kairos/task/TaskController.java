@@ -6,6 +6,7 @@ import br.com.kairos.activity.StateChange;
 import br.com.kairos.activity.ScheduleHistory;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -16,9 +17,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -54,8 +57,10 @@ class TaskController {
 
     @PatchMapping("/{id}/completion")
     TaskView setCompleted(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id,
-                          @Valid @RequestBody Completion input) {
-        return tasks.setCompleted(user.accountId(), id, input.completed());
+                          @Valid @RequestBody Completion input,
+                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                          LocalDate confirmedScheduledDate) {
+        return tasks.setCompleted(user.accountId(), id, input.completed(), confirmedScheduledDate);
     }
 
     @DeleteMapping("/{id}")
@@ -66,8 +71,10 @@ class TaskController {
 
     @PatchMapping("/{id}/state")
     TaskView changeState(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id,
-                         @Valid @RequestBody StateChange input) {
-        return tasks.changeState(user.accountId(), id, input);
+                         @Valid @RequestBody StateChange input,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                         LocalDate confirmedScheduledDate) {
+        return tasks.changeState(user.accountId(), id, input, confirmedScheduledDate);
     }
 
     @GetMapping("/{id}/history")
