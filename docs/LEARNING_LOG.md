@@ -177,6 +177,31 @@ Conceitos e práticas envolvidos:
 - Governança documental e rastreabilidade: preservação de identificadores históricos (`TK-000` a `TK-008`) e hashes de commits anteriores, adotando novo prefixo (`KR`) apenas para atividades futuras.
 - Alinhamento entre repositório remoto no GitHub (`gustavoamaralv/kairos`), URL do remoto `origin` (`git remote set-url`), diretório local do projeto e estrutura reconhecida na IDE.
 
+## 2.1. Evolução do MVP Web (KR-009 a KR-020)
+
+A partir da `KR-009.1`, Gustavo Amaral passou a conduzir visão do produto, requisitos, regras de negócio, aprovações visuais e decisões arquiteturais com apoio de agentes de IA para implementação e testes. Os registros abaixo resumem os conceitos e práticas aplicados no código (sem presumir domínio individual sem avaliação formal).
+
+### Principais marcos aplicados (`V1` a `V14`)
+
+- **KR-009 / KR-010 (`V1`–`V2`):** API REST em Spring Boot 4.2.1 + Java 21, persistência PostgreSQL com Flyway, autenticação por sessão/CSRF, BCrypt custo 12, rate limit, CRUD de tarefas e linha do tempo de recorrência para hábitos (`habit_schedule` e `habit_occurrence`).
+- **KR-011 / KR-012 (`V3`–`V4`):** metas quantitativas, hidratação, exercícios físicos vinculados a metas compatíveis em transação única, painel de progresso, sequências (`streaks`) e anotações de dificuldades.
+- **KR-013 / KR-014 (`V5`–`V6`):** tema escuro responsivo, revisão de segurança e qualidade, integridade de vínculos, validação em PostgreSQL descartável e perfil `hosting` preparado para TLS.
+- **KR-016 (`V7`–`V9`, `V11`):** agenda híbrida e calendário Dia/Semana/Mês, estados explícitos (`PENDING`, `DONE`, `MISSED`, `CANCELLED`), motivos estruturados e histórico auditável (`activity_state_change` e `activity_schedule_change`), escopos de edição de hábitos, arraste na agenda e pontualidade de tarefas (`completed_at`).
+- **KR-018 (`V10`):** cadastro por e-mail único com código de verificação de 6 dígitos (validade de 10 min, até 5 tentativas, cooldown de 60s), cliente SMTP TLS 1.2/1.3 nativo em JDK 21 e segredos protegidos fora do Git via DPAPI.
+- **KR-019.1 (`V12`):** módulo **Minha Rotina** como tela inicial após login, cadastro unificado reutilizando `Task` e `Habit`, categorias/observações em tarefas, exclusão persistente de ocorrências (`deleted = true`) e progresso por categoria.
+- **KR-017 e KR-020 (`V13`–`V14`, `main` em `e2780ef`):**
+  - Correção de bugs em **Insights** (atividades `MISSED` hoje antes do horário programado, tarefas sem data agendada, mensagem de motivos e proteção defensiva em `ActivityHistory`).
+  - Módulo **Diário** (`br.com.kairos.journal`: check-in de humor/energia 1–5 e revisão semanal), **Heatmap** mensal/anual (`/api/insights/heatmap`), recordes, categorias e correlação humor/energia.
+  - **Recuperação de senha** por código de 6 dígitos no e-mail (`/api/auth/forgot-password` e `/api/auth/reset-password`).
+  - **Treinos programados** integrados à Minha Rotina (`WorkoutPlan*`, `/api/workouts`), conclusão antecipada também para **hábitos**, botões `+50/+100/+250/+500 ml`, recorrência/janela de tempo em tarefas e redesign visual de **Metas**, **Progresso**, **Exercícios** e **Insights** (4 abas, Heatmap preservado).
+
+### Práticas de engenharia reforçadas
+
+- Diagnóstico real de operação local (identificação de PostgreSQL encerrado abruptamente via logs `postgres.log`/`web.log` e reinício seguro com `pg_ctl.exe`).
+- Migrações Flyway aditivas e versionadas (`V1`–`V14`) preservando dados pessoais reais.
+- Fluxo de prévia visual antes de implementar mudanças de UI e revisão de documentação viva antes de retomar em outro agente (ex.: Claude Code).
+- Testes automatizados de integração HTTP (`TrackingHttpTest`, `RoutineKr0191HttpTest` etc.) e validação offline com Maven (`.\mvnw.cmd -o test`).
+
 ## 3. Próximos conhecimentos
 
 - Variáveis e tipos de dados.
