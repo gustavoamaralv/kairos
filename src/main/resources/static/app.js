@@ -993,7 +993,11 @@ async function changeActivity(item, date, state, extra = {}) {
         else await loadTodayContext(selectedDate);
         if (historyHabitId === item.habitId) await loadHistory(item.habitId);
     } else {
-        replaceTask(updated);
+        if (updated.recurrenceFrequency && updated.recurrenceFrequency !== 'ONCE') {
+            tasks = await request('/api/tasks');
+        } else {
+            replaceTask(updated);
+        }
         renderTasks();
         renderTodayTasks();
         if (typeof renderMyRoutine === 'function') renderMyRoutine();
@@ -2524,7 +2528,14 @@ function resetTaskEditor() {
 
 function editTask(task) {
     editingTaskId = task.id;
-    if (find('task-recurrence-wrap')) find('task-recurrence-wrap').hidden = true;
+    if (find('task-recurrence-wrap')) find('task-recurrence-wrap').hidden = false;
+    const rec = task.recurrenceFrequency || 'ONCE';
+    if (find('task-recurrence')) find('task-recurrence').value = rec;
+    document.querySelectorAll('[data-task-rec]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.taskRec === rec)));
+    if (find('task-weekdays-group')) find('task-weekdays-group').hidden = rec !== 'WEEKLY';
+    document.querySelectorAll('input[name="task-weekday"]').forEach((box) => {
+        box.checked = (task.recurrenceWeekdays ?? []).includes(Number(box.value));
+    });
     find('task-title').value = task.title;
     if (find('task-category')) find('task-category').value = task.category ?? '';
     find('task-notes').value = task.notes ?? '';
@@ -3706,7 +3717,14 @@ todayWaterButtons.forEach((button) => button.addEventListener('click', () => run
 taskForm.addEventListener('submit', (event) => {
     event.preventDefault();
     if (busy) return;
-    const recurrence = editingTaskId === null ? (find('task-recurrence')?.value || 'ONCE') : 'ONCE';
+    const recurrence = find('task-recurrence')?.value || 'ONCE';
+    const recurrenceWeekdays = recurrence === 'WEEKLY'
+        ? [...document.querySelectorAll('input[name="task-weekday"]:checked')].map((b) => Number(b.value))
+        : [];
+    if (recurrence === 'WEEKLY' && !recurrenceWeekdays.length) {
+        notice('Selecione pelo menos um dia da semana para a recorrência.', true);
+        return;
+    }
     const timeMode = document.querySelector('[data-task-time-mode][aria-pressed="true"]')?.dataset.taskTimeMode || 'fixed';
     let scheduledTime = find('task-time').value || null;
     let durationMinutes = find('task-duration').value ? find('task-duration').valueAsNumber : null;
@@ -3722,42 +3740,15 @@ taskForm.addEventListener('submit', (event) => {
         durationMinutes = calc.durationMinutes;
     }
 
-    if (recurrence !== 'ONCE' && editingTaskId === null) {
-        const weekdays = recurrence === 'WEEKLY'
-            ? [...document.querySelectorAll('input[name="task-weekday"]:checked')].map((b) => Number(b.value))
-            : [];
-        if (recurrence === 'WEEKLY' && !weekdays.length) {
-            notice('Selecione pelo menos um dia da semana para a recorrência.', true);
-            return;
-        }
-        run(find('save-task'), async () => {
-            await request('/api/habits', {
-                method: 'POST',
-                body: {
-                    name: find('task-title').value.trim(),
-                    category: find('task-category')?.value.trim() || null,
-                    description: find('task-notes').value || null,
-                    scheduledTime,
-                    durationMinutes,
-                    startDate: find('task-date').value || serverToday,
-                    frequency: recurrence,
-                    weekdays,
-                },
-            });
-            resetTaskEditor();
-            await loadTodayContext(selectedDate);
-            notice('Atividade recorrente criada e adicionada à sua rotina.');
-        });
-        return;
-    }
-
     const body = {
         title: find('task-title').value.trim(),
         category: find('task-category')?.value.trim() || null,
         notes: find('task-notes').value,
-        scheduledDate: find('task-date').value || null,
+        scheduledDate: find('task-date').value || (recurrence !== 'ONCE' ? serverToday : null),
         scheduledTime,
         durationMinutes,
+        recurrenceFrequency: recurrence,
+        recurrenceWeekdays,
     };
     const id = editingTaskId;
     const existing = tasks.find(item => item.id === id);
@@ -4514,6 +4505,12 @@ function renderMyRoutineRow(item, date, isFuture) {
     const isEarlyDone = state === 'DONE' && (item.punctuality === 'EARLY' || item.completedEarly === true);
     if (isEarlyDone) {
         titleLine.append(progressElement('span', 'Concluída antecipadamente', 'badge badge-early'));
+    }
+    if (!isHabit && item.recurrenceFrequency && item.recurrenceFrequency !== 'ONCE') {
+        const recText = item.recurrenceFrequency === 'DAILY'
+            ? 'Diária'
+            : (item.recurrenceWeekdays ?? []).map((d) => WEEKDAY_LABELS[d]).join(', ');
+        if (recText) titleLine.append(progressElement('span', recText, 'badge badge-routine'));
     }
     if (item.category) {
         titleLine.append(progressElement('span', item.category, 'my-routine-category'));

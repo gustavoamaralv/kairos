@@ -27,6 +27,8 @@ interface TaskRepository extends JpaRepository<Task, Long> {
 
     Optional<Task> findByIdAndOwnerId(long id, long ownerId);
 
+    boolean existsByOwnerIdAndRecurrenceSeriesIdAndScheduledDate(long ownerId, long recurrenceSeriesId, LocalDate scheduledDate);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Task> findLockedByIdAndOwnerId(long id, long ownerId);
 }

@@ -4,6 +4,11 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-022 — Recorrência nativa em tarefas (`V16`) e precisão dos lembretes
+
+- **Migração aditiva `V16__task_recurrence.sql`:** adiciona `recurrence_frequency` (`ONCE`, `DAILY`, `WEEKLY`), `recurrence_weekdays` e `recurrence_series_id` diretamente em `task`. Ao concluir (`DONE`) ou marcar como não realizada (`MISSED`) uma tarefa recorrente, o backend gera automaticamente a próxima ocorrência na próxima data válida da série sem duplicar.
+- **Lembretes:** corrigido arredondamento para cima (`(seconds + 59) / 60`) no cálculo de minutos restantes em `ReminderService`, exibindo corretamente `5 min` quando faltam entre `4m01s` e `5m00s`.
+
 ### KR-021 — Módulo de Lembretes configuráveis e Notificações fora da aba (`V15`)
 
 - **Migração aditiva `V15__reminders.sql` (`br.com.kairos.reminder`):** tabelas `activity_reminder` (antecedência configurável de `5`, `10` ou `60` minutos antes do horário programado para tarefas e hábitos, com chave única por titular e atividade) e `reminder_preferences` (`browser_notifications` e `sound_enabled`).

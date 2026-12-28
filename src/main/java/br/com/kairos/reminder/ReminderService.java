@@ -256,7 +256,8 @@ public class ReminderService {
         ZonedDateTime triggerAt = scheduledAt.minusMinutes(reminder.minutesBefore());
         // Dispara se agora está entre [triggerAt, scheduledAt + 1 min]
         if (!now.isBefore(triggerAt) && !now.isAfter(scheduledAt.plusMinutes(1))) {
-            long remaining = Math.max(0, Duration.between(now, scheduledAt).toMinutes());
+            long seconds = Duration.between(now, scheduledAt).getSeconds();
+            long remaining = seconds <= 0 ? 0 : (seconds + 59) / 60;
             String key = reminder.id() + ":" + date + ":" + time + ":" + reminder.minutesBefore();
             due.add(new DueReminder(reminder.id(), kind, targetId, title, category,
                     date, time, reminder.minutesBefore(), remaining, key));

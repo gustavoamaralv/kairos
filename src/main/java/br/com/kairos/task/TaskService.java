@@ -54,7 +54,11 @@ public class TaskService {
 
     @Transactional
     public TaskView create(long ownerId, TaskInput input) {
-        return view(tasks.save(new Task(ownerId, input)));
+        Task saved = tasks.save(new Task(ownerId, input));
+        if (saved.isRecurring() && saved.recurrenceSeriesId() == null) {
+            saved.assignSeriesId(saved.id());
+        }
+        return view(saved);
     }
 
     @Transactional
@@ -94,6 +98,17 @@ public class TaskService {
         task.changeState(change.state(), changedAt);
         if (change.state() == ActivityState.MISSED && (previousState == ActivityState.MISSED || change.details() != null)) {
             task.updateObservation(change.details());
+        }
+        if (task.isRecurring() && previousState == ActivityState.PENDING
+                && (change.state() == ActivityState.DONE || change.state() == ActivityState.MISSED)) {
+            long seriesId = task.recurrenceSeriesId() != null ? task.recurrenceSeriesId() : task.id();
+            if (task.recurrenceSeriesId() == null) {
+                task.assignSeriesId(seriesId);
+            }
+            LocalDate nextDate = task.nextScheduledDate(LocalDate.ofInstant(changedAt, clock.getZone()));
+            if (nextDate != null && !tasks.existsByOwnerIdAndRecurrenceSeriesIdAndScheduledDate(ownerId, seriesId, nextDate)) {
+                tasks.save(Task.nextOccurrence(task, nextDate));
+            }
         }
         return view(task);
     }

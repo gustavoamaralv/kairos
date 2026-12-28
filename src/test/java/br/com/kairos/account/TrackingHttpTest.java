@@ -1126,6 +1126,54 @@ class TrackingHttpTest {
                 .isEqualTo(204);
     }
 
+    @Test
+    void recorrenciaNativaEmTarefasGeraProximaOcorrenciaSemDuplicar() throws Exception {
+        Browser owner = signedIn("journal.owner");
+        Token token = owner.token();
+
+        // 2026-12-21 é segunda-feira (1). Cria tarefa recorrente Seg/Qua (1,3).
+        var created = owner.send("POST", "/api/tasks", """
+                {"title":"Enviar relatório","category":"Trabalho","scheduledDate":"2026-12-21","scheduledTime":"09:00",
+                 "durationMinutes":30,"recurrenceFrequency":"WEEKLY","recurrenceWeekdays":[1,3]}
+                """, token, Browser.JSON);
+        assertThat(created.statusCode()).isEqualTo(201);
+        JsonNode taskNode = read(created);
+        long firstId = taskNode.path("id").asLong();
+        assertThat(taskNode.path("recurrenceFrequency").asString()).isEqualTo("WEEKLY");
+        assertThat(taskNode.path("recurrenceSeriesId").asLong()).isEqualTo(firstId);
+
+        // Concluir a tarefa de segunda (21/12) gera automaticamente a próxima ocorrência na quarta (23/12).
+        assertThat(owner.send("PATCH", "/api/tasks/" + firstId + "/state",
+                "{\"state\":\"DONE\"}", token, Browser.JSON).statusCode()).isEqualTo(200);
+
+        JsonNode list = read(owner.get("/api/tasks"));
+        int generated = 0;
+        for (JsonNode t : list) {
+            if ("Enviar relatório".equals(t.path("title").asString())
+                    && "2026-12-23".equals(t.path("scheduledDate").asString())
+                    && "PENDING".equals(t.path("state").asString())) {
+                assertThat(t.path("recurrenceSeriesId").asLong()).isEqualTo(firstId);
+                generated++;
+            }
+        }
+        assertThat(generated).isEqualTo(1);
+
+        // Reabrir e concluir de novo NÃO duplica a ocorrência de 23/12.
+        assertThat(owner.send("PATCH", "/api/tasks/" + firstId + "/state",
+                "{\"state\":\"PENDING\"}", token, Browser.JSON).statusCode()).isEqualTo(200);
+        assertThat(owner.send("PATCH", "/api/tasks/" + firstId + "/state",
+                "{\"state\":\"DONE\"}", token, Browser.JSON).statusCode()).isEqualTo(200);
+
+        int afterRetry = 0;
+        for (JsonNode t : read(owner.get("/api/tasks"))) {
+            if ("Enviar relatório".equals(t.path("title").asString())
+                    && "2026-12-23".equals(t.path("scheduledDate").asString())) {
+                afterRetry++;
+            }
+        }
+        assertThat(afterRetry).isEqualTo(1);
+    }
+
     private String insightsTask(Browser owner, Token token, String title, String date, String time) throws Exception {
         var response = owner.send("POST", "/api/tasks", """
                 {"title":"%s","scheduledDate":"%s","scheduledTime":"%s","durationMinutes":30}
