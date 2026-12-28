@@ -48,8 +48,8 @@ public class ActivityHistory {
             if (previous != ActivityState.MISSED) {
                 return;
             }
-            var latest = entries(subject, id, " FETCH FIRST 1 ROW ONLY").optional().orElseThrow();
-            if (change.reason() == latest.reason() && Objects.equals(change.details(), latest.details())) {
+            var latest = entries(subject, id, " FETCH FIRST 1 ROW ONLY").optional().orElse(null);
+            if (latest != null && change.reason() == latest.reason() && Objects.equals(change.details(), latest.details())) {
                 return;
             }
         }

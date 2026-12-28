@@ -70,6 +70,14 @@ class TrackingHttpTest {
         accounts.provision("progress.empty", PASSWORD);
         accounts.provision("reflection.owner", PASSWORD);
         accounts.provision("quality.owner", PASSWORD);
+        accounts.provision("insights.owner", PASSWORD);
+        accounts.provision("insights.empty", PASSWORD);
+        accounts.provision("insights.analysis", PASSWORD);
+        accounts.provision("insights.analysis.empty", PASSWORD);
+        accounts.provision("insights.suggest", PASSWORD);
+        accounts.provision("insights.suggest.few", PASSWORD);
+        accounts.provision("journal.owner", PASSWORD);
+        accounts.provision("journal.other", PASSWORD);
     }
 
     @BeforeEach
@@ -739,6 +747,326 @@ class TrackingHttpTest {
             assertThat(day.path("exercise").path("sessions").asInt()).isZero();
         }
         assertThat(read(other.get("/api/routine/upcoming"))).isEmpty();
+    }
+
+    @Test
+    void insightsConsolidaResultadosConhecidosESeparaContas() throws Exception {
+        assertThat(new Browser().get("/api/insights").statusCode()).isEqualTo(401);
+        Browser owner = signedIn("insights.owner");
+        Token token = owner.token();
+
+        var habit = owner.send("POST", "/api/habits", """
+                {"name":"Leitura fictícia","frequency":"DAILY","startDate":"2026-12-19"}
+                """, token, Browser.JSON);
+        assertThat(habit.statusCode()).isEqualTo(201);
+        String occurrences = "/api/habits/" + read(habit).path("id").asLong() + "/occurrences/";
+        assertThat(owner.send("PATCH", occurrences + "2026-12-19", "{\"completed\":true}", token, Browser.JSON)
+                .statusCode()).isEqualTo(200);
+        assertThat(owner.send("PATCH", occurrences + "2026-12-20", "{\"completed\":true}", token, Browser.JSON)
+                .statusCode()).isEqualTo(200);
+
+        String early = insightsTask(owner, token, "Antecipada fictícia", "2026-12-23", "15:00");
+        assertThat(owner.send("PATCH", early + "/completion?confirmedScheduledDate=2026-12-23",
+                "{\"completed\":true}", token, Browser.JSON).statusCode()).isEqualTo(200);
+        String missed = insightsTask(owner, token, "Não realizada fictícia", "2026-12-19", "10:00");
+        String future = insightsTask(owner, token, "Futura fictícia", "2026-12-22", "10:00");
+        String laterToday = insightsTask(owner, token, "Mais tarde fictícia", "2026-12-21", "20:00");
+        for (String task : new String[]{missed, future, laterToday}) {
+            assertThat(owner.send("PATCH", task + "/state", "{\"state\":\"MISSED\"}", token, Browser.JSON)
+                    .statusCode()).isEqualTo(200);
+        }
+        String cancelled = insightsTask(owner, token, "Cancelada fictícia", "2026-12-20", "10:00");
+        assertThat(owner.send("PATCH", cancelled + "/state", "{\"state\":\"CANCELLED\"}", token, Browser.JSON)
+                .statusCode()).isEqualTo(200);
+        String legacy = insightsTask(owner, token, "Legada fictícia", "2026-12-18", "10:00");
+        assertThat(owner.send("PATCH", legacy + "/completion", "{\"completed\":true}", token, Browser.JSON)
+                .statusCode()).isEqualTo(200);
+        database.update("update task set completed_at = null where id = ?",
+                Long.parseLong(legacy.substring(legacy.lastIndexOf('/') + 1)));
+
+        String older = insightsTask(owner, token, "Antiga fictícia", "2026-11-01", "10:00");
+        assertThat(owner.send("PATCH", older + "/state", "{\"state\":\"MISSED\"}", token, Browser.JSON)
+                .statusCode()).isEqualTo(200);
+
+        assertThat(owner.get("/api/insights?days=42").statusCode()).isEqualTo(400);
+        JsonNode week = read(owner.get("/api/insights?days=7"));
+        assertThat(week.path("from").asString()).isEqualTo("2026-12-15");
+        assertThat(week.path("completionRate").asDouble()).isEqualTo(60.0);
+        assertThat(week.path("outcomes")).hasSize(5);
+        assertThat(week.path("early")).hasSize(1);
+        assertThat(week.path("early").get(0).path("date").asString()).isEqualTo("2026-12-21");
+        assertThat(week.path("bestStreak").path("days").asInt()).isEqualTo(3);
+        assertThat(week.path("bestStreak").path("activities")).hasSize(3);
+        assertThat(read(owner.get("/api/insights?days=30")).path("outcomes")).hasSize(5);
+        assertThat(read(owner.get("/api/insights?days=90")).path("outcomes")).hasSize(6);
+
+        Browser other = signedIn("insights.empty");
+        JsonNode empty = read(other.get("/api/insights?days=90"));
+        assertThat(empty.path("completionRate").isNull()).isTrue();
+        assertThat(empty.path("outcomes")).isEmpty();
+        assertThat(empty.path("early")).isEmpty();
+        assertThat(empty.path("bestStreak").path("activities")).isEmpty();
+
+        assertThat(owner.send("PATCH", early + "/completion", "{\"completed\":false}", token, Browser.JSON)
+                .statusCode()).isEqualTo(200);
+        JsonNode reopened = read(owner.get("/api/insights"));
+        assertThat(reopened.path("early")).isEmpty();
+        assertThat(reopened.path("bestStreak").path("days").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    void insightsAnalisaMotivosDificuldadesEDiasDaSemana() throws Exception {
+        Browser owner = signedIn("insights.analysis");
+        Token token = owner.token();
+        var habit = owner.send("POST", "/api/habits", """
+                {"name":"Alongar fictício","frequency":"DAILY","startDate":"2026-12-19"}
+                """, token, Browser.JSON);
+        String occurrences = "/api/habits/" + read(habit).path("id").asLong() + "/occurrences/";
+        assertThat(owner.send("PATCH", occurrences + "2026-12-19/state",
+                "{\"state\":\"MISSED\",\"reason\":\"SEM_TEMPO\"}", token, Browser.JSON).statusCode()).isEqualTo(200);
+        assertThat(owner.send("PATCH", occurrences + "2026-12-20/state",
+                "{\"state\":\"MISSED\"}", token, Browser.JSON).statusCode()).isEqualTo(200);
+
+        String[][] tasks = {{"Tarefa A", "2026-12-19", "MISSED", "CANSACO"}, {"Tarefa B", "2026-12-20", "MISSED", "SEM_TEMPO"},
+                {"Tarefa C", "2026-12-18", "DONE", null}, {"Tarefa D", "2026-12-17", "DONE", null},
+                {"Futura", "2026-12-22", "MISSED", "OUTRO"}, {"Cancelada", "2026-12-20", "CANCELLED", null}};
+        for (String[] task : tasks) {
+            String path = insightsTask(owner, token, task[0], task[1], "10:00");
+            String reason = task[3] == null ? "" : ",\"reason\":\"" + task[3] + "\"";
+            assertThat(owner.send("PATCH", path + "/state", "{\"state\":\"" + task[2] + "\"" + reason + "}",
+                    token, Browser.JSON).statusCode()).isEqualTo(200);
+        }
+
+        JsonNode week = read(owner.get("/api/insights?days=7"));
+        assertThat(week.path("outcomes")).hasSize(6);
+        JsonNode reasons = week.path("reasons");
+        assertThat(reasons).hasSize(2);
+        assertThat(reasons.get(0).path("reason").asString()).isEqualTo("SEM_TEMPO");
+        assertThat(reasons.get(0).path("count").asInt()).isEqualTo(2);
+        assertThat(reasons.get(0).path("activities")).hasSize(2);
+        assertThat(reasons.get(1).path("reason").asString()).isEqualTo("CANSACO");
+        assertThat(week.path("withoutReason").path("count").asInt()).isEqualTo(1);
+        assertThat(week.path("withoutReason").path("activities").get(0).path("name").asString())
+                .isEqualTo("Alongar fictício");
+
+        JsonNode ranking = week.path("difficulties");
+        assertThat(ranking.get(0).path("name").asString()).isEqualTo("Alongar fictício");
+        assertThat(ranking.get(0).path("evaluated").asInt()).isEqualTo(2);
+        assertThat(ranking.get(0).path("missed").asInt()).isEqualTo(2);
+        assertThat(ranking.get(0).path("missedRate").asDouble()).isEqualTo(100.0);
+        assertThat(ranking.get(0).path("smallSample").asBoolean()).isTrue();
+        assertThat(ranking).hasSize(3);
+
+        JsonNode days = week.path("weekdays");
+        assertThat(days).hasSize(7);
+        assertThat(days.get(0).path("day").asString()).isEqualTo("MONDAY");
+        assertThat(days.get(0).path("evaluated").asInt()).isZero();
+        assertThat(days.get(0).path("completionRate").isNull()).isTrue();
+        assertThat(days.get(4).path("completionRate").asDouble()).isEqualTo(100.0);
+        assertThat(days.get(5).path("evaluated").asInt()).isEqualTo(2);
+        assertThat(days.get(5).path("completionRate").asDouble()).isZero();
+        assertThat(days.get(5).path("activities")).hasSize(2);
+
+        JsonNode empty = read(signedIn("insights.analysis.empty").get("/api/insights?days=90"));
+        assertThat(empty.path("reasons")).isEmpty();
+        assertThat(empty.path("withoutReason").path("count").asInt()).isZero();
+        assertThat(empty.path("difficulties")).isEmpty();
+        assertThat(empty.path("weekdays")).hasSize(7);
+        assertThat(empty.path("weekdays").get(0).path("completionRate").isNull()).isTrue();
+    }
+
+    @Test
+    void insightsGeraSugestoesLocaisSomenteComDadosSuficientes() throws Exception {
+        Browser owner = signedIn("insights.suggest");
+        Token token = owner.token();
+        var habit = owner.send("POST", "/api/habits", """
+                {"name":"Meditar fictício","frequency":"DAILY","startDate":"2026-12-15"}
+                """, token, Browser.JSON);
+        String occurrences = "/api/habits/" + read(habit).path("id").asLong() + "/occurrences/";
+        for (String day : new String[]{"2026-12-15", "2026-12-16", "2026-12-17"}) {
+            assertThat(owner.send("PATCH", occurrences + day + "/state",
+                    "{\"state\":\"MISSED\",\"reason\":\"SEM_TEMPO\"}", token, Browser.JSON).statusCode()).isEqualTo(200);
+        }
+        assertThat(read(owner.get("/api/insights?days=7")).path("suggestions")).isEmpty();
+        for (String day : new String[]{"2026-12-18", "2026-12-19", "2026-12-20"}) {
+            assertThat(owner.send("PATCH", occurrences + day, "{\"completed\":true}", token, Browser.JSON)
+                    .statusCode()).isEqualTo(200);
+        }
+        JsonNode week = read(owner.get("/api/insights?days=7"));
+        assertThat(week.path("enoughDataForSuggestions").asBoolean()).isTrue();
+        JsonNode suggestions = week.path("suggestions");
+        assertThat(suggestions).hasSize(2);
+        assertThat(suggestions.get(0).path("title").asString()).isEqualTo("Motivo mais registrado");
+        assertThat(suggestions.get(0).path("reason").asString()).contains("3 de 3").contains("falta de tempo");
+        assertThat(suggestions.get(1).path("title").asString()).isEqualTo("Atividade com mais dificuldade");
+        assertThat(suggestions.get(1).path("reason").asString()).contains("3 de 6");
+        assertThat(suggestions.get(0).path("action").asString()).isNotBlank();
+
+        JsonNode other = read(signedIn("insights.suggest.few").get("/api/insights?days=90"));
+        assertThat(other.path("enoughDataForSuggestions").asBoolean()).isFalse();
+        assertThat(other.path("suggestions")).isEmpty();
+    }
+
+    @Test
+    void diarioHeatmapCategoriasRecordesECorrelacoes() throws Exception {
+        assertThat(new Browser().get("/api/insights/heatmap").statusCode()).isEqualTo(401);
+        assertThat(new Browser().get("/api/journal/checkins").statusCode()).isEqualTo(401);
+        assertThat(new Browser().get("/api/journal/reviews").statusCode()).isEqualTo(401);
+
+        Browser owner = signedIn("journal.owner");
+        Token token = owner.token();
+
+        // Hábito marcado como não realizado HOJE antes do horário programado (20:00 às 12:00) deve aparecer em Insights.
+        var habit = owner.send("POST", "/api/habits", """
+                {"name":"Estudo noturno","category":"Estudos","frequency":"DAILY","startDate":"2026-12-20","scheduledTime":"20:00"}
+                """, token, Browser.JSON);
+        assertThat(habit.statusCode()).isEqualTo(201);
+        String occ = "/api/habits/" + read(habit).path("id").asLong() + "/occurrences/";
+        assertThat(owner.send("PATCH", occ + "2026-12-20", "{\"completed\":true}", token, Browser.JSON)
+                .statusCode()).isEqualTo(200);
+        assertThat(owner.send("PATCH", occ + "2026-12-21/state",
+                "{\"state\":\"MISSED\",\"reason\":\"CANSACO\"}", token, Browser.JSON).statusCode()).isEqualTo(200);
+
+        // Tarefa sem data agendada marcada como não realizada também deve constar em Insights.
+        var unscheduled = owner.send("POST", "/api/tasks", """
+                {"title":"Organizar mesa","category":"Casa"}
+                """, token, Browser.JSON);
+        assertThat(unscheduled.statusCode()).isEqualTo(201);
+        long unscheduledId = read(unscheduled).path("id").asLong();
+        assertThat(owner.send("PATCH", "/api/tasks/" + unscheduledId + "/state",
+                "{\"state\":\"MISSED\",\"reason\":\"SEM_TEMPO\"}", token, Browser.JSON).statusCode()).isEqualTo(200);
+
+        // Diário rápido (check-in de humor e energia) + validações.
+        assertThat(owner.send("PUT", "/api/journal/checkins/2026-12-22",
+                "{\"mood\":4,\"energy\":4}", token, Browser.JSON).statusCode()).isEqualTo(400);
+        assertThat(owner.send("PUT", "/api/journal/checkins/2026-12-21",
+                "{\"mood\":6,\"energy\":3}", token, Browser.JSON).statusCode()).isEqualTo(400);
+        assertThat(owner.send("PUT", "/api/journal/checkins/2026-12-20",
+                "{\"mood\":5,\"energy\":4,\"note\":\"Dia produtivo\",\"highlights\":\"Foco total\"}",
+                token, Browser.JSON).statusCode()).isEqualTo(200);
+        assertThat(owner.send("PUT", "/api/journal/checkins/2026-12-21",
+                "{\"mood\":2,\"energy\":2,\"note\":\"Cansado\",\"adjustments\":\"Dormir cedo\"}",
+                token, Browser.JSON).statusCode()).isEqualTo(200);
+        assertThat(read(owner.get("/api/journal/checkins"))).hasSize(2);
+
+        // Revisão semanal.
+        var review = owner.send("PUT", "/api/journal/reviews/2026-12-21",
+                "{\"wins\":\"Mantive estudos\",\"obstacles\":\"Sono curto\",\"goalAdjustments\":\"Reduzir tarefas noturnas\"}",
+                token, Browser.JSON);
+        assertThat(review.statusCode()).isEqualTo(200);
+        assertThat(read(review).path("weekStart").asString()).isEqualTo("2026-12-21");
+        assertThat(read(owner.get("/api/journal/reviews"))).hasSize(1);
+
+        // Insights reflete não realizações imediatas (incluindo horário futuro de hoje e sem data), categorias, recordes e correlações.
+        JsonNode insights = read(owner.get("/api/insights?days=7"));
+        assertThat(insights.path("outcomes")).hasSize(3);
+        assertThat(insights.path("reasons")).hasSize(2);
+        assertThat(insights.path("categories")).hasSize(2);
+        assertThat(insights.path("records").path("topCategory").asString()).isEqualTo("Estudos");
+        assertThat(insights.path("records").path("activeDays").asInt()).isEqualTo(1);
+        JsonNode corr = insights.path("correlations");
+        assertThat(corr.path("checkinDays").asInt()).isEqualTo(2);
+        assertThat(corr.path("highMoodDays").asInt()).isEqualTo(1);
+        assertThat(corr.path("highMoodCompletionRate").asDouble()).isEqualTo(100.0);
+        assertThat(corr.path("lowMoodDays").asInt()).isEqualTo(1);
+        assertThat(corr.path("lowMoodCompletionRate").asDouble()).isEqualTo(0.0);
+
+        // Heatmaps mensal e anual.
+        JsonNode monthMap = read(owner.get("/api/insights/heatmap?mode=month&year=2026&month=12"));
+        assertThat(monthMap.path("days")).hasSize(31);
+        assertThat(monthMap.path("activeDays").asInt()).isEqualTo(1);
+        assertThat(monthMap.path("completedCount").asInt()).isEqualTo(1);
+        assertThat(monthMap.path("missedCount").asInt()).isEqualTo(2);
+
+        JsonNode yearMap = read(owner.get("/api/insights/heatmap?mode=year&year=2026"));
+        assertThat(yearMap.path("days")).hasSize(365);
+        assertThat(yearMap.path("completedCount").asInt()).isEqualTo(1);
+
+        // Isolamento de conta.
+        Browser otherUser = signedIn("journal.other");
+        assertThat(read(otherUser.get("/api/journal/checkins"))).isEmpty();
+        assertThat(read(otherUser.get("/api/journal/reviews"))).isEmpty();
+        assertThat(read(otherUser.get("/api/insights/heatmap?mode=month&year=2026&month=12")).path("completedCount").asInt())
+                .isZero();
+    }
+
+    @Test
+    void conclusaoAntecipadaDeHabitoETreinosIntegradosARotina() throws Exception {
+        assertThat(new Browser().get("/api/workouts").statusCode()).isEqualTo(401);
+        Browser owner = signedIn("journal.owner");
+        Token token = owner.token();
+
+        // Hábito concluído antecipadamente em data futura (2026-12-23) exige confirmação e permanece marcado na data futura.
+        var habit = owner.send("POST", "/api/habits", """
+                {"name":"Leitura antecipada","category":"Estudos","frequency":"DAILY","startDate":"2026-12-21","scheduledTime":"21:00"}
+                """, token, Browser.JSON);
+        assertThat(habit.statusCode()).isEqualTo(201);
+        long habitId = read(habit).path("id").asLong();
+        assertThat(owner.send("PATCH", "/api/habits/" + habitId + "/occurrences/2026-12-23/state",
+                "{\"state\":\"DONE\"}", token, Browser.JSON).statusCode()).isEqualTo(400);
+        var doneEarly = owner.send("PATCH",
+                "/api/habits/" + habitId + "/occurrences/2026-12-23/state?confirmedScheduledDate=2026-12-23",
+                "{\"state\":\"DONE\"}", token, Browser.JSON);
+        assertThat(doneEarly.statusCode()).isEqualTo(200);
+        assertThat(read(doneEarly).path("completedEarly").asBoolean()).isTrue();
+
+        JsonNode futureDay = read(owner.get("/api/routine?date=2026-12-23"));
+        boolean foundEarly = false;
+        for (JsonNode item : futureDay.path("items")) {
+            if (item.path("habitId").asLong() == habitId) {
+                assertThat(item.path("state").asString()).isEqualTo("DONE");
+                assertThat(item.path("completedEarly").asBoolean()).isTrue();
+                foundEarly = true;
+            }
+        }
+        assertThat(foundEarly).isTrue();
+
+        // Treino programado integrado à Minha Rotina e a uma meta.
+        long goalId = createGoal(owner, token, """
+                {"name":"Treinos semanais","targetAmount":3,"unit":"sessões","frequency":"WEEKLY","startDate":"2026-12-21"}
+                """);
+        var workout = owner.send("POST", "/api/workouts", """
+                {"exerciseType":"Musculação","category":"Força","durationMinutes":60,"scheduledTime":"07:00",
+                 "frequency":"WEEKLY","weekdays":[1,3,5],"startDate":"2026-12-21","showInRoutine":true,
+                 "linkedGoalIds":[%d]}
+                """.formatted(goalId), token, Browser.JSON);
+        assertThat(workout.statusCode()).isEqualTo(201);
+        long planId = read(workout).path("id").asLong();
+        assertThat(read(workout).path("habitId").isNumber()).isTrue();
+
+        // Aparece na rotina da segunda-feira (2026-12-21).
+        JsonNode todayRoutine = read(owner.get("/api/routine?date=2026-12-21"));
+        boolean workoutInRoutine = false;
+        for (JsonNode item : todayRoutine.path("items")) {
+            if ("Musculação".equals(item.path("name").asString())) {
+                workoutInRoutine = true;
+            }
+        }
+        assertThat(workoutInRoutine).isTrue();
+
+        // Registrar hoje marca exercício, atualiza meta vinculada e conclui na rotina.
+        assertThat(owner.send("POST", "/api/workouts/" + planId + "/complete", "", token, Browser.JSON).statusCode())
+                .isEqualTo(200);
+        JsonNode dash = read(owner.get("/api/workouts"));
+        assertThat(dash.path("weekSessions").asInt()).isGreaterThanOrEqualTo(1);
+        assertThat(dash.path("weekMinutes").asLong()).isGreaterThanOrEqualTo(60L);
+        assertThat(read(owner.get("/api/goals/" + goalId)).path("currentPeriod").path("achievedAmount").asDouble())
+                .isEqualTo(1.0);
+
+        // Validação de código inválido em reset-password retorna 400.
+        Browser guest = new Browser();
+        Token guestToken = guest.token();
+        assertThat(guest.send("POST", "/api/auth/reset-password",
+                "{\"email\":\"inexistente@kairos.local\",\"code\":\"123456\",\"newPassword\":\"NovaSenha!2026\"}",
+                guestToken, Browser.JSON).statusCode()).isEqualTo(400);
+    }
+
+    private String insightsTask(Browser owner, Token token, String title, String date, String time) throws Exception {
+        var response = owner.send("POST", "/api/tasks", """
+                {"title":"%s","scheduledDate":"%s","scheduledTime":"%s","durationMinutes":30}
+                """.formatted(title, date, time), token, Browser.JSON);
+        assertThat(response.statusCode()).isEqualTo(201);
+        return "/api/tasks/" + read(response).path("id").asLong();
     }
 
     @Test

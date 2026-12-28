@@ -43,6 +43,20 @@ class RegistrationController {
         verification.resend(request.email());
     }
 
+    @PostMapping("/forgot-password")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void forgotPassword(@Valid @RequestBody ResendVerificationRequest request) {
+        verification.requestPasswordReset(request.email());
+    }
+
+    @PostMapping("/reset-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        if (!verification.resetPassword(request.email(), request.code(), request.newPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Código inválido ou expirado.");
+        }
+    }
+
     record RegisterRequest(
             @NotBlank(message = "Informe o e-mail.")
             @Email(message = "Informe um endereço de e-mail válido.")
@@ -91,6 +105,31 @@ class RegistrationController {
         ResendVerificationRequest {
             if (email != null) {
                 email = email.strip();
+            }
+        }
+    }
+
+    record ResetPasswordRequest(
+            @NotBlank(message = "Informe o e-mail.")
+            @Email(message = "Informe um endereço de e-mail válido.")
+            @Size(max = 254, message = "O e-mail deve ter até 254 caracteres.")
+            String email,
+
+            @NotBlank(message = "Informe o código de confirmação.")
+            @Pattern(regexp = "\\d{6}", message = "O código deve conter 6 dígitos numéricos.")
+            String code,
+
+            @NotBlank(message = "Informe a nova senha.")
+            @Size(min = 8, max = 72, message = "A senha deve ter pelo menos 8 caracteres.")
+            @Pattern(regexp = "^(?=.*\\p{Lu})(?=.*[^\\p{L}\\p{N}\\s])[^\\u0000]*$",
+                    message = "A senha precisa ter pelo menos uma letra maiúscula e um símbolo.")
+            String newPassword) {
+        ResetPasswordRequest {
+            if (email != null) {
+                email = email.strip();
+            }
+            if (code != null) {
+                code = code.strip();
             }
         }
     }

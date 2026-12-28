@@ -14,7 +14,7 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Objects;
 
-record HabitInput(
+public record HabitInput(
         @NotBlank(message = "Informe o nome do hábito.")
         @Pattern(regexp = "[^\\x00]*", message = "O nome contém um caractere inválido.")
         @Size(max = 120, message = "O nome deve ter até 120 caracteres.") String name,

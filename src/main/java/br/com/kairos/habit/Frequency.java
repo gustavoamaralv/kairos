@@ -1,6 +1,6 @@
 package br.com.kairos.habit;
 
-enum Frequency {
+public enum Frequency {
     DAILY,
     WEEKLY
 }

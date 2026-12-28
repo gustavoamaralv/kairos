@@ -115,6 +115,26 @@ class SmtpVerificationMailSender implements VerificationMailSender {
         }
     }
 
+    @Override
+    public void sendPasswordResetCode(String recipientEmail, String code) {
+        ensureConfigured();
+        if (code == null || !code.matches("\\d{6}")) {
+            throw new IllegalArgumentException("Código de recuperação inválido.");
+        }
+        String subject = "Código para redefinir sua senha no KAIROS";
+        String body = "Seu código para redefinir a senha no KAIROS é "
+                + code
+                + ". Ele expira em 10 minutos e pode ser utilizado apenas uma vez.\r\n\r\n"
+                + "Se você não solicitou a recuperação de senha, ignore esta mensagem.";
+        try {
+            deliver(sanitizeAddress(fromAddress), sanitizeAddress(recipientEmail), subject, body);
+        } catch (IOException ex) {
+            log.warn("Falha SMTP durante recuperação de senha. Exceção: {}", ex.getClass().getSimpleName());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Não foi possível enviar o e-mail agora. Tente novamente mais tarde.");
+        }
+    }
+
     private void deliver(String sender, String recipient, String subject, String body) throws IOException {
         SSLSocketFactory tlsFactory = sslContext != null
                 ? sslContext.getSocketFactory()

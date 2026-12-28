@@ -21,6 +21,8 @@
             <button type="button" data-view="progress" title="Progresso"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 20v-5m5 5v-8m5 8v-4m5 4v-9M4 11l5-4 4 3 7-6"/></svg><span>Progresso</span></button>
             <button type="button" data-view="hydration" title="Hidratação"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0C19 10 14 6 12 2ZM9 14q0 3 3 3"/></svg><span>Hidratação</span></button>
             <button type="button" data-view="exercises" title="Exercícios"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9v6m3-9v12M6 12h12m0-6v12m3-9v6"/></svg><span>Exercícios</span></button>
+            <button type="button" data-view="journal" title="Diário e Revisão"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 0-3 3V4Z"/><path d="M9 9h6M9 13h6"/></svg><span>Diário</span></button>
+            <button type="button" data-view="insights" title="Insights"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19h16M5 14l5-5 4 4 5-7m-5 0h5v5"/></svg><span>Insights</span></button>
         </nav>
         <div id="account" class="account" hidden>
             <span id="username"></span>
@@ -37,6 +39,7 @@
                 <button id="auth-mode-login" type="button" data-auth-mode="login" aria-pressed="true">Entrar</button>
                 <button id="auth-mode-register" type="button" data-auth-mode="register" aria-pressed="false">Criar conta</button>
                 <button id="auth-mode-verify" type="button" data-auth-mode="verify" aria-pressed="false">Confirmar código</button>
+                <button id="auth-mode-forgot" type="button" data-auth-mode="forgot" aria-pressed="false">Recuperar senha</button>
             </div>
             <form id="login-form" class="panel" method="post" action="/api/auth/login">
                 <h2>Acesse sua conta</h2>
@@ -47,6 +50,7 @@
                 <button class="primary full" type="submit">Entrar <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
                 <div class="auth-links">
                     <button id="go-register" type="button" class="quiet">Criar nova conta</button>
+                    <button id="go-forgot" type="button" class="quiet">Esqueci minha senha</button>
                     <button id="go-verify" type="button" class="quiet">Confirmar código</button>
                 </div>
             </form>
@@ -76,6 +80,24 @@
                 <div class="auth-links">
                     <button id="resend-code" type="button" class="quiet">Reenviar código</button>
                     <button id="verify-to-login" type="button" class="quiet">Voltar para entrar</button>
+                </div>
+            </form>
+            <form id="forgot-form" class="panel auth-panel" hidden>
+                <h2>Redefinir senha</h2>
+                <p class="form-hint">1) Informe o e-mail da conta para receber um código de 6 dígitos.<br>2) Digite o código e escolha sua nova senha.</p>
+                <label for="forgot-email">E-mail da conta</label>
+                <input id="forgot-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+                <button id="forgot-send-code" type="button" class="toggle full" style="margin-bottom:16px;">Enviar código de confirmação</button>
+                <label for="forgot-code">Código de 6 dígitos</label>
+                <input id="forgot-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required>
+                <label for="forgot-password">Nova senha</label>
+                <input id="forgot-password" name="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+                <p class="form-hint auth-hint">Mínimo de 8 caracteres, com pelo menos uma letra maiúscula e um símbolo.</p>
+                <label for="forgot-password-confirm">Confirmar nova senha</label>
+                <input id="forgot-password-confirm" name="newPasswordConfirm" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+                <button id="forgot-submit" class="primary full" type="submit">Redefinir senha</button>
+                <div class="auth-links">
+                    <button id="forgot-to-login" type="button" class="quiet">Voltar para entrar</button>
                 </div>
             </form>
         </section>
@@ -128,8 +150,10 @@
                         <div id="my-routine-water-fill" class="my-routine-fill my-routine-fill-blue"></div>
                     </div>
                     <div id="my-routine-water-actions" class="my-routine-water-pills" role="group" aria-label="Adicionar água rapidamente">
+                        <button type="button" class="my-routine-pill" data-routine-water="50">+50 ml</button>
                         <button type="button" class="my-routine-pill" data-routine-water="100">+100 ml</button>
                         <button type="button" class="my-routine-pill" data-routine-water="250">+250 ml</button>
+                        <button type="button" class="my-routine-pill" data-routine-water="500">+500 ml</button>
                     </div>
                 </section>
             </div>
@@ -288,6 +312,144 @@
             <div id="progress-results" class="progress-results" aria-live="polite"></div>
         </section>
 
+        <section id="insights-view" hidden aria-labelledby="insights-title">
+            <div class="workspace-heading">
+                <div class="heading-row">
+                    <div>
+                        <h1 id="insights-title" tabindex="-1">Insights</h1>
+                        <p id="insights-period" class="panel-meta" role="status"></p>
+                    </div>
+                    <div id="insights-filters" class="insights-filters" role="group" aria-label="Período dos insights">
+                        <button type="button" data-insights-days="7" aria-pressed="true">7 dias</button>
+                        <button type="button" data-insights-days="30" aria-pressed="false">30 dias</button>
+                        <button type="button" data-insights-days="90" aria-pressed="false">90 dias</button>
+                    </div>
+                </div>
+                <div id="insights-subtabs" class="insights-subtabs" role="tablist" aria-label="Seções de Insights">
+                    <button type="button" role="tab" data-insights-tab="summary" aria-selected="true">Resumo</button>
+                    <button type="button" role="tab" data-insights-tab="difficulties" aria-selected="false">Dificuldades e Motivos</button>
+                    <button type="button" role="tab" data-insights-tab="heatmap" aria-selected="false">Heatmap</button>
+                    <button type="button" role="tab" data-insights-tab="wellbeing" aria-selected="false">Humor e Energia</button>
+                </div>
+            </div>
+            <div id="insights-results" class="insights-grid"></div>
+            <section id="insights-heatmap-section" class="panel heatmap-panel" hidden aria-labelledby="heatmap-title">
+                <div class="heatmap-header">
+                    <div>
+                        <h2 id="heatmap-title">Heatmap de consistência</h2>
+                        <p id="heatmap-label" class="panel-meta"></p>
+                    </div>
+                    <div class="heatmap-controls">
+                        <div class="insights-filters" role="group" aria-label="Modo do heatmap">
+                            <button type="button" data-heatmap-mode="month" aria-pressed="true">Mensal</button>
+                            <button type="button" data-heatmap-mode="year" aria-pressed="false">Anual</button>
+                        </div>
+                        <div class="inline-actions">
+                            <button id="heatmap-prev" type="button" class="quiet" aria-label="Período anterior">‹</button>
+                            <button id="heatmap-today" type="button" class="quiet">Atual</button>
+                            <button id="heatmap-next" type="button" class="quiet" aria-label="Próximo período">›</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="heatmap-stats" class="heatmap-stats"></div>
+                <div id="heatmap-grid-wrap" class="heatmap-grid-wrap"></div>
+                <div class="heatmap-legend" aria-hidden="true">
+                    <span>Menos</span>
+                    <i class="heatmap-cell" data-level="0"></i>
+                    <i class="heatmap-cell" data-level="1"></i>
+                    <i class="heatmap-cell" data-level="2"></i>
+                    <i class="heatmap-cell" data-level="3"></i>
+                    <i class="heatmap-cell" data-level="4"></i>
+                    <span>Mais</span>
+                </div>
+            </section>
+        </section>
+
+        <section id="journal-view" hidden aria-labelledby="journal-title">
+            <div class="workspace-heading">
+                <h1 id="journal-title" tabindex="-1">Diário e Revisão</h1>
+                <p>Registre humor, energia e reflexões rápidas para acompanhar padrões nos Insights e calibrar suas metas.</p>
+                <div class="insights-filters journal-tabs" role="group" aria-label="Seções do diário">
+                    <button type="button" data-journal-tab="daily" aria-pressed="true">Diário rápido</button>
+                    <button type="button" data-journal-tab="weekly" aria-pressed="false">Revisão semanal</button>
+                </div>
+            </div>
+
+            <div id="journal-daily-panel" class="workspace">
+                <form id="journal-checkin-form" class="panel">
+                    <div class="panel-header">
+                        <h2>Check-in diário</h2>
+                        <input id="journal-date" type="date" aria-label="Data do diário" class="journal-date-input">
+                    </div>
+                    <fieldset class="scale-fieldset">
+                        <legend>Humor (1 a 5)</legend>
+                        <div id="journal-mood-picker" class="scale-picker" role="group" aria-label="Nível de humor">
+                            <button type="button" data-scale="mood" data-value="1" aria-pressed="false">1 · Muito baixo</button>
+                            <button type="button" data-scale="mood" data-value="2" aria-pressed="false">2 · Baixo</button>
+                            <button type="button" data-scale="mood" data-value="3" aria-pressed="false">3 · Neutro</button>
+                            <button type="button" data-scale="mood" data-value="4" aria-pressed="false">4 · Bom</button>
+                            <button type="button" data-scale="mood" data-value="5" aria-pressed="false">5 · Ótimo</button>
+                        </div>
+                    </fieldset>
+                    <fieldset class="scale-fieldset">
+                        <legend>Energia (1 a 5)</legend>
+                        <div id="journal-energy-picker" class="scale-picker" role="group" aria-label="Nível de energia">
+                            <button type="button" data-scale="energy" data-value="1" aria-pressed="false">1 · Esgotado</button>
+                            <button type="button" data-scale="energy" data-value="2" aria-pressed="false">2 · Baixa</button>
+                            <button type="button" data-scale="energy" data-value="3" aria-pressed="false">3 · Média</button>
+                            <button type="button" data-scale="energy" data-value="4" aria-pressed="false">4 · Alta</button>
+                            <button type="button" data-scale="energy" data-value="5" aria-pressed="false">5 · No auge</button>
+                        </div>
+                    </fieldset>
+                    <label for="journal-note">Nota rápida do dia <small>(opcional)</small></label>
+                    <textarea id="journal-note" rows="3" maxlength="1000" placeholder="Como foi seu dia? O que influenciou sua rotina?"></textarea>
+                    <label for="journal-highlights">Destaques / o que funcionou bem <small>(opcional)</small></label>
+                    <textarea id="journal-highlights" rows="2" maxlength="500" placeholder="Pequenas vitórias, hábitos fáceis de manter…"></textarea>
+                    <label for="journal-adjustments">Ajustes para amanhã <small>(opcional)</small></label>
+                    <textarea id="journal-adjustments" rows="2" maxlength="500" placeholder="Algo para simplificar, reagendar ou priorizar…"></textarea>
+                    <div class="inline-actions">
+                        <button id="journal-save-btn" type="submit" class="primary">Salvar check-in</button>
+                        <button id="journal-clear-btn" type="button" class="quiet">Limpar dia</button>
+                    </div>
+                </form>
+
+                <section class="panel" aria-labelledby="journal-recent-title">
+                    <h2 id="journal-recent-title">Registros recentes</h2>
+                    <ul id="journal-recent-list" class="journal-history-list"></ul>
+                </section>
+            </div>
+
+            <div id="journal-weekly-panel" class="workspace" hidden>
+                <form id="journal-review-form" class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <h2>Revisão semanal</h2>
+                            <p id="journal-review-range" class="panel-meta"></p>
+                        </div>
+                        <div class="inline-actions">
+                            <button id="journal-week-prev" type="button" class="quiet" aria-label="Semana anterior">‹</button>
+                            <button id="journal-week-current" type="button" class="quiet">Esta semana</button>
+                            <button id="journal-week-next" type="button" class="quiet" aria-label="Próxima semana">›</button>
+                        </div>
+                    </div>
+                    <label for="journal-wins">Principais vitórias da semana <small>(opcional)</small></label>
+                    <textarea id="journal-wins" rows="3" maxlength="1000" placeholder="O que você conseguiu manter ou concluir?"></textarea>
+                    <label for="journal-obstacles">Principais obstáculos <small>(opcional)</small></label>
+                    <textarea id="journal-obstacles" rows="3" maxlength="1000" placeholder="O que atrapalhou sua consistência?"></textarea>
+                    <label for="journal-goal-adjustments">Ajustes de metas e rotina para a próxima semana <small>(opcional)</small></label>
+                    <textarea id="journal-goal-adjustments" rows="3" maxlength="1000" placeholder="Reduzir/aumentar metas, mudar horários, cortar excessos…"></textarea>
+                    <div class="inline-actions">
+                        <button id="journal-review-save-btn" type="submit" class="primary">Salvar revisão</button>
+                    </div>
+                </form>
+
+                <section class="panel" aria-labelledby="journal-reviews-recent-title">
+                    <h2 id="journal-reviews-recent-title">Revisões anteriores</h2>
+                    <ul id="journal-reviews-list" class="journal-history-list"></ul>
+                </section>
+            </div>
+        </section>
+
         <section id="tasks-view" hidden aria-labelledby="tasks-title">
             <div class="workspace-heading">
                 <h1 id="tasks-title" tabindex="-1">Minhas tarefas</h1>
@@ -312,8 +474,35 @@
                     <label for="task-date">Data programada <small>opcional</small></label>
                     <input id="task-date" type="date" min="0001-01-01" max="9999-12-31">
                     <label for="task-notes">Anotações <small>opcional</small></label>
-                    <textarea id="task-notes" rows="3" maxlength="1000"></textarea>
-                    <div class="field-pair">
+                    <textarea id="task-notes" rows="2" maxlength="1000"></textarea>
+                    <div id="task-recurrence-wrap">
+                        <fieldset class="frequency-group">
+                            <legend>Recorrência</legend>
+                            <div class="seg-3" role="group" aria-label="Recorrência da tarefa">
+                                <button type="button" class="chip-btn" data-task-rec="ONCE" aria-pressed="true">Não repetir</button>
+                                <button type="button" class="chip-btn" data-task-rec="DAILY" aria-pressed="false">Todos os dias</button>
+                                <button type="button" class="chip-btn" data-task-rec="WEEKLY" aria-pressed="false">Dias específicos</button>
+                            </div>
+                            <input id="task-recurrence" type="hidden" value="ONCE">
+                        </fieldset>
+                        <fieldset id="task-weekdays-group" class="weekdays-group" hidden>
+                            <legend>Quais dias da semana?</legend>
+                            <div class="weekday-grid">
+                                <label class="weekday-chip"><input type="checkbox" name="task-weekday" value="1"><span>Seg</span></label>
+                                <label class="weekday-chip"><input type="checkbox" name="task-weekday" value="2"><span>Ter</span></label>
+                                <label class="weekday-chip"><input type="checkbox" name="task-weekday" value="3"><span>Qua</span></label>
+                                <label class="weekday-chip"><input type="checkbox" name="task-weekday" value="4"><span>Qui</span></label>
+                                <label class="weekday-chip"><input type="checkbox" name="task-weekday" value="5"><span>Sex</span></label>
+                                <label class="weekday-chip"><input type="checkbox" name="task-weekday" value="6"><span>Sáb</span></label>
+                                <label class="weekday-chip"><input type="checkbox" name="task-weekday" value="7"><span>Dom</span></label>
+                            </div>
+                        </fieldset>
+                    </div>
+                    <div class="seg-2" style="margin-bottom:12px;" role="group" aria-label="Tipo de horário da tarefa">
+                        <button type="button" class="chip-btn" data-task-time-mode="fixed" aria-pressed="true">Horário fixo</button>
+                        <button type="button" class="chip-btn" data-task-time-mode="window" aria-pressed="false">Janela (início e fim)</button>
+                    </div>
+                    <div id="task-fixed-time-fields" class="field-pair">
                         <div>
                             <label for="task-time">Horário</label>
                             <input id="task-time" type="time">
@@ -321,6 +510,16 @@
                         <div>
                             <label for="task-duration">Duração (min)</label>
                             <input id="task-duration" type="number" min="1" max="1440" step="1">
+                        </div>
+                    </div>
+                    <div id="task-window-time-fields" class="field-pair" hidden>
+                        <div>
+                            <label for="task-window-start">Início</label>
+                            <input id="task-window-start" type="time">
+                        </div>
+                        <div>
+                            <label for="task-window-end">Fim <small id="task-window-badge"></small></label>
+                            <input id="task-window-end" type="time">
                         </div>
                     </div>
                     <button id="save-task" type="submit" class="primary full">Adicionar tarefa</button>
@@ -483,12 +682,57 @@
                     </section>
                 </section>
 
-                <form id="goal-form" class="panel">
-                    <h2 id="goal-form-title">Nova meta</h2>
-                    <label for="goal-name">Nome</label>
-                    <input id="goal-name" maxlength="120" required placeholder="Ex.: Estudar Java, Ler páginas, Treinos">
-                    <label for="goal-category">Categoria <small>opcional</small></label>
-                    <input id="goal-category" list="goal-categories" maxlength="40" placeholder="Ex.: Estudos, Carreira, Saúde">
+                <form id="goal-form" class="panel goal-wizard-card">
+                    <h2 id="goal-form-title">Criar nova meta</h2>
+                    <p class="panel-meta">Responda em 4 passos rápidos — sem termos técnicos.</p>
+
+                    <label for="goal-name">1. O que você quer alcançar?</label>
+                    <input id="goal-name" maxlength="120" required placeholder="Ex.: Ler livros técnicos, Estudar Java, Correr">
+
+                    <label for="goal-target">2. Quanto quer atingir e como medir?</label>
+                    <div class="goal-measure-row">
+                        <input id="goal-target" type="number" min="0.01" max="99999999.99" step="0.01" required placeholder="Ex.: 20">
+                        <div id="goal-unit-chips" class="quick-chips" role="group" aria-label="Unidades rápidas">
+                            <button type="button" class="chip-btn" data-goal-unit="páginas" aria-pressed="false">Páginas</button>
+                            <button type="button" class="chip-btn" data-goal-unit="horas" aria-pressed="false">Horas</button>
+                            <button type="button" class="chip-btn" data-goal-unit="minutos" aria-pressed="false">Minutos</button>
+                            <button type="button" class="chip-btn" data-goal-unit="sessões" aria-pressed="false">Sessões</button>
+                            <button type="button" class="chip-btn" data-goal-unit="km" aria-pressed="false">Km</button>
+                            <button type="button" class="chip-btn" data-goal-unit="__custom__" aria-pressed="false">Outro…</button>
+                        </div>
+                    </div>
+                    <input id="goal-unit" list="goal-units" maxlength="30" required placeholder="Digite a unidade (ex.: páginas, horas, sessões)">
+                    <datalist id="goal-units">
+                        <option value="páginas"></option>
+                        <option value="horas"></option>
+                        <option value="minutos"></option>
+                        <option value="sessões"></option>
+                        <option value="km"></option>
+                        <option value="aulas"></option>
+                    </datalist>
+
+                    <label for="goal-frequency">3. Com que frequência?</label>
+                    <div id="goal-frequency-pills" class="seg-3" style="margin-bottom:14px;" role="group" aria-label="Frequência da meta">
+                        <button type="button" class="chip-btn" data-goal-freq="DAILY" aria-pressed="false">Por dia</button>
+                        <button type="button" class="chip-btn" data-goal-freq="WEEKLY" aria-pressed="true">Por semana</button>
+                        <button type="button" class="chip-btn" data-goal-freq="MONTHLY" aria-pressed="false">Por mês</button>
+                    </div>
+                    <select id="goal-frequency" hidden required>
+                        <option value="DAILY">Diária</option>
+                        <option value="WEEKLY" selected>Semanal (seg–dom)</option>
+                        <option value="MONTHLY">Mensal</option>
+                    </select>
+
+                    <label for="goal-category">4. Em qual área da sua rotina? <small>(opcional)</small></label>
+                    <div id="goal-category-chips" class="quick-chips" style="margin-bottom:10px;" role="group" aria-label="Área da meta">
+                        <button type="button" class="chip-btn" data-goal-cat="Estudos" aria-pressed="false">Estudos</button>
+                        <button type="button" class="chip-btn" data-goal-cat="Saúde" aria-pressed="false">Saúde</button>
+                        <button type="button" class="chip-btn" data-goal-cat="Exercício" aria-pressed="false">Exercício</button>
+                        <button type="button" class="chip-btn" data-goal-cat="Carreira" aria-pressed="false">Carreira</button>
+                        <button type="button" class="chip-btn" data-goal-cat="Foco" aria-pressed="false">Foco</button>
+                        <button type="button" class="chip-btn" data-goal-cat="Casa" aria-pressed="false">Casa</button>
+                    </div>
+                    <input id="goal-category" list="goal-categories" maxlength="40" placeholder="Ou escreva outra área (opcional)">
                     <datalist id="goal-categories">
                         <option value="Estudos"></option>
                         <option value="Leitura"></option>
@@ -496,42 +740,20 @@
                         <option value="Saúde"></option>
                         <option value="Exercício"></option>
                     </datalist>
-                    <label for="goal-description">Descrição <small>opcional</small></label>
-                    <textarea id="goal-description" rows="2" maxlength="1000"></textarea>
-                    <div class="field-pair">
-                        <div>
-                            <label for="goal-target">Quantidade-alvo</label>
-                            <input id="goal-target" type="number" min="0.01" max="99999999.99" step="0.01" required>
-                        </div>
-                        <div>
-                            <label for="goal-unit">Unidade de medida</label>
-                            <input id="goal-unit" list="goal-units" maxlength="30" required placeholder="Ex.: horas, páginas, sessões">
-                            <datalist id="goal-units">
-                                <option value="horas"></option>
-                                <option value="minutos"></option>
-                                <option value="sessões"></option>
-                                <option value="páginas"></option>
-                                <option value="candidaturas"></option>
-                                <option value="km"></option>
-                            </datalist>
-                        </div>
+
+                    <details class="goal-extra-options">
+                        <summary>Opções avançadas (data de início e observação)</summary>
+                        <label for="goal-start" style="margin-top:10px;">Começar em</label>
+                        <input id="goal-start" type="date" required>
+                        <label for="goal-description">Observação <small>(opcional)</small></label>
+                        <textarea id="goal-description" rows="2" maxlength="1000" placeholder="Detalhes extras sobre esta meta"></textarea>
+                    </details>
+
+                    <div id="goal-live-preview" class="goal-preview-box">
+                        Preencha o objetivo acima para ver o resumo da sua meta.
                     </div>
-                    <div class="field-pair">
-                        <div>
-                            <label for="goal-frequency">Frequência</label>
-                            <select id="goal-frequency" required>
-                                <option value="DAILY">Diária</option>
-                                <option value="WEEKLY" selected>Semanal (seg–dom)</option>
-                                <option value="MONTHLY">Mensal</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label for="goal-start">Data de início</label>
-                            <input id="goal-start" type="date" required>
-                        </div>
-                    </div>
-                    <p class="form-hint">Alterações da quantidade-alvo entram em vigor no próximo período, preservando o histórico anterior.</p>
-                    <button id="save-goal" type="submit" class="primary full">Adicionar meta</button>
+
+                    <button id="save-goal" type="submit" class="primary full">Criar meta</button>
                     <button id="cancel-goal-edit" type="button" class="quiet full" hidden>Cancelar edição</button>
                 </form>
             </div>
@@ -632,11 +854,39 @@
 
         <section id="exercises-view" hidden aria-labelledby="exercises-title">
             <div class="workspace-heading">
-                <h1 id="exercises-title" tabindex="-1">Exercícios físicos</h1>
-                <p id="exercises-summary"></p>
+                <h1 id="exercises-title" tabindex="-1">Exercícios</h1>
+                <p id="exercises-summary">Gerencie seus treinos e sincronize automaticamente com a Minha Rotina.</p>
             </div>
+            <div class="exercise-kpi-strip">
+                <div class="kpi-card">
+                    <span class="kpi-label">Treinos na semana</span>
+                    <strong id="ex-kpi-sessions" class="kpi-value">0</strong>
+                    <div class="kpi-track"><div id="ex-kpi-bar" class="kpi-fill-green"></div></div>
+                    <span id="ex-kpi-sessions-sub" class="kpi-sub">Sem treinos programados</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Tempo ativo</span>
+                    <strong id="ex-kpi-minutes" class="kpi-value">0 min</strong>
+                    <span class="kpi-sub">Total registrado na semana</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Sequência semanal</span>
+                    <strong id="ex-kpi-streak" class="kpi-value kpi-purple">0 semanas</strong>
+                    <span class="kpi-sub">Semanas consecutivas com treino</span>
+                </div>
+            </div>
+
             <div class="workspace">
-                <section class="exercise-section" aria-label="Histórico de exercícios físicos">
+                <section class="exercise-section" aria-label="Treinos programados e histórico">
+                    <div class="panel-header">
+                        <h2>Treinos programados</h2>
+                    </div>
+                    <ul id="workout-plan-list" class="task-list" style="margin-bottom:24px;"></ul>
+                    <p id="workout-plans-empty" class="empty" hidden style="margin-bottom:24px;">Nenhum treino programado ainda. Crie um ao lado para integrá-lo à Minha Rotina.</p>
+
+                    <div class="panel-header">
+                        <h2>Histórico recente</h2>
+                    </div>
                     <form id="exercise-filter-form" class="history-controls">
                         <div>
                             <label for="exercise-filter-from">De</label>
@@ -656,43 +906,106 @@
                 </section>
 
                 <form id="exercise-form" class="panel">
-                    <h2 id="exercise-form-title">Novo exercício</h2>
-                    <label for="exercise-type">Tipo de exercício</label>
-                    <input id="exercise-type" list="exercise-types" maxlength="80" required placeholder="Ex.: Corrida, Musculação, Caminhada">
+                    <h2 id="exercise-form-title">Novo treino / exercício</h2>
+                    <label for="exercise-type">Atividade</label>
+                    <div id="exercise-type-chips" class="quick-chips" style="margin-bottom:10px;" role="group" aria-label="Atividades rápidas">
+                        <button type="button" class="chip-btn" data-ex-type="Musculação" data-ex-cat="Força" aria-pressed="false">Musculação</button>
+                        <button type="button" class="chip-btn" data-ex-type="Corrida" data-ex-cat="Cardio" aria-pressed="false">Corrida</button>
+                        <button type="button" class="chip-btn" data-ex-type="Caminhada" data-ex-cat="Cardio" aria-pressed="false">Caminhada</button>
+                        <button type="button" class="chip-btn" data-ex-type="Ciclismo" data-ex-cat="Cardio" aria-pressed="false">Ciclismo</button>
+                        <button type="button" class="chip-btn" data-ex-type="Alongamento" data-ex-cat="Mobilidade" aria-pressed="false">Alongamento</button>
+                        <button type="button" class="chip-btn" data-ex-type="" data-ex-cat="" aria-pressed="false">Outro</button>
+                    </div>
+                    <input id="exercise-type" list="exercise-types" maxlength="80" required placeholder="Ex.: Musculação, Corrida, Caminhada">
                     <datalist id="exercise-types">
-                        <option value="Corrida"></option>
                         <option value="Musculação"></option>
+                        <option value="Corrida"></option>
                         <option value="Caminhada"></option>
                         <option value="Ciclismo"></option>
                         <option value="Natação"></option>
                         <option value="Alongamento"></option>
                     </datalist>
-                    <label for="exercise-category">Categoria <small>opcional</small></label>
-                    <input id="exercise-category" list="exercise-categories" maxlength="40" placeholder="Ex.: Cardio, Força, Mobilidade">
+
+                    <label for="exercise-category">Categoria <small>(opcional)</small></label>
+                    <input id="exercise-category" list="exercise-categories" maxlength="40" placeholder="Ex.: Força, Cardio, Mobilidade">
                     <datalist id="exercise-categories">
-                        <option value="Cardio"></option>
                         <option value="Força"></option>
+                        <option value="Cardio"></option>
                         <option value="Mobilidade"></option>
                         <option value="Esporte"></option>
                     </datalist>
-                    <div class="field-pair">
-                        <div>
-                            <label for="exercise-date">Data</label>
-                            <input id="exercise-date" type="date" required>
+
+                    <label class="toggle-row">
+                        <span>
+                            <strong>Mostrar na Minha Rotina</strong>
+                            <small>Sincroniza este treino com a agenda diária</small>
+                        </span>
+                        <input id="exercise-show-routine" type="checkbox" checked>
+                    </label>
+
+                    <div id="exercise-plan-fields">
+                        <label>Recorrência</label>
+                        <div class="seg-3" style="margin-bottom:12px;" role="group" aria-label="Recorrência do treino">
+                            <button type="button" class="chip-btn" data-ex-freq="ONCE" aria-pressed="true">Uma vez</button>
+                            <button type="button" class="chip-btn" data-ex-freq="DAILY" aria-pressed="false">Todos os dias</button>
+                            <button type="button" class="chip-btn" data-ex-freq="WEEKLY" aria-pressed="false">Dias específicos</button>
                         </div>
-                        <div>
-                            <label for="exercise-duration">Duração (min)</label>
-                            <input id="exercise-duration" type="number" min="1" max="1440" step="1" required>
+                        <input id="exercise-frequency" type="hidden" value="ONCE">
+
+                        <fieldset id="exercise-weekdays-group" class="weekdays-group" hidden>
+                            <legend>Dias do treino</legend>
+                            <div class="weekday-grid">
+                                <label class="weekday-chip"><input type="checkbox" name="exercise-weekday" value="1"><span>Seg</span></label>
+                                <label class="weekday-chip"><input type="checkbox" name="exercise-weekday" value="2"><span>Ter</span></label>
+                                <label class="weekday-chip"><input type="checkbox" name="exercise-weekday" value="3"><span>Qua</span></label>
+                                <label class="weekday-chip"><input type="checkbox" name="exercise-weekday" value="4"><span>Qui</span></label>
+                                <label class="weekday-chip"><input type="checkbox" name="exercise-weekday" value="5"><span>Sex</span></label>
+                                <label class="weekday-chip"><input type="checkbox" name="exercise-weekday" value="6"><span>Sáb</span></label>
+                                <label class="weekday-chip"><input type="checkbox" name="exercise-weekday" value="7"><span>Dom</span></label>
+                            </div>
+                        </fieldset>
+
+                        <label>Horário</label>
+                        <div class="seg-2" style="margin-bottom:12px;" role="group" aria-label="Tipo de horário do treino">
+                            <button type="button" class="chip-btn" data-ex-time-mode="fixed" aria-pressed="true">Horário fixo</button>
+                            <button type="button" class="chip-btn" data-ex-time-mode="window" aria-pressed="false">Início e fim</button>
+                        </div>
+
+                        <div id="exercise-window-fields" class="field-pair" hidden>
+                            <div>
+                                <label for="exercise-time-start">Início</label>
+                                <input id="exercise-time-start" type="time">
+                            </div>
+                            <div>
+                                <label for="exercise-time-end">Fim <small id="exercise-window-badge"></small></label>
+                                <input id="exercise-time-end" type="time">
+                            </div>
+                        </div>
+
+                        <div id="exercise-fixed-fields" class="field-pair">
+                            <div>
+                                <label for="exercise-time-fixed">Horário <small>(opcional)</small></label>
+                                <input id="exercise-time-fixed" type="time">
+                            </div>
+                            <div>
+                                <label for="exercise-duration">Duração (min)</label>
+                                <input id="exercise-duration" type="number" min="1" max="1440" step="1" value="45" required>
+                            </div>
                         </div>
                     </div>
-                    <label for="exercise-notes">Anotações <small>opcional</small></label>
+
+                    <label for="exercise-date">Data (ou início)</label>
+                    <input id="exercise-date" type="date" required>
+
+                    <label for="exercise-notes">Anotações <small>(opcional)</small></label>
                     <textarea id="exercise-notes" rows="2" maxlength="1000"></textarea>
+
                     <fieldset class="weekdays-group">
                         <legend>Vincular a metas compatíveis <small>(opcional)</small></legend>
                         <div id="exercise-goals-options" class="goal-link-list"></div>
                         <p id="exercise-goals-empty" class="form-hint" hidden>Cadastre uma meta em minutos, horas ou sessões para vinculá-la automaticamente.</p>
                     </fieldset>
-                    <button id="save-exercise" type="submit" class="primary full">Registrar exercício</button>
+                    <button id="save-exercise" type="submit" class="primary full">Salvar treino</button>
                     <button id="cancel-exercise-edit" type="button" class="quiet full" hidden>Cancelar edição</button>
                 </form>
             </div>

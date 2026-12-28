@@ -64,9 +64,15 @@ class HabitOccurrence {
         return state;
     }
 
+    Instant completedAt() {
+        return completedAt;
+    }
+
     void changeState(ActivityState state, Instant at) {
         if (state == ActivityState.DONE && this.state != state) {
             completedAt = at;
+        } else if (state != ActivityState.DONE) {
+            completedAt = null;
         }
         this.state = state;
     }

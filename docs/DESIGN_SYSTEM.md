@@ -35,10 +35,11 @@ O painel reúne progresso, atividades sem horário, tarefas sem data, próximas 
 
 ## Módulo Insights
 
-Diretrizes visuais aprovadas para o futuro menu **Insights**, mantendo o tema escuro e a implementação em HTML e CSS semânticos:
+Diretrizes visuais aprovadas para o menu **Insights**, mantendo o tema escuro e a implementação em HTML e CSS semânticos:
 
 | Papel no módulo Insights | Cor | Uso previsto |
 |---|---|---|
+| Fundo | `#151418` | Fundo da seção |
 | Superfície de cartões e painéis | `#242329` | Contêineres de métricas, gráficos, ranking e sugestões |
 | Destaque roxo | `#a78bfa` | Filtros ativos, ênfases visuais e barras principais (alinhado a `--accent`) |
 | Indicador positivo | `#86efac` | Taxa de conclusão favorável, tarefas antecipadas e sinais de evolução |
@@ -47,10 +48,10 @@ Diretrizes visuais aprovadas para o futuro menu **Insights**, mantendo o tema es
 ### Estrutura e componentes aprovados
 
 - **Filtros segmentados de período:** alternância entre **Semana**, **Mês** e **90 dias**, com estado ativo anunciado por atributos acessíveis (`aria-pressed`).
-- **Cartões de métricas em duas colunas:** exibição objetiva de taxa de conclusão, atividades não realizadas e tarefas concluídas antecipadamente, adaptando-se a uma coluna em larguras compactas sem rolagem horizontal da página (até `320 px`).
+- **Cartões de métricas em duas colunas:** taxa de conclusão, atividades não realizadas, tarefas antecipadas e melhor sequência. Em larguras compactas, os cartões ocupam uma coluna. Cada cartão permite expandir a lista de atividades quando há resultados.
 - **Gráficos de barras horizontais:** distribuição de frequência de todos os motivos de não realização, sempre acompanhada de rótulos e valores textuais legíveis.
 - **Ranking de dificuldades e cartões de sugestões:** lista ordenada das atividades com maior recorrência de dificuldade e cartões de recomendações práticas geradas localmente.
-- **Referência visual obrigatória:** preservar fielmente o layout aprovado por Gustavo no ChatGPT. **Solicitar o protótipo visual completo ao desenvolvedor antes de iniciar a implementação de interface do módulo Insights.**
+- Gustavo confirmou a aprovação do protótipo visual da KR-017.1 e forneceu as diretrizes da implementação.
 
 ## Módulo Minha Rotina (KR-019.1)
 

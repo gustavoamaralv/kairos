@@ -124,6 +124,54 @@ class EmailVerificationService {
         mailSender.sendVerificationCode(email, code, true);
     }
 
+    @Transactional
+    void requestPasswordReset(String rawEmail) {
+        mailSender.ensureConfigured();
+        String email = normalizeEmail(rawEmail);
+        if (!isValidEmail(email)) {
+            return;
+        }
+        Account account = accounts.findLockedByEmail(email).orElse(null);
+        if (account == null || !account.emailVerified()) {
+            return;
+        }
+        Instant now = Instant.now(clock);
+        if (account.resetLastSentAt() != null
+                && now.isBefore(account.resetLastSentAt().plus(RESEND_COOLDOWN))) {
+            return;
+        }
+        String code = generateCode();
+        account.issueResetCode(passwordEncoder.encode(code), now.plus(CODE_LIFETIME), now);
+        accounts.saveAndFlush(account);
+        mailSender.sendPasswordResetCode(email, code);
+    }
+
+    @Transactional
+    boolean resetPassword(String rawEmail, String code, String newPassword) {
+        String email = normalizeEmail(rawEmail);
+        validateRegistrationPassword(newPassword);
+        if (!isValidEmail(email) || code == null || !CODE_PATTERN.matcher(code).matches()) {
+            return false;
+        }
+        Account account = accounts.findLockedByEmail(email).orElse(null);
+        if (account == null || !account.emailVerified()) {
+            return false;
+        }
+        Instant now = Instant.now(clock);
+        if (account.resetCodeHash() == null
+                || account.resetExpiresAt() == null
+                || !now.isBefore(account.resetExpiresAt())
+                || account.resetAttempts() >= MAX_ATTEMPTS) {
+            return false;
+        }
+        if (!passwordEncoder.matches(code, account.resetCodeHash())) {
+            account.recordFailedReset(MAX_ATTEMPTS);
+            return false;
+        }
+        account.completePasswordReset(passwordEncoder.encode(newPassword));
+        return true;
+    }
+
     static String normalizeEmail(String email) {
         return email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
     }

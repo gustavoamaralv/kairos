@@ -84,15 +84,19 @@ class HabitController {
     @PatchMapping("/{id}/occurrences/{date}")
     RoutineItem setCompletion(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id,
                               @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                              LocalDate confirmedScheduledDate,
                               @Valid @RequestBody Completion input) {
-        return routine.setCompletion(user.accountId(), id, date, input.completed());
+        return routine.setCompletion(user.accountId(), id, date, input.completed(), confirmedScheduledDate);
     }
 
     @PatchMapping("/{id}/occurrences/{date}/state")
     RoutineItem changeState(@AuthenticationPrincipal AccountPrincipal user, @PathVariable long id,
                             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                            LocalDate confirmedScheduledDate,
                             @Valid @RequestBody StateChange input) {
-        return routine.changeState(user.accountId(), id, date, input);
+        return routine.changeState(user.accountId(), id, date, input, confirmedScheduledDate);
     }
 
     @PatchMapping("/{id}/occurrences/{date}/observation")

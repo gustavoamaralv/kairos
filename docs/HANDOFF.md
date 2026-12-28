@@ -1,5 +1,38 @@
 # Continuidade do KAIROS
 
+## KR-020 — Diário, Heatmaps, Recuperação de senha, Treinos integrados e Redesign UX (`V13`/`V14`)
+
+- **Estado atual (28/12/2026):** branch `feat/kr0171-insights`, consolidando `KR-017.1/2/3`, `KR-019.1` (`4d592b5`), `V13` e `V14` em um único commit pronto para continuidade (ex.: Claude Code). Servidor local rodando em `http://127.0.0.1:8080` conectado ao PostgreSQL 17.9 local (`127.0.0.1:54329`, esquema na versão `V14`).
+- **Correções entregues:**
+  - `InsightsService.java`: removida trava `hasStarted(...)` que escondia atividades marcadas como `MISSED` hoje antes do horário programado; incluídas tarefas sem `scheduledDate` (`DONE`/`MISSED`) usando a data de conclusão ou de marcação `MISSED` em `activity_state_change`.
+  - `TaskRepository.java` / `TaskService.java`: novo método `findUnscheduledMissed` / `unscheduledMissed`.
+  - `ActivityHistory.java`: proteção defensiva contra `NoSuchElementException` ao atualizar registro `MISSED` sem histórico prévio.
+  - `app.js`: corrigido texto contraditório em *Motivos de não realização* quando há não realizações sem motivo informado.
+- **Migração `V13__daily_journal_and_reviews.sql`:**
+  - Tabelas `daily_checkin` e `weekly_review` (pacote `br.com.kairos.journal`, `JournalController` em `/api/journal/checkins` e `/api/journal/reviews`).
+  - `GET /api/insights/heatmap?mode=month|year&year=AAAA&month=MM`, insights por categoria, recordes do período e correlação com humor/energia em `InsightsService`.
+- **Migração `V14__password_reset_and_workout_plans.sql`:**
+  - Colunas `reset_code_hash`, `reset_expires_at`, `reset_attempts`, `reset_last_sent_at` em `kairos_user`. Endpoints `POST /api/auth/forgot-password` e `POST /api/auth/reset-password` (liberados em `SecurityConfig` e cobertos por `LoginRateLimitFilter`).
+  - Tabela `workout_plan` (pacote `br.com.kairos.exercise`, `WorkoutPlanController` em `/api/workouts`, `POST /api/workouts/{id}/complete` registra exercício, atualiza metas vinculadas e conclui na rotina).
+- **Antecipação de hábitos e melhorias UX:**
+  - `HabitOccurrence`, `RoutineItem`, `RoutineService` e `HabitController`: conclusão antecipada de hábitos futuros com `confirmedScheduledDate`, preservando a ocorrência na data programada com `completedEarly = true` (selo verde **`Concluída antecipadamente`** na Minha Rotina e contagem em **Insights -> Antecipadas**).
+  - Minha Rotina: hidratação rápida atualizada para `+50 ml`, `+100 ml`, `+250 ml` e `+500 ml`.
+  - Tarefas: recorrência (`Não repetir / Todos os dias / Dias específicos`) e janela de tempo (`Horário fixo / Início e fim`).
+  - Redesign visual aprovado em prévia: **Metas** (questionário em 4 passos + resumo ao vivo), **Progresso** (4 KPIs, gráfico vertical diário, barras por categoria e cards de metas), **Exercícios** (KPIs semanais + treinos programados) e **Insights** (4 abas: *Resumo · Dificuldades e Motivos · Heatmap · Humor e Energia*, **mantendo o Heatmap atual intacto**).
+- **Validação executada:**
+  - `.\mvnw.cmd -o test`: `70` executados, `69` aprovados, `0` falhas, `0` erros, `1` ignorado exclusivo de PostgreSQL (`vinculoAguardaEdicaoEmTransacaoPostgres`).
+  - Flyway no PostgreSQL 17.9 local: `v12 -> v13 -> v14` aplicadas com sucesso sem perda de dados.
+  - Probe HTTP na porta `8080`: `/` -> `200`; `/api/workouts`, `/api/insights`, `/api/insights/heatmap`, `/api/journal/checkins` -> `401` sem sessão.
+- **Próximos passos recomendados para Claude Code / próxima sessão:**
+  1. Ouvir e aplicar as **correções pós-teste** que Gustavo já sinalizou ter para a próxima sessão.
+  2. Testar visualmente (desktop e mobile 390/320 px) as novas telas de **Metas**, **Progresso**, **Exercícios**, **Diário** e **Insights**, conferindo alinhamento e estados vazios.
+  3. Validar `POST /api/auth/forgot-password` e `reset-password` com SMTP real (configurado via `.\kairos.cmd smtp` em `private\mail.properties`).
+  4. Avaliar `PUT /api/workouts/{id}` para edição de treinos programados e trocar `new Locale("pt", "BR")` por `Locale.of("pt", "BR")` em `InsightSuggestions.java`.
+  5. Antes de fazer merge na `main`, rodar a suíte completa contra PostgreSQL 17.9 descartável e garantir backup frio da instância pessoal.
+- **Como iniciar o ambiente local nesta máquina:**
+  - PostgreSQL local: `data\kairos-local\postgresql\bin\pg_ctl.exe` com cluster `data\kairos-local\cluster` (porta `54329`, banco `kairos_local`, usuário `kairos_app`, senha DPAPI em `data\kairos-local\app.dpapi`).
+  - Launcher: `.\kairos.cmd` na raiz (carrega `private\mail-password.dpapi` se existir e chama `data\kairos-local\kairos.cmd`).
+
 ## KR-019.1 — Minha Rotina
 
 - **Retomada e exclusividade:** iniciada em `23/12/2026` sobre `HEAD` `198d0bc` (`V11` confirmada na `main` pública e na instância pessoal pelo operador), na branch `feat/kr0171-insights`, preservando integralmente todas as alterações locais não commitadas da `KR-017.1/2/3` sem stash, reset, commit, merge, push ou integração não autorizada de Insights. Exclusividade de escrita confirmada antes de qualquer edição (ausência de `.git/index.lock` e última modificação anterior às `01:30`).
@@ -18,8 +51,30 @@
   - **Maven offline em PostgreSQL 17.9 descartável (`127.0.0.1:54419`):** `68` executados, `68` aprovados, `0` falhas, `0` erros e `0` ignorados (Flyway aplicou `V1`–`V12`, incluindo ensaio `V11 -> V12` em schema isolado; cluster encerrado ao final).
   - **Persistência pós-reinício em PostgreSQL 17.9 descartável (`127.0.0.1:54420` / `18192`):** confirmada preservação de tarefa categorizada, observação, conclusão, hidratação, `Progresso por categoria`, isolamento entre contas (`404`) e não reaparecimento de ocorrência excluída (`ONLY_THIS`) após encerramento completo da JVM e reinício do cluster PostgreSQL (encerrados ao final).
   - **Prévia funcional isolada e Chrome Headless E2E:** prévia ativa em [127.0.0.1:18191](http://127.0.0.1:18191/) com H2 em memória, cookie `KAIROS_KR0191` e contas fictícias `rotina.demo` e `rotina.vazia` (senha `Previa-Kairos-0191!`). Chrome Headless validou estado vazio, cadastro único e recorrente, intervalo com cálculo de duração, estados e reaberturas, observação, exclusão de ocorrência com reload da página, integração em `Progresso por categoria`, calendário em `Visão geral`, zero erros de console e zero estouro horizontal em `1440`, `390` e `320 px`. Capturas salvas em `target/kr0191/` (`comparacao-referencia.png`, `minha-rotina-1440.png`, `minha-rotina-390.png`, `estado-vazio-1440.png` e `cadastro-unificado-1440.png`).
-  - **Consolidação e roteiros privados (retomada após limite do Gemini):** JAR `V12` íntegro (SHA-256 `BB8C4A5A1523B210D0B2E19BD4E5F9A9928E8298E8D9EA661606B3C2B1385762`); migrações `V1`–`V11` idênticas byte a byte às do `HEAD`; alterações de Insights preservadas no diretório de trabalho e em `target/kr0191/insights-working-backup`. Corrigida a ausência de `Base-KR018.ps1` em `target/kr0191/private` (todos os roteiros falhavam sem ele). Criado `Testar-Ficticio-KR0191.ps1`, que usa cluster PostgreSQL fictício com WAL e tablespace externos e binários copiados (sem tocar na instância pessoal) e validou: ensaio `V11 -> V12`, bloqueio por divergência, atualização, sondagem HTTP com tentativas limitadas (falha controlada em 26 s em porta livre), diagnóstico somente leitura (aplicação ativa e parada), retomada, recuperação conjunta do par `V11` (JAR + cluster/WAL/tablespace) com inventário idêntico e dados preservados. Novamente `14/14` testes JavaScript na árvore isolada.
-- **Próxima etapa:** Gustavo executa backup, ensaio e atualização pessoal `V11 -> V12` (ver `target/kr0191/private/RECUPERACAO.md`). Próxima prioridade registrada, sem implementação: conclusão antecipada na Minha Rotina. Insights (`KR-017.1/2/3`) segue como alterações locais preservadas, fora do commit da `KR-019.1`.
+- **Próxima etapa:** aguardando aprovação visual e funcional de Gustavo. Após aprovação, definir se a consolidação da `KR-019.1` para a instância pessoal (`V11 -> V12`) será empacotada isoladamente a partir de `198d0bc` (sem integrar `KR-017.1/2/3`) ou em conjunto, preparando backup frio verificado e ensaio de recuperação conjunta antes de qualquer operação no ambiente pessoal.
+
+## KR-017.3 — Sugestões personalizadas em Insights
+
+- Gustavo aprovou a KR-017.2 funcional e visualmente e autorizou a KR-017.3 na mesma branch, preservando as alterações anteriores. Relato de produto: excesso de informações e dificuldade de interpretação. Por isso as sugestões ocupam um único cartão compacto no topo e a revisão ampla de UX/UI foi registrada no roadmap como próxima prioridade após a KR-017.
+- Implementação. `InsightSuggestions` (mesmo pacote `progress`) aplica regras Java locais sobre os indicadores já calculados e devolve no máximo 3 sugestões (título, justificativa e ação), na ordem: motivo recorrente, atividade com mais dificuldade, tarefas concluídas após o horário e dia da semana com menor conclusão. Sem dados suficientes (menos de 5 resultados), não há sugestões e a tela informa isso. Limiares: motivo com ao menos 3 ocorrências e 40% das não realizações (motivo "Outro" não gera sugestão); atividade com ao menos 3 avaliações, 2 não realizações e 50%; atraso em ao menos 3 tarefas e 40% das concluídas com pontualidade medida; dia com ao menos 5 avaliações e 20 pontos abaixo da média. Sem diagnósticos, alterações automáticas, chamadas externas, migração ou dependência.
+- Testes. 7 de 7 aprovados: 4 unitários das regras (`InsightSuggestionsTest`) e 3 de Insights em `TrackingHttpTest` (H2), incluindo o novo cenário com dados suficientes, insuficientes e isolamento de conta. A suite completa, os testes JavaScript e o PostgreSQL não foram reexecutados nesta etapa (a KR-017.2 teve 13 em H2 e 11 em JavaScript).
+- Prévia em [127.0.0.1:18173](http://127.0.0.1:18173/) com H2 em memória, cookie `KAIROS_KR0173` e conta fictícia `insights.analise` / `Previa-Kairos-0172!`. Chrome headless verificou filtros (nenhuma sugestão em 7 e 30 dias; uma em 90 dias), listas, ausência de erros de script, logout e layout em 1440, 390 e 320 px. Capturas em `target/kr0173/`. A prévia anterior (18172) foi encerrada. Aguardando aprovação de Gustavo.
+
+## KR-017.2 — Análise de dificuldades e padrões em Insights
+
+- Gustavo aprovou a KR-017.1 funcional e visualmente, confirmou a exclusividade de escrita e autorizou a KR-017.2 na branch `feat/kr0171-insights`. As alterações locais da KR-017.1 foram preservadas (sem stash, reset, commit, merge ou push).
+- Implementação. `InsightsService` reaproveita os resultados da KR-017.1 e acrescenta motivos (consulta única por conta ao histórico de estados existente), sem motivo, ranking e dias da semana. `InsightsController` não mudou. A interface reusa a lista de atividades e acrescenta gráficos horizontais compactos (`app.js`, `app.css`) nas cores aprovadas. Sem migração, sem dependência.
+- Regras. Só entram resultados realizados ou não realizados que já chegaram à data e ao horário programados. Pendentes, cancelados e futuros ficam fora. Amostra pequena: menos de 3 avaliações por item no ranking e menos de 5 por dia da semana, sinalizada sem conclusão comportamental. Dia sem dados mostra "Sem dados".
+- Testes. `TrackingHttpTest` em H2: 13 executados, 12 aprovados, 0 falhas, 0 erros e 1 ignorado (exclusivo de PostgreSQL). O novo teste cobre motivos, sem motivo, ranking, dias da semana, exclusão de futuros e cancelados e isolamento de conta. Suíte JavaScript: 11 de 11. PostgreSQL não foi executado nesta etapa.
+- Prévia em [127.0.0.1:18172](http://127.0.0.1:18172/) com H2 em memória, cookie `KAIROS_KR0172` e conta fictícia `insights.analise` / `Previa-Kairos-0172!`. Chrome headless validou os três filtros, as listas, a ausência de erros de script, o logout e o layout em 1440, 390 e 320 px sem rolagem horizontal. Capturas e roteiro em `target/kr0172/`. A prévia da KR-017.1 (porta 18171) não foi alterada. Aguardando aprovação visual e funcional de Gustavo.
+
+## KR-017.1 — Estrutura e indicadores de Insights
+
+- Início na branch `feat/kr0171-insights`, a partir de `198d0bc`, com árvore limpa e a main pública conferida. Gustavo confirmou exclusividade de escrita e aprovação do protótipo.
+- Gustavo confirmou a instalação pessoal da V11. Após um timeout HTTP, executou `Diagnosticar-KR0166.ps1`, que retornou `APROVADO | V11 e HTTP confirmados. Nenhuma migracao ou restauracao executada nesta retomada.` Segundo o operador, os checksums Flyway foram conferidos, a interface retornou HTTP 200 e os endpoints protegidos retornaram HTTP 401 e 403 conforme esperado.
+- Checkpoint. Insights usa a recorrência compartilhada com Progresso e a classificação de pontualidade da V11. A API consulta a conta autenticada e calcula os indicadores a partir dos registros existentes.
+- Validação técnica concluída. `TrackingHttpTest` em H2 teve 11 aprovações, zero falhas e zero erros. O cenário que exige PostgreSQL foi pulado. A suíte JavaScript teve 11 aprovações. O teste de Insights cobriu autenticação, isolamento, filtros, legados, pendências, datas futuras, cancelamentos e recálculo após reabertura.
+- Prévia em [127.0.0.1:18171](http://127.0.0.1:18171/) com H2 em memória, cookie exclusivo e conta fictícia `insights.demo`. Chrome headless verificou os filtros, quatro listas de atividades, logout e o layout em 1440, 390 e 320 px. As capturas ficam em `target/kr0171/`. Próxima etapa é a aprovação visual e funcional por Gustavo.
 
 ## KR-016.6 — Conclusão antecipada e pontualidade de tarefas
 

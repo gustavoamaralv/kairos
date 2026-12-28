@@ -38,6 +38,16 @@ class Account {
 
     private Instant verificationLastSentAt;
 
+    @Column(length = 100)
+    private String resetCodeHash;
+
+    private Instant resetExpiresAt;
+
+    @Column(nullable = false)
+    private int resetAttempts;
+
+    private Instant resetLastSentAt;
+
     protected Account() {
     }
 
@@ -119,5 +129,42 @@ class Account {
         this.verificationCodeHash = null;
         this.verificationExpiresAt = null;
         this.verificationAttempts = 0;
+    }
+
+    String resetCodeHash() {
+        return resetCodeHash;
+    }
+
+    Instant resetExpiresAt() {
+        return resetExpiresAt;
+    }
+
+    int resetAttempts() {
+        return resetAttempts;
+    }
+
+    Instant resetLastSentAt() {
+        return resetLastSentAt;
+    }
+
+    void issueResetCode(String codeHash, Instant expiresAt, Instant sentAt) {
+        this.resetCodeHash = codeHash;
+        this.resetExpiresAt = expiresAt;
+        this.resetLastSentAt = sentAt;
+        this.resetAttempts = 0;
+    }
+
+    void recordFailedReset(int maxAttempts) {
+        this.resetAttempts++;
+        if (this.resetAttempts >= maxAttempts) {
+            this.resetCodeHash = null;
+        }
+    }
+
+    void completePasswordReset(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+        this.resetCodeHash = null;
+        this.resetExpiresAt = null;
+        this.resetAttempts = 0;
     }
 }

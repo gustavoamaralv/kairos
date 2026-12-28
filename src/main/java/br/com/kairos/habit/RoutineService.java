@@ -161,22 +161,22 @@ public class RoutineService {
             }
         }
 
-        RoutineItem item(Habit habit, LocalDate date, List<HabitSchedule> timeline) {
+        RoutineItem item(Habit habit, LocalDate date, List<HabitSchedule> timeline, java.time.ZoneId zone) {
             Slot slot = new Slot(habit.id(), date);
             HabitOccurrence record = byDate.get(slot);
             boolean scheduled = record != null && record.scheduleException()
                     || (!movedAway.contains(slot) && ScheduleRule.isScheduled(date, habit.startDate(), timeline));
             return scheduled || record != null
-                    ? RoutineService.item(habit, date, timeline, scheduled, record)
+                    ? RoutineService.item(habit, date, timeline, scheduled, record, zone)
                     : null;
         }
     }
 
-    private static List<RoutineItem> itemsForDay(LocalDate date, List<Habit> candidates,
-                                                Map<Long, List<HabitSchedule>> timelines, OccurrenceDays records) {
+    private List<RoutineItem> itemsForDay(LocalDate date, List<Habit> candidates,
+                                          Map<Long, List<HabitSchedule>> timelines, OccurrenceDays records) {
         List<RoutineItem> items = new ArrayList<>();
         for (Habit habit : candidates) {
-            RoutineItem item = records.item(habit, date, timelines.getOrDefault(habit.id(), List.of()));
+            RoutineItem item = records.item(habit, date, timelines.getOrDefault(habit.id(), List.of()), clock.getZone());
             if (item != null) {
                 items.add(item);
             }
@@ -201,7 +201,7 @@ public class RoutineService {
         List<HabitSchedule> timeline = schedules.findAllByHabitId(habitId);
         var records = new OccurrenceDays(occurrences.findInRange(List.of(habitId), from, to));
         for (LocalDate day = to; !day.isBefore(from); day = day.minusDays(1)) {
-            RoutineItem item = records.item(habit, day, timeline);
+            RoutineItem item = records.item(habit, day, timeline, clock.getZone());
             if (item != null) {
                 entries.add(new HistoryEntry(day, item.state(), item.scheduled(), item.occurrenceDate(),
                         item.scheduledTime(), item.durationMinutes()));
@@ -227,7 +227,7 @@ public class RoutineService {
         }
         var records = new OccurrenceDays(occurrences.findInRange(List.of(habitId), from, today));
         for (LocalDate date = from; !date.isAfter(today); date = date.plusDays(1)) {
-            RoutineItem item = records.item(habit, date, timeline);
+            RoutineItem item = records.item(habit, date, timeline, clock.getZone());
             if (item != null && item.scheduled() && item.state() != CANCELLED) {
                 streaks.record(item.state() == DONE, item.state() == MISSED || date.isBefore(today));
             }
@@ -250,12 +250,25 @@ public class RoutineService {
     }
 
     @Transactional
-    RoutineItem setCompletion(long ownerId, long habitId, LocalDate date, boolean completed) {
-        return changeState(ownerId, habitId, date, new StateChange(completed ? DONE : PENDING, null, null, null));
+    public RoutineItem setCompletion(long ownerId, long habitId, LocalDate date, boolean completed) {
+        return setCompletion(ownerId, habitId, date, completed, null);
+    }
+
+    @Transactional
+    public RoutineItem setCompletion(long ownerId, long habitId, LocalDate date, boolean completed,
+                                     LocalDate confirmedScheduledDate) {
+        return changeState(ownerId, habitId, date, new StateChange(completed ? DONE : PENDING, null, null, null),
+                confirmedScheduledDate);
     }
 
     @Transactional
     RoutineItem changeState(long ownerId, long habitId, LocalDate date, StateChange change) {
+        return changeState(ownerId, habitId, date, change, null);
+    }
+
+    @Transactional
+    RoutineItem changeState(long ownerId, long habitId, LocalDate date, StateChange change,
+                            LocalDate confirmedScheduledDate) {
         Habit habit = habits.findLockedByIdAndOwnerId(habitId, ownerId).orElseThrow(RoutineService::missingHabit);
         LocalDate today = LocalDate.now(clock);
         var found = occurrences.findByHabitIdAndOccurrenceDate(habitId, date);
@@ -267,8 +280,14 @@ public class RoutineService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Use a data original da ocorrência reagendada.");
         }
         LocalDate effective = found.map(HabitOccurrence::effectiveDate).orElse(date);
-        if (effective.isAfter(today) && (change.state() == DONE || change.state() == MISSED)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não é possível registrar uma data futura.");
+        if (effective.isAfter(today)) {
+            if (change.state() == MISSED) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não é possível registrar uma data futura.");
+            }
+            if (change.state() == DONE && !effective.equals(confirmedScheduledDate)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Confirme a conclusão antecipada para a data programada.");
+            }
         }
         if ((found.isEmpty() && date.isBefore(habit.startDate())) || effective.isAfter(today.plusDays(FUTURE_WINDOW_DAYS))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Data fora do período permitido.");
@@ -290,7 +309,7 @@ public class RoutineService {
                 occurrence.updateObservation(change.details());
             }
         }
-        return item(habit, effective, timeline, scheduled, occurrence);
+        return item(habit, effective, timeline, scheduled, occurrence, clock.getZone());
     }
 
     @Transactional
@@ -331,7 +350,7 @@ public class RoutineService {
                         new StateChange(MISSED, MISSED, latest == null ? null : latest.reason(), input.observation()));
             }
         }
-        return item(habit, effective, timeline, scheduled, occurrence);
+        return item(habit, effective, timeline, scheduled, occurrence, clock.getZone());
     }
 
     @Transactional(readOnly = true)
@@ -343,15 +362,26 @@ public class RoutineService {
     }
 
     private static RoutineItem item(Habit habit, LocalDate date, List<HabitSchedule> timeline,
-                                    boolean scheduled, HabitOccurrence record) {
+                                    boolean scheduled, HabitOccurrence record, java.time.ZoneId zone) {
         HabitSchedule schedule = ScheduleRule.applicable(date, timeline);
         boolean exception = record != null && record.scheduleException();
+        LocalTime time = exception ? record.scheduledTime() : schedule.scheduledTime();
+        ActivityState state = record == null ? PENDING : record.state();
+        java.time.Instant completedAt = record == null ? null : record.completedAt();
+        boolean early = false;
+        if (state == DONE && completedAt != null) {
+            var completedZdt = completedAt.atZone(zone);
+            LocalDate completedDate = completedZdt.toLocalDate();
+            early = completedDate.isBefore(date)
+                    || (completedDate.equals(date) && time != null && completedZdt.toLocalTime().isBefore(time));
+        }
         return new RoutineItem(habit.id(), habit.name(), habit.description(), habit.category(),
                 record == null ? null : record.observation(),
-                exception ? record.scheduledTime() : schedule.scheduledTime(),
+                time,
                 exception ? record.durationMinutes() : schedule.durationMinutes(),
-                record == null ? PENDING : record.state(), scheduled, habit.status(),
-                record == null ? date : record.occurrenceDate());
+                state, scheduled, habit.status(),
+                record == null ? date : record.occurrenceDate(),
+                completedAt, early);
     }
 
     private Habit ownedHabit(long ownerId, long id) {

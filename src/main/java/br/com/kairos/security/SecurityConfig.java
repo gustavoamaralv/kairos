@@ -35,7 +35,8 @@ class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
                         .requestMatchers(GET, "/", "/index.html", "/app.css", "/app.js", "/api/auth/csrf").permitAll()
                         .requestMatchers(POST, "/api/auth/login", "/api/auth/register",
-                                "/api/auth/verify-email", "/api/auth/resend-verification").permitAll()
+                                "/api/auth/verify-email", "/api/auth/resend-verification",
+                                "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
                         .anyRequest().authenticated())
                 .requestCache(cache -> cache.disable())
                 .formLogin(login -> login

@@ -102,7 +102,7 @@ O público-alvo comercial deverá ser validado futuramente.
 ### Menu Insights
 
 - Filtrar análises por **semana**, **mês** e **90 dias**.
-- Acompanhar taxa de conclusão, total de atividades não realizadas e tarefas concluídas antecipadamente.
+- Acompanhar taxa de conclusão, total de atividades não realizadas, tarefas concluídas antecipadamente e melhor sequência de dias. Cada indicador permite consultar suas atividades.
 - Visualizar a frequência de todos os motivos de não realização e o ranking de atividades com maior dificuldade.
 - Identificar padrões comportamentais e apresentar sugestões personalizadas baseadas inicialmente em regras determinísticas em Java, sem dependência de APIs externas.
 - Preparar evolução futura para assistente conversacional com IA mediante proteção rigorosa dos dados pessoais ([SECURITY.md](../SECURITY.md)) e identidade visual definida no [Design System](DESIGN_SYSTEM.md).
@@ -166,12 +166,12 @@ Metas quantitativas, hidratação, exercícios, dashboard de indicadores, evolu�
 
 ## 10. Limitações atuais
 
-O KAIROS está direcionado à estabilização para uso diário exclusivamente local (`KR-018`), com persistência em PostgreSQL dedicado e inicialização pelo launcher local existente. O cadastro local exige confirmação do endereço de e-mail por código de 6 dígitos (requerendo configuração SMTP privada fora do Git para envio real), sem ativar contas não verificadas. Recuperação automática de senha, hospedagem externa (`KR-015` suspensa) e novas funcionalidades além da estabilização permanecem para etapas futuras. O protótipo de console em memória integra o histórico de aprendizado.
+O KAIROS é um sistema pessoal exclusivamente local, com persistência em PostgreSQL dedicado (`V14`) e inicialização pelo launcher local existente. O cadastro e a recuperação de senha por código de 6 dígitos utilizam configuração SMTP privada fora do Git (`private/mail.properties`). Hospedagem externa (`KR-015`) segue suspensa. O protótipo de console em memória integra o histórico de aprendizado.
 
 ## 11. Decisões pendentes
 
 - Definição do nome definitivo do produto (`KAIROS` adotado como nome provisório na `TK-008`).
-- Identidade visual definitiva (tema escuro implantado na KR-013 e diretrizes cromáticas e estruturais do módulo Insights aprovadas em [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md); solicitar o protótipo completo aprovado no ChatGPT antes da implementação visual de Insights).
+- Identidade visual definitiva com tema escuro implantado na KR-013 e diretrizes do protótipo de Insights registradas no [Design System](DESIGN_SYSTEM.md).
 - Regras de negócio detalhadas.
 - Validação do MVP no uso pessoal e revisão das prioridades a partir desse uso.
 - Modelo de inteligência artificial.

@@ -19,6 +19,12 @@ interface TaskRepository extends JpaRepository<Task, Long> {
             """)
     List<Task> findForProgress(long ownerId, LocalDate from, LocalDate to, Instant start, Instant through);
 
+    @Query("""
+            select t from Task t where t.ownerId = :ownerId
+              and t.scheduledDate is null and t.state = br.com.kairos.activity.ActivityState.MISSED
+            """)
+    List<Task> findUnscheduledMissed(long ownerId);
+
     Optional<Task> findByIdAndOwnerId(long id, long ownerId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

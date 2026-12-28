@@ -44,12 +44,16 @@ public class TaskService {
         return tasks.findForProgress(ownerId, from, to, start, through).stream().map(this::view).toList();
     }
 
+    public List<TaskView> unscheduledMissed(long ownerId) {
+        return tasks.findUnscheduledMissed(ownerId).stream().map(this::view).toList();
+    }
+
     TaskView find(long ownerId, long id) {
         return view(ownedTask(ownerId, id));
     }
 
     @Transactional
-    TaskView create(long ownerId, TaskInput input) {
+    public TaskView create(long ownerId, TaskInput input) {
         return view(tasks.save(new Task(ownerId, input)));
     }
 
@@ -69,7 +73,7 @@ public class TaskService {
     }
 
     @Transactional
-    TaskView setCompleted(long ownerId, long id, boolean completed, LocalDate confirmedScheduledDate) {
+    public TaskView setCompleted(long ownerId, long id, boolean completed, LocalDate confirmedScheduledDate) {
         return changeState(ownerId, id, new StateChange(completed ? ActivityState.DONE : ActivityState.PENDING,
                 null, null, null), confirmedScheduledDate);
     }

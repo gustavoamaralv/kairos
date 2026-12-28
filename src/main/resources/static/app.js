@@ -3,6 +3,7 @@ const find = (id) => document.getElementById(id);
 const loginForm = find('login-form');
 const registerForm = find('register-form');
 const verifyForm = find('verify-form');
+const forgotForm = find('forgot-form');
 const authModeButtons = [...document.querySelectorAll('[data-auth-mode]')];
 const taskForm = find('task-form');
 const habitForm = find('habit-form');
@@ -30,6 +31,7 @@ const hydrationHistoryList = find('hydration-history-list');
 const exerciseList = find('exercise-list');
 
 const navButtons = [...document.querySelectorAll('[data-view]')];
+const insightsFilters = [...document.querySelectorAll('[data-insights-days]')];
 const taskFilterButtons = [...document.querySelectorAll('[data-filter]')];
 const habitFilterButtons = [...document.querySelectorAll('[data-habit-filter]')];
 const goalFilterButtons = [...document.querySelectorAll('[data-goal-filter]')];
@@ -75,6 +77,7 @@ const percentFormatter = new Intl.NumberFormat('pt-BR', {
 const integerFormatter = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 
 let csrf;
+let insightsRequest = 0;
 const header = document.querySelector('.topbar');
 const compact = matchMedia('(max-width: 960px)');
 const menu = find('menu');
@@ -273,6 +276,10 @@ function showLogin() {
     weeklyExercises = [];
     todayRoutine = [];
     find('progress-results').replaceChildren();
+    insightsRequest++;
+    find('insights-results').replaceChildren();
+    find('insights-period').textContent = '';
+    setInsightsFilter('7');
     serverToday = '';
     selectedDate = '';
     calendarMode = 'day';
@@ -317,10 +324,11 @@ function showLogin() {
     find('exercises-summary').textContent = '';
     header.hidden = true;
     find('account').hidden = true;
-    ['routine-view', 'today-view', 'progress-view', 'tasks-view', 'habits-view', 'goals-view', 'hydration-view', 'exercises-view']
+    ['routine-view', 'today-view', 'progress-view', 'insights-view', 'journal-view', 'tasks-view', 'habits-view', 'goals-view', 'hydration-view', 'exercises-view']
         .forEach((id) => { if (find(id)) find(id).hidden = true; });
     registerForm?.reset();
     verifyForm?.reset();
+    forgotForm?.reset();
     setAuthMode('login', { focus: false });
     find('login-view').hidden = false;
 }
@@ -332,17 +340,21 @@ function setAuthMode(mode, { email = '', focus = true } = {}) {
     loginForm.hidden = mode !== 'login';
     if (registerForm) registerForm.hidden = mode !== 'register';
     if (verifyForm) verifyForm.hidden = mode !== 'verify';
+    if (forgotForm) forgotForm.hidden = mode !== 'forgot';
     if (email) {
         if (mode === 'login') find('login-username').value = email;
         else if (mode === 'register') find('register-email').value = email;
         else if (mode === 'verify') find('verify-email').value = email;
+        else if (mode === 'forgot') find('forgot-email').value = email;
     }
     if (focus && !find('login-view').hidden) {
         const target = mode === 'register'
             ? (email ? 'register-password' : 'register-email')
             : mode === 'verify'
                 ? (email ? 'verify-code' : 'verify-email')
-                : (email ? 'login-password' : 'login-username');
+                : mode === 'forgot'
+                    ? (email ? 'forgot-code' : 'forgot-email')
+                    : (email ? 'login-password' : 'login-username');
         find(target)?.focus();
     }
 }
@@ -357,6 +369,8 @@ function setActiveView(view, { focusHeading = false } = {}) {
         routine: ['routine-view', 'my-routine-title'],
         today: ['today-view', 'today-title'],
         progress: ['progress-view', 'progress-title'],
+        insights: ['insights-view', 'insights-title'],
+        journal: ['journal-view', 'journal-title'],
         tasks: ['tasks-view', 'tasks-title'],
         habits: ['habits-view', 'habits-title'],
         goals: ['goals-view', 'goals-title'],
@@ -459,6 +473,10 @@ async function openView(view) {
         await Promise.all([loadExercisesData(), loadGoalsData()]);
     } else if (view === 'progress') {
         await loadProgress();
+    } else if (view === 'insights') {
+        await Promise.all([loadInsights(), loadHeatmap()]);
+    } else if (view === 'journal') {
+        await loadJournalView();
     } else if (view === 'routine') {
         const targetDate = calendarMode !== 'day' && calendarDate ? calendarDate : selectedDate;
         if (!routine || routine.date !== targetDate) {
@@ -518,6 +536,8 @@ async function loadHydrationHistory(from = find('hydration-history-from').value,
     renderHydrationHistory();
 }
 
+let workoutDashboard = null;
+
 async function loadExercisesData() {
     const from = find('exercise-filter-from').value;
     const to = find('exercise-filter-to').value;
@@ -525,7 +545,11 @@ async function loadExercisesData() {
     if (from) params.set('from', from);
     if (to) params.set('to', to);
     const query = params.toString() ? `?${params.toString()}` : '';
-    exercises = await request(`/api/exercises${query}`);
+    [exercises, workoutDashboard] = await Promise.all([
+        request(`/api/exercises${query}`),
+        request('/api/workouts'),
+    ]);
+    renderWorkoutDashboard();
     renderExercises();
     refreshSuggestionLists();
 }
@@ -559,7 +583,6 @@ async function showApp(session) {
     find('hydration-history-to').max = serverToday;
     find('hydration-entry-date').max = serverToday;
     find('goal-entry-date').max = serverToday;
-    find('exercise-date').max = serverToday;
     find('exercise-filter-from').max = serverToday;
     find('exercise-filter-to').max = serverToday;
     find('exercise-filter-from').value = '';
@@ -947,12 +970,15 @@ function activityPath(item, date) {
 async function changeActivity(item, date, state, extra = {}) {
     const habit = item.habitId != null;
     let path = activityPath(item, date) + '/state';
-    if (!habit && state === 'DONE' && item.scheduledDate && item.scheduledDate > serverToday) {
-        const scheduledDate = formatFullDate(item.scheduledDate);
-        if (!window.confirm(`Concluir “${item.title}” antecipadamente? A tarefa continua programada para ${scheduledDate}.`)) {
+    const targetDate = habit ? date : item.scheduledDate;
+    if (state === 'DONE' && targetDate && targetDate > serverToday) {
+        const scheduledDate = formatFullDate(targetDate);
+        const label = item.title ?? item.name;
+        const kindWord = habit ? 'O hábito continua aparecendo' : 'A tarefa continua programada';
+        if (!window.confirm(`Concluir “${label}” antecipadamente? ${kindWord} em ${scheduledDate} marcado como concluído antecipadamente.`)) {
             return null;
         }
-        path += '?' + new URLSearchParams({ confirmedScheduledDate: item.scheduledDate });
+        path += '?' + new URLSearchParams({ confirmedScheduledDate: targetDate });
     }
     const updated = await request(path, {
         method: 'PATCH', body: { state, expectedState: item.state, ...extra },
@@ -1890,6 +1916,393 @@ function progressPanel(title, summary) {
     return panel;
 }
 
+function setInsightsFilter(days) {
+    insightsFilters.forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.insightsDays === days));
+    });
+}
+
+async function loadInsights() {
+    const active = insightsFilters.find(button => button.getAttribute('aria-pressed') === 'true');
+    const version = ++insightsRequest;
+    const results = find('insights-results');
+    const period = find('insights-period');
+    results.replaceChildren();
+    period.textContent = 'Carregando…';
+    try {
+        const data = await request(`/api/insights?days=${active.dataset.insightsDays}`);
+        if (version !== insightsRequest) return;
+        renderInsights(data, results);
+        period.textContent = `${formatShortDate(data.from)} a ${formatShortDate(data.to)}`;
+    } catch {
+        if (version === insightsRequest) period.textContent = 'Não foi possível carregar os indicadores.';
+    }
+}
+
+function insightsSuggestionsCard({ enoughDataForSuggestions, suggestions }) {
+    const panel = progressElement('section', null, 'panel insights-card insights-wide insights-suggestions');
+    panel.append(progressElement('h2', 'Sugestões para este período'));
+    if (!suggestions.length) {
+        panel.append(progressElement('p', enoughDataForSuggestions
+            ? 'Nenhuma sugestão necessária neste período.'
+            : 'Ainda não há dados suficientes para sugestões. Continue registrando suas atividades.', 'insights-empty'));
+        return panel;
+    }
+    const list = progressElement('ul', null, 'insights-suggestion-list');
+    for (const item of suggestions) {
+        const entry = progressElement('li');
+        const action = progressElement('p');
+        action.append(progressElement('strong', 'Sugestão: '), document.createTextNode(item.action));
+        entry.append(progressElement('strong', item.title, 'insights-suggestion-title'),
+            progressElement('p', item.reason, 'panel-meta'), action);
+        list.append(entry);
+    }
+    panel.append(list);
+    return panel;
+}
+
+function insightsCard(title, value, caption, tone, activities) {
+    const panel = progressElement('section', null, `panel insights-card ${tone}`);
+    panel.append(progressElement('h2', title), progressElement('strong', value, 'insights-value'),
+        progressElement('p', caption, 'panel-meta'));
+    if (activities.length) {
+        const details = progressElement('details');
+        details.append(progressElement('summary', 'Ver atividades'), insightsActivityList(activities));
+        panel.append(details);
+    }
+    return panel;
+}
+
+function insightsActivityList(activities) {
+    const list = progressElement('ul', null, 'insights-activities');
+    for (const activity of activities) {
+        const kind = activity.kind === 'TASK' ? 'Tarefa' : 'Hábito';
+        const outcome = activity.state === 'DONE' ? 'Realizada' : 'Não realizada';
+        const reason = activity.state === 'MISSED'
+            ? ` · ${MISSED_REASONS[activity.reason] ?? 'Sem motivo informado'}` : '';
+        const item = progressElement('li');
+        const date = formatCompactDate(activity.date);
+        const schedule = activity.scheduledDate && activity.scheduledDate !== activity.date
+            ? ` · Programada para ${formatCompactDate(activity.scheduledDate)}` : '';
+        item.append(progressElement('strong', activity.name),
+            progressElement('span', `${kind} · ${date} · ${outcome}${reason}${schedule}`, 'panel-meta'));
+        list.append(item);
+    }
+    return list;
+}
+
+function formatInsightsRate(rate) {
+    if (rate == null) return '—';
+    if (rate > 0 && rate < 0.1) return '< 0,1%';
+    if (rate < 100 && rate > 99.9) return '> 99,9%';
+    return `${rate.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+}
+
+/** Linha de gráfico horizontal compacta. Com atividades, abre a lista que compõe o indicador. */
+function insightsBarRow({ label, hint, value, percent, tone, activities, note }) {
+    const row = progressElement('li', null, 'insights-bar-row');
+    const head = progressElement('div', null, 'insights-bar-head');
+    const text = progressElement('span', null, 'insights-bar-label');
+    text.append(progressElement('strong', label));
+    if (hint) text.append(progressElement('span', hint, 'panel-meta'));
+    head.append(text, progressElement('span', value, 'insights-bar-value'));
+    const track = progressElement('div', null, `insights-bar-track ${tone}`);
+    track.setAttribute('aria-hidden', 'true');
+    const fill = progressElement('span');
+    fill.style.width = `${Math.min(100, Math.max(0, percent ?? 0))}%`;
+    track.append(fill);
+    if (activities.length) {
+        const details = progressElement('details');
+        details.append(progressElement('summary', 'Ver atividades'), insightsActivityList(activities));
+        row.append(head, track);
+        if (note) row.append(progressElement('p', note, 'panel-meta insights-note'));
+        row.append(details);
+    } else {
+        row.append(head, track);
+        if (note) row.append(progressElement('p', note, 'panel-meta insights-note'));
+    }
+    return row;
+}
+
+function insightsChartCard(title, caption, rows, emptyText) {
+    const panel = progressElement('section', null, 'panel insights-card insights-wide');
+    panel.append(progressElement('h2', title), progressElement('p', caption, 'panel-meta'));
+    if (!rows.length) {
+        panel.append(progressElement('p', emptyText, 'insights-empty'));
+        return panel;
+    }
+    const list = progressElement('ul', null, 'insights-bars');
+    rows.forEach(row => list.append(insightsBarRow(row)));
+    panel.append(list);
+    return panel;
+}
+
+const INSIGHTS_WEEKDAYS = {
+    MONDAY: 'Segunda-feira', TUESDAY: 'Terça-feira', WEDNESDAY: 'Quarta-feira', THURSDAY: 'Quinta-feira',
+    FRIDAY: 'Sexta-feira', SATURDAY: 'Sábado', SUNDAY: 'Domingo',
+};
+
+function insightsAnalysisCards({ outcomes, reasons, withoutReason, difficulties, weekdays, categories = [], records, correlations }) {
+    const totalMissed = outcomes.filter(activity => activity.state === 'MISSED').length;
+    const topReason = Math.max(1, ...reasons.map(item => item.count));
+    const reasonRows = reasons.map(item => ({
+        label: MISSED_REASONS[item.reason] ?? item.reason, value: String(item.count), tone: 'insights-attention',
+        percent: 100 * item.count / topReason, activities: item.activities,
+    }));
+    const cards = [
+        insightsChartCard('Motivos de não realização',
+            totalMissed ? `${plural(totalMissed, 'atividade não realizada', 'atividades não realizadas')} no período` : 'Nenhuma não realização no período',
+            reasonRows,
+            totalMissed
+                ? 'Nenhum motivo informado para as não realizações deste período.'
+                : 'Sem atividades não realizadas neste período.'),
+        insightsCard('Sem motivo informado', withoutReason.count,
+            totalMissed ? `de ${totalMissed} não realizadas` : 'Sem atividades não realizadas',
+            'insights-attention', withoutReason.activities),
+        insightsChartCard('Desempenho por categoria',
+            'Conclusão agrupada por categoria de tarefas e hábitos avaliados no período.',
+            categories.map(item => ({
+                label: item.category,
+                hint: item.missed > 0 ? `${plural(item.missed, 'não realizada', 'não realizadas')}` : 'Sem falhas',
+                value: `${item.completed} de ${item.evaluated} · ${formatInsightsRate(item.completionRate)}`,
+                percent: item.completionRate, tone: 'insights-positive', activities: item.activities,
+                note: item.smallSample ? 'Amostra pequena' : '',
+            })), 'Nenhuma atividade categorizada com resultado neste período.'),
+        insightsChartCard('Maiores dificuldades',
+            'Tarefas e hábitos com mais não realizações. O percentual considera apenas atividades com resultado registrado.',
+            difficulties.map(item => ({
+                label: item.name, hint: item.kind === 'TASK' ? 'Tarefa' : 'Hábito',
+                value: `${item.missed} de ${item.evaluated} · ${formatInsightsRate(item.missedRate)}`,
+                percent: item.missedRate, tone: 'insights-attention', activities: item.activities,
+                note: item.smallSample ? 'Poucas avaliações: o percentual ainda não indica um padrão.' : '',
+            })), 'Nenhuma tarefa ou hábito não realizado neste período.'),
+        insightsChartCard('Desempenho por dia da semana',
+            'Conclusão sobre as atividades avaliadas em cada dia. Poucas avaliações não indicam um padrão.',
+            weekdays.map(item => ({
+                label: INSIGHTS_WEEKDAYS[item.day] ?? item.day,
+                value: item.evaluated
+                    ? `${formatInsightsRate(item.completionRate)} · ${plural(item.evaluated, 'avaliada', 'avaliadas')}`
+                    : 'Sem dados',
+                percent: item.completionRate, tone: 'insights-positive', activities: item.activities,
+                note: item.evaluated && item.smallSample ? 'Amostra pequena' : '',
+            })), 'Sem dados neste período.'),
+    ];
+    if (records) cards.push(insightsRecordsCard(records));
+    if (correlations) cards.push(insightsCorrelationsCard(correlations));
+    return cards;
+}
+
+function insightsRecordsCard(records) {
+    const panel = progressElement('section', null, 'panel insights-card insights-wide');
+    panel.append(
+        progressElement('h2', 'Recordes do período'),
+        progressElement('p', 'Destaques de consistência consolidados a partir dos seus registros.', 'panel-meta')
+    );
+    const grid = progressElement('div', null, 'insights-mini-grid');
+    const items = [
+        ['Sequência atual', `${records.currentStreakDays} ${records.currentStreakDays === 1 ? 'dia' : 'dias'}`],
+        ['Melhor sequência', `${records.bestStreakDays} ${records.bestStreakDays === 1 ? 'dia' : 'dias'}`],
+        ['Dias ativos', `${records.activeDays} ${records.activeDays === 1 ? 'dia' : 'dias'}`],
+        ['Total realizado', `${records.totalCompleted}`],
+        ['Melhor dia', records.bestWeekday ? (INSIGHTS_WEEKDAYS[records.bestWeekday] ?? records.bestWeekday) : '—'],
+        ['Categoria destaque', records.topCategory ?? '—'],
+    ];
+    for (const [label, value] of items) {
+        const box = progressElement('div', null, 'insights-mini-stat');
+        box.append(progressElement('span', label), progressElement('strong', value));
+        grid.append(box);
+    }
+    panel.append(grid);
+    return panel;
+}
+
+function insightsCorrelationsCard(corr) {
+    const panel = progressElement('section', null, 'panel insights-card insights-wide');
+    panel.append(
+        progressElement('h2', 'Correlação com humor e energia'),
+        progressElement('p', corr.checkinDays
+            ? `Baseado em ${plural(corr.checkinDays, 'check-in diário', 'check-ins diários')} registrados no Diário.`
+            : 'Registre humor e energia no módulo Diário para acompanhar como influenciam sua rotina.', 'panel-meta')
+    );
+    if (!corr.checkinDays) {
+        const btn = progressElement('button', 'Abrir Diário rápido', 'quiet');
+        btn.type = 'button';
+        btn.addEventListener('click', () => run(btn, () => openView('journal')));
+        panel.append(btn);
+        return panel;
+    }
+    const fmtScore = (val) => val == null ? '—' : `${val.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} / 5`;
+    const grid = progressElement('div', null, 'insights-mini-grid');
+    const stats = [
+        ['Humor médio', fmtScore(corr.avgMood)],
+        ['Energia média', fmtScore(corr.avgEnergy)],
+        ['Conclusão (humor alto 4–5)', corr.highMoodDays ? `${formatInsightsRate(corr.highMoodCompletionRate)} (${corr.highMoodDays}d)` : '—'],
+        ['Conclusão (humor baixo 1–2)', corr.lowMoodDays ? `${formatInsightsRate(corr.lowMoodCompletionRate)} (${corr.lowMoodDays}d)` : '—'],
+        ['Conclusão (energia alta 4–5)', corr.highEnergyDays ? `${formatInsightsRate(corr.highEnergyCompletionRate)} (${corr.highEnergyDays}d)` : '—'],
+        ['Conclusão (energia baixa 1–2)', corr.lowEnergyDays ? `${formatInsightsRate(corr.lowEnergyCompletionRate)} (${corr.lowEnergyDays}d)` : '—'],
+    ];
+    for (const [label, value] of stats) {
+        const box = progressElement('div', null, 'insights-mini-stat');
+        box.append(progressElement('span', label), progressElement('strong', value));
+        grid.append(box);
+    }
+    panel.append(grid);
+    return panel;
+}
+
+let insightsTab = 'summary';
+let lastInsightsData = null;
+
+function setInsightsTab(tab) {
+    insightsTab = tab;
+    document.querySelectorAll('[data-insights-tab]').forEach((btn) => {
+        btn.setAttribute('aria-selected', String(btn.dataset.insightsTab === tab));
+    });
+    const results = find('insights-results');
+    const heatmap = find('insights-heatmap-section');
+    if (heatmap) heatmap.hidden = tab !== 'heatmap';
+    if (results) results.hidden = tab === 'heatmap';
+    if (tab === 'heatmap') {
+        void loadHeatmap();
+    } else if (lastInsightsData && results) {
+        renderInsights(lastInsightsData, results);
+    }
+}
+
+document.querySelectorAll('[data-insights-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setInsightsTab(btn.dataset.insightsTab));
+});
+
+function insightsWeekdayBarCard(weekdays) {
+    const panel = progressElement('section', null, 'panel insights-card insights-wide');
+    const best = weekdays.filter((w) => w.evaluated > 0 && w.completionRate != null)
+        .sort((a, b) => b.completionRate - a.completionRate)[0];
+    panel.append(
+        progressElement('h2', 'Por dia da semana'),
+        progressElement('p', best
+            ? `Melhor dia: ${INSIGHTS_WEEKDAYS[best.day]} (${formatInsightsRate(best.completionRate)})`
+            : 'Sem atividades avaliadas no período.', 'panel-meta')
+    );
+    const chart = progressElement('div', null, 'vbar-chart');
+    const shortLabels = { MONDAY: 'Seg', TUESDAY: 'Ter', WEDNESDAY: 'Qua', THURSDAY: 'Qui', FRIDAY: 'Sex', SATURDAY: 'Sáb', SUNDAY: 'Dom' };
+    for (const item of weekdays) {
+        const col = progressElement('div', null, 'vbar-col');
+        const pct = item.completionRate;
+        const pctText = pct == null ? '—' : `${Math.round(pct)}%`;
+        const bar = progressElement('div', null, 'vbar-bar'
+            + (pct == null ? ' is-empty' : pct >= 85 ? ' is-high' : pct < 50 ? ' is-low' : ''));
+        bar.style.height = pct == null ? '8px' : `${Math.max(12, Math.round(pct * 1.35))}px`;
+        bar.title = `${INSIGHTS_WEEKDAYS[item.day]}: ${pct == null ? 'Sem dados' : `${formatInsightsRate(pct)} (${item.completed}/${item.evaluated})`}`;
+        col.append(
+            progressElement('span', pctText, 'vbar-pct'),
+            bar,
+            progressElement('span', shortLabels[item.day] ?? item.day, 'vbar-day')
+        );
+        chart.append(col);
+    }
+    panel.append(chart);
+    return panel;
+}
+
+function renderInsights(data, results) {
+    lastInsightsData = data;
+    const heatmap = find('insights-heatmap-section');
+    if (heatmap) heatmap.hidden = insightsTab !== 'heatmap';
+    results.hidden = insightsTab === 'heatmap';
+    if (insightsTab === 'heatmap') return;
+
+    const { completionRate, completed, outcomes, early, bestStreak, reasons, withoutReason, difficulties, weekdays, categories = [], records, correlations } = data;
+    const rate = formatInsightsRate(completionRate);
+    const missed = outcomes.filter(activity => activity.state === 'MISSED');
+    let streakRange = 'Sem dias registrados';
+    if (bestStreak.days === 1) streakRange = formatCompactDate(bestStreak.from);
+    if (bestStreak.days > 1) streakRange = `${formatCompactDate(bestStreak.from)} a ${formatCompactDate(bestStreak.to)}`;
+
+    if (insightsTab === 'difficulties') {
+        const totalMissed = missed.length;
+        const topReason = Math.max(1, ...reasons.map(item => item.count));
+        const reasonRows = reasons.map(item => ({
+            label: MISSED_REASONS[item.reason] ?? item.reason, value: String(item.count), tone: 'insights-attention',
+            percent: 100 * item.count / topReason, activities: item.activities,
+        }));
+        results.replaceChildren(
+            insightsCard('Não realizadas', totalMissed, 'Marcadas como não realizadas', 'insights-attention', missed),
+            insightsCard('Sem motivo informado', withoutReason.count,
+                totalMissed ? `de ${totalMissed} não realizadas` : 'Tudo registrado', 'insights-attention', withoutReason.activities),
+            insightsChartCard('Por que não realizou?',
+                totalMissed ? `${plural(totalMissed, 'ocorrência', 'ocorrências')} no período` : 'Nenhuma falha no período',
+                reasonRows,
+                totalMissed ? 'Nenhum motivo informado neste período.' : 'Sem atividades não realizadas.'),
+            insightsChartCard('Maiores dificuldades',
+                'Atividades com mais não realizações no período.',
+                difficulties.map(item => ({
+                    label: item.name, hint: item.kind === 'TASK' ? 'Tarefa' : 'Hábito',
+                    value: `${item.missed}/${item.evaluated} · ${formatInsightsRate(item.missedRate)}`,
+                    percent: item.missedRate, tone: 'insights-attention', activities: item.activities,
+                    note: item.smallSample ? 'Amostra pequena' : '',
+                })), 'Nenhuma atividade não realizada neste período.')
+        );
+        return;
+    }
+
+    if (insightsTab === 'wellbeing') {
+        results.replaceChildren(
+            correlations ? insightsCorrelationsCard(correlations) : progressElement('p', 'Sem registros no Diário.', 'panel-meta'),
+            ...(records ? [insightsRecordsCard(records)] : [])
+        );
+        return;
+    }
+
+    // Aba padrão: Resumo (Opção B limpa e espaçosa)
+    const sugPanel = progressElement('section', null, 'panel insights-card insights-wide insights-suggestions');
+    sugPanel.append(progressElement('h2', 'Sugestões'));
+    if (!data.suggestions.length) {
+        sugPanel.append(progressElement('p', data.enoughDataForSuggestions
+            ? 'Ritmo equilibrado — nenhuma ação urgente neste período.'
+            : 'Continue registrando suas atividades para liberar sugestões personalizadas.', 'insights-empty'));
+    } else {
+        const sugGrid = progressElement('div', null, 'insights-sug-grid');
+        for (const item of data.suggestions) {
+            const box = progressElement('div', null, 'insights-sug-item');
+            box.append(
+                progressElement('strong', item.title),
+                progressElement('p', `${item.reason} ${item.action}`)
+            );
+            sugGrid.append(box);
+        }
+        sugPanel.append(sugGrid);
+    }
+
+    const catCard = insightsChartCard('Por categoria',
+        'Taxa de conclusão agrupada por área.',
+        categories.map(item => ({
+            label: item.category,
+            hint: item.missed > 0 ? `${plural(item.missed, 'falha', 'falhas')}` : '100% em dia',
+            value: `${item.completed}/${item.evaluated} · ${formatInsightsRate(item.completionRate)}`,
+            percent: item.completionRate, tone: 'insights-positive', activities: item.activities,
+            note: item.smallSample ? 'Amostra pequena' : '',
+        })), 'Adicione categorias às suas atividades para ver esta análise.');
+
+    results.replaceChildren(
+        insightsCard('Taxa de conclusão', rate, outcomes.length
+            ? `${completed} de ${outcomes.length} atividades` : 'Sem registros', 'insights-positive', outcomes),
+        insightsCard('Não realizadas', missed.length,
+            missed.length ? `${withoutReason.count} sem motivo` : 'Nenhuma falha', 'insights-attention', missed),
+        insightsCard('Antecipadas', early.length, 'Tarefas e hábitos antes do prazo', 'insights-positive', early),
+        insightsCard('Melhor sequência', `${bestStreak.days} ${bestStreak.days === 1 ? 'dia' : 'dias'}`,
+            records ? `Atual: ${records.currentStreakDays}d · ${streakRange}` : streakRange, '', bestStreak.activities),
+        sugPanel,
+        catCard,
+        insightsWeekdayBarCard(weekdays),
+        ...(records ? [insightsRecordsCard(records)] : [])
+    );
+}
+
+insightsFilters.forEach(button => button.addEventListener('click', () => {
+    setInsightsFilter(button.dataset.insightsDays);
+    void loadInsights();
+}));
+
 function progressChart(rows) {
     const list = progressElement('ul', null, 'indicator-chart');
     for (const { label, value, amount, max } of rows) {
@@ -1951,80 +2364,134 @@ function renderActivityCalendar(days) {
 }
 
 function renderProgress({ from, to, days, goals: trends, categories = [] }) {
-    const range = progressElement('p', formatPeriodRange(from, to));
+    const range = progressElement('p', `${formatPeriodRange(from, to)} · Visão clara da sua evolução`, 'panel-meta');
     const scheduled = days.reduce((sum, day) => sum + day.habits.scheduled, 0);
     const done = days.reduce((sum, day) => sum + day.habits.completedAsScheduled, 0);
-    const completed = days.reduce((sum, day) => sum + day.habits.completed, 0);
-    const habitsPanel = progressPanel('Hábitos', scheduled
-        ? `${formatPercent(done * 100 / scheduled)} · ${done} de ${scheduled} ocorrências programadas elegíveis`
-        : 'Nenhum hábito programado elegível neste período.');
-    if (completed > done) {
-        habitsPanel.append(progressElement('p', `Realizações preservadas fora da programação: ${completed - done}.`));
-    }
-    habitsPanel.append(progressChart(days.filter(({ habits }) => habits.scheduled).map(({ date, habits }) => ({
-        label: formatShortDate(date), value: `${habits.completedAsScheduled} de ${habits.scheduled}`,
-        amount: habits.completedAsScheduled, max: habits.scheduled,
-    }))));
+    const overallPct = scheduled ? Math.round(done * 100 / scheduled) : null;
 
-    const categoriesPanel = progressPanel('Progresso por categoria', categories.length
-        ? `Conclusões de tarefas e hábitos agrupadas em ${plural(categories.length, 'categoria', 'categorias')}.`
-        : 'Nenhuma atividade com categoria registrada neste período.');
-    if (categories.length) {
-        categoriesPanel.append(progressChart(categories.map((cat) => ({
-            label: cat.category,
-            value: `${cat.completed} de ${cat.total} realizadas · ${formatPercent(cat.percentage)}`,
-            amount: cat.completed,
-            max: cat.total,
-        }))));
+    // Sequência ativa de dias com alguma conclusão no período
+    let currentStreak = 0;
+    for (let i = days.length - 1; i >= 0; i--) {
+        if (days[i].habits.completed > 0 || days[i].exercise.sessions > 0) currentStreak++;
+        else if (i < days.length - 1) break;
     }
 
-    const waterDays = days.filter(({ water }) => water.entryCount || water.targetMl != null);
+    const waterDays = days.filter(({ water }) => water && (water.entryCount || water.targetMl != null));
+    const waterWithEntries = waterDays.filter(({ water }) => water.entryCount > 0);
+    const avgWater = waterWithEntries.length
+        ? Math.round(waterWithEntries.reduce((s, d) => s + d.water.consumedMl, 0) / waterWithEntries.length) : 0;
     const waterTargets = waterDays.filter(({ water }) => water.targetMl != null);
     const waterHits = waterTargets.filter(({ water }) => water.consumedMl >= water.targetMl).length;
-    const waterPanel = progressPanel('Hidratação', waterTargets.length
-        ? `Meta atingida em ${waterHits} de ${waterTargets.length} dias com meta configurada.`
-        : 'Nenhuma meta de hidratação vigente no período.');
-    if (!waterDays.some(({ water }) => water.entryCount)) {
-        waterPanel.append(progressElement('p', 'Nenhum consumo registrado neste período.'));
-    }
-    const maxWater = Math.max(0, ...waterDays.map(({ water }) => water.consumedMl));
-    waterPanel.append(progressChart(waterDays.map(({ date, water }) => ({
-        label: formatShortDate(date),
-        value: water.targetMl == null ? `${formatMl(water.consumedMl)} · sem meta`
-            : `${formatMl(water.consumedMl)} / ${formatMl(water.targetMl)} · ${water.consumedMl >= water.targetMl ? 'Atingida' : 'Abaixo da meta'}`,
-        amount: water.consumedMl, max: maxWater,
-    }))));
 
     const exerciseDays = days.filter(({ exercise }) => exercise.sessions);
     const sessions = exerciseDays.reduce((sum, day) => sum + day.exercise.sessions, 0);
     const minutes = exerciseDays.reduce((sum, day) => sum + day.exercise.minutes, 0);
-    const exercisePanel = progressPanel('Exercícios', sessions
-        ? `${plural(sessions, 'sessão', 'sessões')} em ${plural(exerciseDays.length, 'dia', 'dias')} · ${minutes} min`
-        : 'Nenhum exercício registrado neste período.');
-    const maxMinutes = Math.max(0, ...exerciseDays.map(({ exercise }) => exercise.minutes));
-    exercisePanel.append(progressChart(exerciseDays.map(({ date, exercise }) => ({
-        label: formatShortDate(date), value: `${plural(exercise.sessions, 'sessão', 'sessões')} · ${exercise.minutes} min`,
-        amount: exercise.minutes, max: maxMinutes,
-    }))));
 
-    const goalsPanel = progressPanel('Metas quantitativas', trends.length
-        ? 'Totais desde o início de cada período da meta até a data final do filtro.'
-        : 'Nenhuma meta quantitativa vigente neste período.');
-    for (const goal of trends) {
-        const group = progressElement('details');
-        group.append(progressElement('summary', goal.name));
-        if (!goal.periods.some((period) => period.entryCount)) {
-            group.append(progressElement('p', 'Nenhum progresso registrado nos períodos exibidos.'));
-        }
-        group.append(progressChart(goal.periods.map((period) => ({
-            label: formatPeriodRange(period.periodStart, period.periodEnd),
-            value: `${formatDecimal(period.achievedAmount)} / ${formatDecimal(period.targetAmount)} ${goal.unit} · ${formatPercent(period.percentage)}`,
-            amount: period.achievedAmount, max: period.targetAmount,
-        }))));
-        goalsPanel.append(group);
+    const makeKpi = (label, value, sub, tone = '') => {
+        const card = progressElement('div', null, 'kpi-card');
+        card.append(
+            progressElement('span', label, 'kpi-label'),
+            progressElement('strong', value, `kpi-value ${tone}`),
+            progressElement('span', sub, 'kpi-sub')
+        );
+        return card;
+    };
+
+    const kpis = progressElement('div', null, 'kpi-strip-4');
+    kpis.append(
+        makeKpi('Consistência geral', overallPct == null ? '—' : `${overallPct}%`,
+            scheduled ? `${done} de ${scheduled} atividades concluídas` : 'Sem atividades no período', 'kpi-green'),
+        makeKpi('Sequência ativa', `${currentStreak} ${currentStreak === 1 ? 'dia' : 'dias'}`,
+            `${days.filter(d => d.habits.completed > 0).length} dias com atividade`, 'kpi-purple'),
+        makeKpi('Hidratação média', avgWater ? formatMl(avgWater) : '0 ml',
+            waterTargets.length ? `Meta batida em ${waterHits} de ${waterTargets.length} dias` : 'Sem meta definida', 'kpi-blue'),
+        makeKpi('Exercícios', `${plural(sessions, 'treino', 'treinos')}`,
+            sessions ? `${minutes} min acumulados` : 'Nenhum treino no período')
+    );
+
+    // Gráfico vertical Evolução diária (últimos até 14 dias legíveis)
+    const dailyCard = progressElement('section', null, 'panel');
+    dailyCard.append(
+        progressElement('h2', 'Evolução diária'),
+        progressElement('p', 'Percentual de conclusão das atividades por dia', 'panel-meta')
+    );
+    const recentDays = days.slice(-14);
+    const vbar = progressElement('div', null, 'vbar-chart');
+    for (const day of recentDays) {
+        const col = progressElement('div', null, 'vbar-col');
+        const pct = day.habits.scheduled ? Math.round(day.habits.completedAsScheduled * 100 / day.habits.scheduled) : null;
+        const bar = progressElement('div', null, 'vbar-bar'
+            + (pct == null ? ' is-empty' : pct >= 90 ? ' is-high' : pct < 50 ? ' is-low' : ''));
+        bar.style.height = pct == null ? '8px' : `${Math.max(12, Math.round(pct * 1.4))}px`;
+        bar.title = `${formatCompactDate(day.date)}: ${day.habits.completedAsScheduled}/${day.habits.scheduled}`;
+        col.append(
+            progressElement('span', pct == null ? '—' : `${pct}%`, 'vbar-pct'),
+            bar,
+            progressElement('span', day.date.slice(8, 10) + '/' + day.date.slice(5, 7), 'vbar-day')
+        );
+        vbar.append(col);
     }
-    find('progress-results').replaceChildren(range, habitsPanel, categoriesPanel, waterPanel, exercisePanel, goalsPanel,
-        renderActivityCalendar(days));
+    dailyCard.append(vbar);
+
+    // Progresso por categoria
+    const catCard = progressElement('section', null, 'panel');
+    catCard.append(
+        progressElement('h2', 'Progresso por categoria'),
+        progressElement('p', categories.length ? 'Onde você manteve maior constância' : 'Nenhuma atividade categorizada no período.', 'panel-meta')
+    );
+    if (categories.length) {
+        const list = progressElement('ul', null, 'hbar-list');
+        for (const cat of categories) {
+            const li = progressElement('li');
+            const head = progressElement('div', null, 'hbar-head');
+            head.append(
+                progressElement('strong', cat.category),
+                progressElement('span', `${formatPercent(cat.percentage)} · ${cat.completed}/${cat.total}`, cat.percentage >= 85 ? 'kpi-green' : 'kpi-purple')
+            );
+            const track = progressElement('div', null, 'hbar-track');
+            const fill = progressElement('div', null, `hbar-fill${cat.percentage >= 85 ? ' is-green' : ''}`);
+            fill.style.width = `${Math.min(100, Math.max(0, cat.percentage))}%`;
+            track.append(fill);
+            li.append(head, track);
+            list.append(li);
+        }
+        catCard.append(list);
+    }
+
+    const middle = progressElement('div', null, 'progress-two-col');
+    middle.append(dailyCard, catCard);
+
+    // Metas em andamento (cards compactos)
+    const goalsCard = progressElement('section', null, 'panel');
+    goalsCard.append(
+        progressElement('h2', 'Metas em andamento'),
+        progressElement('p', trends.length ? 'Resumo direto do período atual' : 'Nenhuma meta ativa neste período.', 'panel-meta')
+    );
+    if (trends.length) {
+        const gGrid = progressElement('div', null, 'progress-goals-grid');
+        for (const goal of trends) {
+            const latest = goal.periods[0];
+            const pct = latest ? Math.round(Number(latest.percentage ?? 0)) : 0;
+            const mini = progressElement('div', null, 'progress-goal-mini');
+            const top = progressElement('div', null, 'hbar-head');
+            top.append(
+                progressElement('strong', goal.name),
+                progressElement('span', `${pct}%`, pct >= 100 ? 'kpi-green' : 'kpi-purple')
+            );
+            const track = progressElement('div', null, 'hbar-track');
+            const fill = progressElement('div', null, `hbar-fill${pct >= 100 ? ' is-green' : ''}`);
+            fill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+            track.append(fill);
+            const sub = latest
+                ? `${formatDecimal(latest.achievedAmount)} de ${formatDecimal(latest.targetAmount)} ${goal.unit}`
+                : 'Sem registros ainda';
+            mini.append(top, track, progressElement('span', sub, 'kpi-sub'));
+            gGrid.append(mini);
+        }
+        goalsCard.append(gGrid);
+    }
+
+    find('progress-results').replaceChildren(range, kpis, middle, goalsCard);
 }
 
 /* ---------- Tarefas (KR-009 preservada) ---------- */
@@ -2037,6 +2504,14 @@ function setTaskFilter(value) {
 function resetTaskEditor() {
     editingTaskId = null;
     taskForm.reset();
+    if (find('task-recurrence')) find('task-recurrence').value = 'ONCE';
+    if (find('task-recurrence-wrap')) find('task-recurrence-wrap').hidden = false;
+    if (find('task-weekdays-group')) find('task-weekdays-group').hidden = true;
+    document.querySelectorAll('[data-task-rec]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.taskRec === 'ONCE')));
+    document.querySelectorAll('[data-task-time-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.taskTimeMode === 'fixed')));
+    if (find('task-fixed-time-fields')) find('task-fixed-time-fields').hidden = false;
+    if (find('task-window-time-fields')) find('task-window-time-fields').hidden = true;
+    if (find('task-window-badge')) find('task-window-badge').textContent = '';
     find('form-title').textContent = 'Nova tarefa';
     find('save-task').textContent = 'Adicionar tarefa';
     find('cancel-edit').hidden = true;
@@ -2044,6 +2519,7 @@ function resetTaskEditor() {
 
 function editTask(task) {
     editingTaskId = task.id;
+    if (find('task-recurrence-wrap')) find('task-recurrence-wrap').hidden = true;
     find('task-title').value = task.title;
     if (find('task-category')) find('task-category').value = task.category ?? '';
     find('task-notes').value = task.notes ?? '';
@@ -2391,14 +2867,43 @@ function setGoalFilter(value) {
         button.setAttribute('aria-pressed', String(button.dataset.goalFilter === goalFilter)));
 }
 
+function updateGoalLivePreview() {
+    const box = find('goal-live-preview');
+    if (!box) return;
+    const name = find('goal-name').value.trim();
+    const target = find('goal-target').value.trim();
+    const unit = find('goal-unit').value.trim();
+    const freq = find('goal-frequency').value;
+    const freqWord = freq === 'DAILY' ? 'por dia' : freq === 'MONTHLY' ? 'por mês' : 'por semana';
+    if (!name && !target && !unit) {
+        box.textContent = 'Preencha o objetivo acima para ver o resumo da sua meta.';
+        return;
+    }
+    box.textContent = `Resumo: atingir ${target || '___'} ${unit || 'unidades'} ${freqWord}${name ? ` em “${name}”` : ''}.`;
+}
+
+function syncGoalWizardChips() {
+    const freq = find('goal-frequency')?.value || 'WEEKLY';
+    document.querySelectorAll('[data-goal-freq]').forEach((b) =>
+        b.setAttribute('aria-pressed', String(b.dataset.goalFreq === freq)));
+    const unit = (find('goal-unit')?.value || '').trim().toLowerCase();
+    document.querySelectorAll('[data-goal-unit]').forEach((b) =>
+        b.setAttribute('aria-pressed', String(b.dataset.goalUnit !== '__custom__' && b.dataset.goalUnit === unit)));
+    const cat = (find('goal-category')?.value || '').trim().toLowerCase();
+    document.querySelectorAll('[data-goal-cat]').forEach((b) =>
+        b.setAttribute('aria-pressed', String(b.dataset.goalCat.toLowerCase() === cat)));
+    updateGoalLivePreview();
+}
+
 function resetGoalEditor() {
     editingGoalId = null;
     goalForm.reset();
     find('goal-frequency').value = 'WEEKLY';
     find('goal-start').value = serverToday || '';
-    find('goal-form-title').textContent = 'Nova meta';
-    find('save-goal').textContent = 'Adicionar meta';
+    find('goal-form-title').textContent = 'Criar nova meta';
+    find('save-goal').textContent = 'Criar meta';
     find('cancel-goal-edit').hidden = true;
+    syncGoalWizardChips();
 }
 
 function editGoal(goal) {
@@ -2413,6 +2918,7 @@ function editGoal(goal) {
     find('goal-form-title').textContent = 'Editar meta';
     find('save-goal').textContent = 'Salvar alterações';
     find('cancel-goal-edit').hidden = false;
+    syncGoalWizardChips();
     find('goal-name').focus();
 }
 
@@ -2840,8 +3346,18 @@ function resetExerciseEditor() {
     editingExerciseLinkedIds = [];
     exerciseForm.reset();
     find('exercise-date').value = serverToday || '';
-    find('exercise-form-title').textContent = 'Novo exercício';
-    find('save-exercise').textContent = 'Registrar exercício';
+    if (find('exercise-duration')) find('exercise-duration').value = '45';
+    if (find('exercise-frequency')) find('exercise-frequency').value = 'ONCE';
+    if (find('exercise-show-routine')) find('exercise-show-routine').checked = true;
+    if (find('exercise-weekdays-group')) find('exercise-weekdays-group').hidden = true;
+    document.querySelectorAll('[data-ex-freq]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.exFreq === 'ONCE')));
+    document.querySelectorAll('[data-ex-time-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.exTimeMode === 'fixed')));
+    document.querySelectorAll('[data-ex-type]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    if (find('exercise-fixed-fields')) find('exercise-fixed-fields').hidden = false;
+    if (find('exercise-window-fields')) find('exercise-window-fields').hidden = true;
+    if (find('exercise-window-badge')) find('exercise-window-badge').textContent = '';
+    find('exercise-form-title').textContent = 'Novo treino / exercício';
+    find('save-exercise').textContent = 'Salvar treino';
     find('cancel-exercise-edit').hidden = true;
     renderExerciseGoalOptions();
 }
@@ -3052,6 +3568,46 @@ find('resend-code')?.addEventListener('click', () => {
     });
 });
 
+find('go-forgot')?.addEventListener('click', () => {
+    setAuthMode('forgot', { email: find('login-username').value.includes('@') ? find('login-username').value.trim() : '' });
+});
+find('forgot-to-login')?.addEventListener('click', () => setAuthMode('login'));
+
+find('forgot-send-code')?.addEventListener('click', () => {
+    if (busy) return;
+    const emailInput = find('forgot-email');
+    if (!emailInput.reportValidity()) return;
+    run(find('forgot-send-code'), async () => {
+        await request('/api/auth/forgot-password', {
+            method: 'POST', body: { email: emailInput.value.trim() },
+        });
+        notice('Se o e-mail estiver cadastrado e confirmado, enviamos um código de 6 dígitos.');
+        find('forgot-code').focus();
+    });
+});
+
+forgotForm?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const email = find('forgot-email').value.trim();
+    const code = find('forgot-code').value.trim();
+    const newPassword = find('forgot-password').value;
+    const confirm = find('forgot-password-confirm').value;
+    if (newPassword !== confirm) {
+        notice('As senhas informadas não coincidem.', true);
+        find('forgot-password-confirm').focus();
+        return;
+    }
+    run(find('forgot-submit'), async () => {
+        await request('/api/auth/reset-password', {
+            method: 'POST', body: { email, code, newPassword },
+        });
+        forgotForm.reset();
+        setAuthMode('login', { email });
+        notice('Senha redefinida com sucesso! Agora você já pode entrar.');
+    });
+});
+
 find('reflection-form').addEventListener('submit', (event) => {
     event.preventDefault();
     run(event.submitter, () => changeReflection('PUT', {
@@ -3142,14 +3698,58 @@ todayWaterButtons.forEach((button) => button.addEventListener('click', () => run
 taskForm.addEventListener('submit', (event) => {
     event.preventDefault();
     if (busy) return;
-    const duration = find('task-duration');
+    const recurrence = editingTaskId === null ? (find('task-recurrence')?.value || 'ONCE') : 'ONCE';
+    const timeMode = document.querySelector('[data-task-time-mode][aria-pressed="true"]')?.dataset.taskTimeMode || 'fixed';
+    let scheduledTime = find('task-time').value || null;
+    let durationMinutes = find('task-duration').value ? find('task-duration').valueAsNumber : null;
+    if (timeMode === 'window') {
+        const start = find('task-window-start').value;
+        const end = find('task-window-end').value;
+        const calc = calculateIntervalDuration(start, end);
+        if (!calc.valid) {
+            notice(calc.error, true);
+            return;
+        }
+        scheduledTime = start;
+        durationMinutes = calc.durationMinutes;
+    }
+
+    if (recurrence !== 'ONCE' && editingTaskId === null) {
+        const weekdays = recurrence === 'WEEKLY'
+            ? [...document.querySelectorAll('input[name="task-weekday"]:checked')].map((b) => Number(b.value))
+            : [];
+        if (recurrence === 'WEEKLY' && !weekdays.length) {
+            notice('Selecione pelo menos um dia da semana para a recorrência.', true);
+            return;
+        }
+        run(find('save-task'), async () => {
+            await request('/api/habits', {
+                method: 'POST',
+                body: {
+                    name: find('task-title').value.trim(),
+                    category: find('task-category')?.value.trim() || null,
+                    description: find('task-notes').value || null,
+                    scheduledTime,
+                    durationMinutes,
+                    startDate: find('task-date').value || serverToday,
+                    frequency: recurrence,
+                    weekdays,
+                },
+            });
+            resetTaskEditor();
+            await loadTodayContext(selectedDate);
+            notice('Atividade recorrente criada e adicionada à sua rotina.');
+        });
+        return;
+    }
+
     const body = {
         title: find('task-title').value.trim(),
         category: find('task-category')?.value.trim() || null,
         notes: find('task-notes').value,
         scheduledDate: find('task-date').value || null,
-        scheduledTime: find('task-time').value || null,
-        durationMinutes: duration.value ? duration.valueAsNumber : null,
+        scheduledTime,
+        durationMinutes,
     };
     const id = editingTaskId;
     const existing = tasks.find(item => item.id === id);
@@ -3431,29 +4031,157 @@ hydrationHistoryForm.addEventListener('submit', (event) => {
     run(find('hydration-history-submit'), () => loadHydrationHistory());
 });
 
-/* Exercícios */
+/* Exercícios & Treinos programados */
+
+function renderWorkoutDashboard() {
+    const list = find('workout-plan-list');
+    const empty = find('workout-plans-empty');
+    if (!list || !workoutDashboard) return;
+    const { weekSessions, weekMinutes, weeklyStreak, scheduledWeeklySessions, plans } = workoutDashboard;
+
+    find('ex-kpi-sessions').textContent = scheduledWeeklySessions > 0
+        ? `${weekSessions} de ${scheduledWeeklySessions}` : String(weekSessions);
+    const pct = scheduledWeeklySessions > 0 ? Math.min(100, Math.round(weekSessions * 100 / scheduledWeeklySessions)) : (weekSessions > 0 ? 100 : 0);
+    find('ex-kpi-bar').style.width = `${pct}%`;
+    find('ex-kpi-sessions-sub').textContent = scheduledWeeklySessions > 0
+        ? `Meta semanal: ${plural(scheduledWeeklySessions, 'treino', 'treinos')}` : 'Crie treinos programados ao lado';
+    const hrs = Math.floor(weekMinutes / 60);
+    const rem = weekMinutes % 60;
+    find('ex-kpi-minutes').textContent = hrs > 0 ? `${hrs}h ${rem}min` : `${weekMinutes} min`;
+    find('ex-kpi-streak').textContent = `${weeklyStreak} ${weeklyStreak === 1 ? 'semana' : 'semanas'}`;
+
+    if (!plans.length) {
+        list.replaceChildren();
+        empty.hidden = false;
+        return;
+    }
+    empty.hidden = true;
+    list.replaceChildren(...plans.map((plan) => {
+        const li = progressElement('li', null, 'task');
+        const head = progressElement('div', null, 'item-title-row');
+        const left = progressElement('div', null, 'badge-group');
+        left.append(progressElement('h3', plan.exerciseType));
+        if (plan.category) left.append(progressElement('span', plan.category, 'badge badge-archived'));
+        const right = progressElement('div', null, 'badge-group');
+        if (plan.showInRoutine) right.append(progressElement('span', 'Na Minha Rotina', 'badge badge-routine'));
+        head.append(left, right);
+
+        const freqLabel = plan.frequency === 'DAILY'
+            ? 'Todos os dias'
+            : plan.frequency === 'WEEKLY'
+                ? plan.weekdays.map((d) => WEEKDAY_LABELS[d]).join(', ')
+                : `Única · ${formatCompactDate(plan.startDate)}`;
+        const timeLabel = plan.scheduledTime ? ` · ${formatRoutineTimeRange(plan.scheduledTime, plan.durationMinutes)}` : '';
+        const meta = progressElement('p', `${freqLabel}${timeLabel} (${plan.durationMinutes} min)`, 'task-meta');
+
+        const actions = progressElement('div', null, 'task-actions');
+        const doneBtn = progressElement('button', 'Registrar hoje ✓', 'toggle');
+        doneBtn.type = 'button';
+        doneBtn.addEventListener('click', () => run(doneBtn, async () => {
+            await request(`/api/workouts/${plan.id}/complete`, { method: 'POST' });
+            await Promise.all([loadExercisesData(), loadGoalsData(), loadTodayContext(selectedDate)]);
+            notice(`Treino “${plan.exerciseType}” registrado hoje e sincronizado!`);
+        }));
+        const delBtn = progressElement('button', 'Remover', 'delete');
+        delBtn.type = 'button';
+        delBtn.addEventListener('click', () => {
+            if (!window.confirm(`Remover o treino programado “${plan.exerciseType}”? O histórico já registrado será preservado.`)) return;
+            run(delBtn, async () => {
+                await request(`/api/workouts/${plan.id}`, { method: 'DELETE' });
+                await Promise.all([loadExercisesData(), loadTodayContext(selectedDate)]);
+                notice('Treino removido da programação.');
+            });
+        });
+        actions.append(doneBtn, delBtn);
+        li.append(head, meta, actions);
+        return li;
+    }));
+}
 
 exerciseForm.addEventListener('submit', (event) => {
     event.preventDefault();
     run(event.submitter, async () => {
         const linkedGoalIds = [...document.querySelectorAll('input[name="exercise-goal-link"]:checked')]
             .map((box) => Number(box.value));
-        const body = {
-            exerciseType: find('exercise-type').value.trim(),
-            category: find('exercise-category').value.trim() || null,
-            exerciseDate: find('exercise-date').value,
-            durationMinutes: find('exercise-duration').valueAsNumber,
-            notes: find('exercise-notes').value,
-            linkedGoalIds,
-        };
-        const isNew = editingExerciseId === null;
-        await request(isNew ? '/api/exercises' : `/api/exercises/${editingExerciseId}`, {
-            method: isNew ? 'POST' : 'PUT', body,
-        });
-        resetExerciseEditor();
-        await Promise.all([loadExercisesData(), loadGoalsData()]);
+        const timeMode = document.querySelector('[data-ex-time-mode][aria-pressed="true"]')?.dataset.exTimeMode || 'fixed';
+        let scheduledTime = find('exercise-time-fixed')?.value || null;
+        let durationMinutes = find('exercise-duration').valueAsNumber;
+        if (timeMode === 'window') {
+            const start = find('exercise-time-start').value;
+            const end = find('exercise-time-end').value;
+            const calc = calculateIntervalDuration(start, end);
+            if (!calc.valid) {
+                notice(calc.error, true);
+                return;
+            }
+            scheduledTime = start;
+            durationMinutes = calc.durationMinutes;
+        }
+
+        if (editingExerciseId !== null) {
+            await request(`/api/exercises/${editingExerciseId}`, {
+                method: 'PUT',
+                body: {
+                    exerciseType: find('exercise-type').value.trim(),
+                    category: find('exercise-category').value.trim() || null,
+                    exerciseDate: find('exercise-date').value,
+                    durationMinutes,
+                    notes: find('exercise-notes').value,
+                    linkedGoalIds,
+                },
+            });
+            resetExerciseEditor();
+            await Promise.all([loadExercisesData(), loadGoalsData()]);
+            notice('Exercício atualizado.');
+            return;
+        }
+
+        const frequency = find('exercise-frequency')?.value || 'ONCE';
+        const showInRoutine = Boolean(find('exercise-show-routine')?.checked);
+        const weekdays = frequency === 'WEEKLY'
+            ? [...document.querySelectorAll('input[name="exercise-weekday"]:checked')].map((b) => Number(b.value))
+            : [];
+        if (frequency === 'WEEKLY' && !weekdays.length) {
+            notice('Selecione pelo menos um dia da semana para o treino.', true);
+            return;
+        }
+
+        if (frequency !== 'ONCE' || showInRoutine) {
+            await request('/api/workouts', {
+                method: 'POST',
+                body: {
+                    exerciseType: find('exercise-type').value.trim(),
+                    category: find('exercise-category').value.trim() || null,
+                    durationMinutes,
+                    scheduledTime,
+                    frequency,
+                    weekdays,
+                    startDate: find('exercise-date').value || serverToday,
+                    showInRoutine,
+                    linkedGoalIds,
+                    notes: find('exercise-notes').value || null,
+                },
+            });
+            resetExerciseEditor();
+            await Promise.all([loadExercisesData(), loadGoalsData(), loadTodayContext(selectedDate)]);
+            notice(showInRoutine ? 'Treino salvo e adicionado à Minha Rotina!' : 'Treino programado salvo!');
+        } else {
+            await request('/api/exercises', {
+                method: 'POST',
+                body: {
+                    exerciseType: find('exercise-type').value.trim(),
+                    category: find('exercise-category').value.trim() || null,
+                    exerciseDate: find('exercise-date').value,
+                    durationMinutes,
+                    notes: find('exercise-notes').value,
+                    linkedGoalIds,
+                },
+            });
+            resetExerciseEditor();
+            await Promise.all([loadExercisesData(), loadGoalsData()]);
+            notice('Exercício registrado.');
+        }
         find('exercise-type').focus();
-        notice(isNew ? 'Exercício registrado.' : 'Exercício atualizado.');
     });
 });
 
@@ -3694,17 +4422,16 @@ function renderMyRoutineRow(item, date, isFuture) {
         ? `Desmarcar não realização de ${name}` : `Marcar ${name} como não realizada`);
     missBtn.append(createSvgIcon(['M7 7l10 10M17 7 7 17']));
 
+    checkBtn.addEventListener('click', () => run(checkBtn, async () => {
+        const nextState = state === 'DONE' ? 'PENDING' : 'DONE';
+        const msg = await transitionRoutineState(item, date, nextState);
+        if (msg != null) notice();
+    }));
+
     if (isHabit && isFuture && state === 'PENDING') {
-        checkBtn.disabled = true;
         missBtn.disabled = true;
-        checkBtn.title = 'Hábitos futuros só podem ser registrados na data programada';
-        missBtn.title = 'Hábitos futuros só podem ser registrados na data programada';
+        missBtn.title = 'Não realização só pode ser registrada a partir da data programada';
     } else {
-        checkBtn.addEventListener('click', () => run(checkBtn, async () => {
-            const nextState = state === 'DONE' ? 'PENDING' : 'DONE';
-            const msg = await transitionRoutineState(item, date, nextState);
-            if (msg != null) notice();
-        }));
         missBtn.addEventListener('click', () => {
             if (busy) return;
             if (state === 'MISSED') {
@@ -3722,6 +4449,10 @@ function renderMyRoutineRow(item, date, isFuture) {
     const info = progressElement('div', null, 'my-routine-info');
     const titleLine = progressElement('div', null, 'my-routine-title-line');
     titleLine.append(progressElement('span', name, 'my-routine-name'));
+    const isEarlyDone = state === 'DONE' && (item.punctuality === 'EARLY' || item.completedEarly === true);
+    if (isEarlyDone) {
+        titleLine.append(progressElement('span', 'Concluída antecipadamente', 'badge badge-early'));
+    }
     if (item.category) {
         titleLine.append(progressElement('span', item.category, 'my-routine-category'));
     }
@@ -4525,6 +5256,416 @@ document.querySelectorAll('[data-routine-water]').forEach((btn) => {
         todayHydration = await request(`/api/hydration?date=${encodeURIComponent(date)}`);
         renderTodayHydration();
     }));
+});
+
+/* ---------- Heatmap de Consistência (Mensal e Anual) ---------- */
+
+let heatmapMode = 'month';
+let heatmapYear = null;
+let heatmapMonth = null;
+let heatmapRequest = 0;
+
+function ensureHeatmapDate() {
+    const ref = serverToday || new Date().toISOString().slice(0, 10);
+    if (heatmapYear == null) heatmapYear = Number(ref.slice(0, 4));
+    if (heatmapMonth == null) heatmapMonth = Number(ref.slice(5, 7));
+}
+
+function setHeatmapMode(mode) {
+    heatmapMode = mode;
+    document.querySelectorAll('[data-heatmap-mode]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.heatmapMode === mode));
+    });
+}
+
+async function loadHeatmap() {
+    const wrap = find('heatmap-grid-wrap');
+    if (!wrap) return;
+    ensureHeatmapDate();
+    const version = ++heatmapRequest;
+    const label = find('heatmap-label');
+    label.textContent = 'Carregando heatmap…';
+    try {
+        const params = new URLSearchParams({ mode: heatmapMode, year: String(heatmapYear) });
+        if (heatmapMode === 'month') params.set('month', String(heatmapMonth));
+        const data = await request(`/api/insights/heatmap?${params.toString()}`);
+        if (version !== heatmapRequest) return;
+        renderHeatmap(data);
+    } catch {
+        if (version === heatmapRequest) label.textContent = 'Não foi possível carregar o heatmap.';
+    }
+}
+
+function renderHeatmap(data) {
+    const label = find('heatmap-label');
+    const stats = find('heatmap-stats');
+    const wrap = find('heatmap-grid-wrap');
+    const monthNames = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+        'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+    label.textContent = data.mode === 'year'
+        ? `Ano ${data.year}`
+        : `${monthNames[(data.month ?? 1) - 1]} de ${data.year}`;
+
+    stats.replaceChildren();
+    const statItems = [
+        ['Dias ativos: ', String(data.activeDays)],
+        ['Realizadas: ', String(data.completedCount)],
+        ['Não realizadas: ', String(data.missedCount)],
+        ['Dias 100%: ', String(data.perfectDays)],
+        ['Maior sequência: ', `${data.longestStreak} ${data.longestStreak === 1 ? 'dia' : 'dias'}`],
+    ];
+    for (const [k, v] of statItems) {
+        const span = progressElement('span', k);
+        span.append(progressElement('strong', v));
+        stats.append(span);
+    }
+
+    const tooltipFor = (day) => {
+        const dateStr = formatCompactDate(day.date);
+        if (day.future) return `${dateStr} · Data futura`;
+        const parts = [`${dateStr}: ${day.completed} de ${day.total} realizadas`];
+        if (day.missed > 0) parts.push(`${day.missed} não realizadas`);
+        if (day.completionRate != null) parts.push(`(${formatInsightsRate(day.completionRate)})`);
+        if (day.mood != null) parts.push(`· Humor ${day.mood}/5`);
+        if (day.energy != null) parts.push(`· Energia ${day.energy}/5`);
+        return parts.join(' ');
+    };
+
+    if (data.mode === 'month') {
+        const grid = progressElement('div', null, 'heatmap-month-grid');
+        for (const wd of ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']) {
+            grid.append(progressElement('div', wd, 'heatmap-weekday-head'));
+        }
+        const firstDay = parseIsoDate(data.from);
+        const offset = (firstDay.getUTCDay() + 6) % 7;
+        for (let i = 0; i < offset; i++) {
+            grid.append(progressElement('div', '', 'heatmap-month-cell is-empty'));
+        }
+        for (const day of data.days) {
+            const cell = progressElement('div', String(Number(day.date.slice(8, 10))),
+                `heatmap-month-cell${day.future ? ' is-future' : ''}`);
+            cell.dataset.level = String(day.level);
+            cell.title = tooltipFor(day);
+            grid.append(cell);
+        }
+        wrap.replaceChildren(grid);
+    } else {
+        const grid = progressElement('div', null, 'heatmap-year-grid');
+        const firstDay = parseIsoDate(data.from);
+        const offset = (firstDay.getUTCDay() + 6) % 7;
+        for (let i = 0; i < offset; i++) {
+            const pad = progressElement('div', '', 'heatmap-cell');
+            pad.style.visibility = 'hidden';
+            grid.append(pad);
+        }
+        for (const day of data.days) {
+            const cell = progressElement('div', '', 'heatmap-cell');
+            cell.dataset.level = String(day.level);
+            if (day.future) cell.style.opacity = '.3';
+            cell.title = tooltipFor(day);
+            grid.append(cell);
+        }
+        wrap.replaceChildren(grid);
+    }
+}
+
+document.querySelectorAll('[data-heatmap-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        setHeatmapMode(btn.dataset.heatmapMode);
+        void loadHeatmap();
+    });
+});
+find('heatmap-prev')?.addEventListener('click', () => {
+    ensureHeatmapDate();
+    if (heatmapMode === 'year') {
+        heatmapYear--;
+    } else {
+        heatmapMonth--;
+        if (heatmapMonth < 1) { heatmapMonth = 12; heatmapYear--; }
+    }
+    void loadHeatmap();
+});
+find('heatmap-next')?.addEventListener('click', () => {
+    ensureHeatmapDate();
+    if (heatmapMode === 'year') {
+        heatmapYear++;
+    } else {
+        heatmapMonth++;
+        if (heatmapMonth > 12) { heatmapMonth = 1; heatmapYear++; }
+    }
+    void loadHeatmap();
+});
+find('heatmap-today')?.addEventListener('click', () => {
+    const ref = serverToday || new Date().toISOString().slice(0, 10);
+    heatmapYear = Number(ref.slice(0, 4));
+    heatmapMonth = Number(ref.slice(5, 7));
+    void loadHeatmap();
+});
+
+/* ---------- Diário Rápido e Revisão Semanal ---------- */
+
+let journalMood = null;
+let journalEnergy = null;
+let journalReviewWeekStart = null;
+
+function setJournalTab(tab) {
+    document.querySelectorAll('[data-journal-tab]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.journalTab === tab));
+    });
+    find('journal-daily-panel').hidden = tab !== 'daily';
+    find('journal-weekly-panel').hidden = tab !== 'weekly';
+}
+
+function setScaleValue(scale, value) {
+    if (scale === 'mood') journalMood = value;
+    else journalEnergy = value;
+    document.querySelectorAll(`[data-scale="${scale}"]`).forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(Number(btn.dataset.value) === value));
+    });
+}
+
+async function loadJournalView() {
+    const dateInput = find('journal-date');
+    if (!dateInput) return;
+    dateInput.max = serverToday;
+    if (!dateInput.value || dateInput.value > serverToday) dateInput.value = serverToday;
+    if (!journalReviewWeekStart) journalReviewWeekStart = weekStart(serverToday);
+    await Promise.all([
+        loadDailyCheckin(dateInput.value),
+        loadRecentCheckins(),
+        loadWeeklyReview(journalReviewWeekStart),
+        loadRecentReviews(),
+    ]);
+}
+
+async function loadDailyCheckin(date) {
+    const data = await request(`/api/journal/checkins/${encodeURIComponent(date)}`);
+    setScaleValue('mood', data.mood ?? null);
+    setScaleValue('energy', data.energy ?? null);
+    find('journal-note').value = data.note ?? '';
+    find('journal-highlights').value = data.highlights ?? '';
+    find('journal-adjustments').value = data.adjustments ?? '';
+}
+
+async function loadRecentCheckins() {
+    const list = find('journal-recent-list');
+    const items = await request('/api/journal/checkins');
+    if (!items.length) {
+        list.replaceChildren(progressElement('li', 'Nenhum check-in registrado nos últimos 30 dias.', 'panel-meta'));
+        return;
+    }
+    list.replaceChildren(...items.map((item) => {
+        const li = progressElement('li', null, 'journal-entry-card');
+        const head = progressElement('div', null, 'journal-entry-head');
+        const dateBtn = progressElement('button', formatCompactDate(item.date), 'quiet');
+        dateBtn.type = 'button';
+        dateBtn.addEventListener('click', () => run(dateBtn, async () => {
+            find('journal-date').value = item.date;
+            await loadDailyCheckin(item.date);
+        }));
+        const badges = progressElement('div', null, 'badge-group');
+        if (item.mood != null) badges.append(progressElement('span', `Humor ${item.mood}/5`, 'badge badge-pending'));
+        if (item.energy != null) badges.append(progressElement('span', `Energia ${item.energy}/5`, 'badge badge-done'));
+        head.append(dateBtn, badges);
+        li.append(head);
+        if (item.note) li.append(progressElement('p', item.note, 'journal-entry-text'));
+        if (item.highlights) li.append(progressElement('p', `Destaques: ${item.highlights}`, 'panel-meta'));
+        if (item.adjustments) li.append(progressElement('p', `Ajustes: ${item.adjustments}`, 'panel-meta'));
+        return li;
+    }));
+}
+
+async function loadWeeklyReview(weekDate) {
+    const data = await request(`/api/journal/reviews/${encodeURIComponent(weekDate)}`);
+    journalReviewWeekStart = data.weekStart;
+    find('journal-review-range').textContent = `${formatCompactDate(data.weekStart)} a ${formatCompactDate(data.weekEnd)}`;
+    find('journal-wins').value = data.wins ?? '';
+    find('journal-obstacles').value = data.obstacles ?? '';
+    find('journal-goal-adjustments').value = data.goalAdjustments ?? '';
+    const currentStart = weekStart(serverToday);
+    find('journal-week-next').disabled = journalReviewWeekStart >= currentStart;
+}
+
+async function loadRecentReviews() {
+    const list = find('journal-reviews-list');
+    const items = await request('/api/journal/reviews');
+    if (!items.length) {
+        list.replaceChildren(progressElement('li', 'Nenhuma revisão semanal registrada ainda.', 'panel-meta'));
+        return;
+    }
+    list.replaceChildren(...items.map((item) => {
+        const li = progressElement('li', null, 'journal-entry-card');
+        const btn = progressElement('button',
+            `Semana de ${formatCompactDate(item.weekStart)} a ${formatCompactDate(item.weekEnd)}`, 'quiet');
+        btn.type = 'button';
+        btn.addEventListener('click', () => run(btn, () => loadWeeklyReview(item.weekStart)));
+        li.append(btn);
+        if (item.wins) li.append(progressElement('p', `Vitórias: ${item.wins}`, 'journal-entry-text'));
+        if (item.obstacles) li.append(progressElement('p', `Obstáculos: ${item.obstacles}`, 'panel-meta'));
+        if (item.goalAdjustments) li.append(progressElement('p', `Ajustes: ${item.goalAdjustments}`, 'panel-meta'));
+        return li;
+    }));
+}
+
+document.querySelectorAll('[data-journal-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setJournalTab(btn.dataset.journalTab));
+});
+document.querySelectorAll('[data-scale]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const scale = btn.dataset.scale;
+        const val = Number(btn.dataset.value);
+        const current = scale === 'mood' ? journalMood : journalEnergy;
+        setScaleValue(scale, current === val ? null : val);
+    });
+});
+find('journal-date')?.addEventListener('change', (event) => {
+    const value = event.target.value;
+    if (value) run(null, () => loadDailyCheckin(value));
+});
+find('journal-checkin-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const date = find('journal-date').value || serverToday;
+    run(find('journal-save-btn'), async () => {
+        await request(`/api/journal/checkins/${encodeURIComponent(date)}`, {
+            method: 'PUT',
+            body: {
+                mood: journalMood,
+                energy: journalEnergy,
+                note: find('journal-note').value,
+                highlights: find('journal-highlights').value,
+                adjustments: find('journal-adjustments').value,
+            },
+        });
+        await loadRecentCheckins();
+        notice('Check-in diário salvo.');
+    });
+});
+find('journal-clear-btn')?.addEventListener('click', () => {
+    const date = find('journal-date').value || serverToday;
+    run(find('journal-clear-btn'), async () => {
+        await request(`/api/journal/checkins/${encodeURIComponent(date)}`, { method: 'DELETE' });
+        await Promise.all([loadDailyCheckin(date), loadRecentCheckins()]);
+        notice('Check-in removido.');
+    });
+});
+find('journal-week-prev')?.addEventListener('click', () => {
+    if (!journalReviewWeekStart) journalReviewWeekStart = weekStart(serverToday);
+    run(null, () => loadWeeklyReview(shiftIsoDate(journalReviewWeekStart, -7)));
+});
+find('journal-week-next')?.addEventListener('click', () => {
+    if (!journalReviewWeekStart) journalReviewWeekStart = weekStart(serverToday);
+    const next = shiftIsoDate(journalReviewWeekStart, 7);
+    if (next <= weekStart(serverToday)) run(null, () => loadWeeklyReview(next));
+});
+find('journal-week-current')?.addEventListener('click', () => {
+    run(null, () => loadWeeklyReview(weekStart(serverToday)));
+});
+find('journal-review-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const targetWeek = journalReviewWeekStart || weekStart(serverToday);
+    run(find('journal-review-save-btn'), async () => {
+        await request(`/api/journal/reviews/${encodeURIComponent(targetWeek)}`, {
+            method: 'PUT',
+            body: {
+                wins: find('journal-wins').value,
+                obstacles: find('journal-obstacles').value,
+                goalAdjustments: find('journal-goal-adjustments').value,
+            },
+        });
+        await loadRecentReviews();
+        notice('Revisão semanal salva.');
+    });
+});
+
+/* ---------- Interações dos novos formulários (Metas, Tarefas, Exercícios) ---------- */
+
+document.querySelectorAll('[data-goal-unit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const val = btn.dataset.goalUnit;
+        const unitInput = find('goal-unit');
+        if (val === '__custom__') {
+            unitInput.value = '';
+            unitInput.focus();
+        } else {
+            unitInput.value = val;
+        }
+        syncGoalWizardChips();
+    });
+});
+document.querySelectorAll('[data-goal-freq]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        find('goal-frequency').value = btn.dataset.goalFreq;
+        syncGoalWizardChips();
+    });
+});
+document.querySelectorAll('[data-goal-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const catInput = find('goal-category');
+        catInput.value = catInput.value.trim().toLowerCase() === btn.dataset.goalCat.toLowerCase() ? '' : btn.dataset.goalCat;
+        syncGoalWizardChips();
+    });
+});
+['goal-name', 'goal-target', 'goal-unit', 'goal-category'].forEach((id) => {
+    find(id)?.addEventListener('input', syncGoalWizardChips);
+});
+
+document.querySelectorAll('[data-task-rec]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const rec = btn.dataset.taskRec;
+        find('task-recurrence').value = rec;
+        document.querySelectorAll('[data-task-rec]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.taskRec === rec)));
+        find('task-weekdays-group').hidden = rec !== 'WEEKLY';
+    });
+});
+document.querySelectorAll('[data-task-time-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const mode = btn.dataset.taskTimeMode;
+        document.querySelectorAll('[data-task-time-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.taskTimeMode === mode)));
+        find('task-fixed-time-fields').hidden = mode !== 'fixed';
+        find('task-window-time-fields').hidden = mode !== 'window';
+    });
+});
+['task-window-start', 'task-window-end'].forEach((id) => {
+    find(id)?.addEventListener('input', () => {
+        const calc = calculateIntervalDuration(find('task-window-start').value, find('task-window-end').value);
+        find('task-window-badge').textContent = calc.valid ? `(${calc.durationMinutes} min)` : '';
+    });
+});
+
+document.querySelectorAll('[data-ex-type]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const type = btn.dataset.exType;
+        document.querySelectorAll('[data-ex-type]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        if (type) {
+            find('exercise-type').value = type;
+            if (btn.dataset.exCat) find('exercise-category').value = btn.dataset.exCat;
+        } else {
+            find('exercise-type').value = '';
+            find('exercise-type').focus();
+        }
+    });
+});
+document.querySelectorAll('[data-ex-freq]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const freq = btn.dataset.exFreq;
+        find('exercise-frequency').value = freq;
+        document.querySelectorAll('[data-ex-freq]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.exFreq === freq)));
+        find('exercise-weekdays-group').hidden = freq !== 'WEEKLY';
+    });
+});
+document.querySelectorAll('[data-ex-time-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const mode = btn.dataset.exTimeMode;
+        document.querySelectorAll('[data-ex-time-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.exTimeMode === mode)));
+        find('exercise-fixed-fields').hidden = mode !== 'fixed';
+        find('exercise-window-fields').hidden = mode !== 'window';
+    });
+});
+['exercise-time-start', 'exercise-time-end'].forEach((id) => {
+    find(id)?.addEventListener('input', () => {
+        const calc = calculateIntervalDuration(find('exercise-time-start').value, find('exercise-time-end').value);
+        find('exercise-window-badge').textContent = calc.valid ? `(${calc.durationMinutes} min)` : '';
+    });
 });
 
 try {

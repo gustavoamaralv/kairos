@@ -4,7 +4,23 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-020 — Evoluções de uso diário, Diário, Heatmaps, Recuperação de senha e Redesign UX (`V13` e `V14`)
+
+- **Correções em Insights e Histórico:** atividades de hoje marcadas como `MISSED` antes do horário programado passam a constar imediatamente em **Insights**; tarefas sem data agendada marcadas como `DONE` ou `MISSED` entram nos indicadores pela data real; corrigida mensagem contraditória em *Motivos de não realização* quando não há motivo informado; proteção defensiva em `ActivityHistory` contra `NoSuchElementException`.
+- **Migração aditiva `V13__daily_journal_and_reviews.sql` (`br.com.kairos.journal`):** novo módulo **Diário** com check-in rápido diário (humor 1–5, energia 1–5, nota, destaques e ajustes) e revisão semanal (vitórias, obstáculos e ajustes de metas), mais endpoints `/api/journal/checkins` e `/api/journal/reviews`.
+- **Heatmap de consistência, Recordes, Categorias e Correlações:** novo endpoint `GET /api/insights/heatmap` (Mensal e Anual, preservado intacto no redesign), desempenho por categoria, painel de recordes do período e correlação automática com humor e energia em **Insights**.
+- **Migração aditiva `V14__password_reset_and_workout_plans.sql`:**
+  - **Recuperação de senha por código no e-mail:** `POST /api/auth/forgot-password` e `POST /api/auth/reset-password` (reaproveitando SMTP TLS, BCrypt, validade de 10 min, limite de 5 tentativas, cooldown de 60s e rate limit).
+  - **Treinos programados integrados à Minha Rotina (`WorkoutPlan*`, `/api/workouts`):** cadastro com chips rápidos, toggle *"Mostrar na Minha Rotina"*, recorrência (`ONCE`/`DAILY`/`WEEKLY`), horário fixo ou intervalo (início e fim), KPIs semanais, botão *"Registrar hoje ✓"* e sincronização automática com metas vinculadas e agenda.
+- **Conclusão antecipada para Hábitos e Tarefas:** `HabitController`/`RoutineService` passam a aceitar conclusão antecipada com confirmação (`confirmedScheduledDate`), mantendo a ocorrência visível na data programada com o selo **`Concluída antecipadamente`** e contabilizada em **Insights -> Antecipadas**.
+- **Minha Rotina — Hidratação:** botões rápidos atualizados para `+50 ml`, `+100 ml`, `+250 ml` e `+500 ml`.
+- **Tarefas:** suporte a recorrência (*Não repetir / Todos os dias / Dias específicos*) e janela de tempo (*Horário fixo / Início e fim*) no formulário de cadastro.
+- **Redesign visual aprovado em prévia:** **Metas** (questionário guiado em 4 passos + resumo ao vivo), **Progresso** (4 KPIs, gráfico vertical de evolução diária, barras por categoria e cards de metas), **Exercícios** (dashboard vivo com treinos programados) e **Insights** (Opção B em 4 abas: *Resumo · Dificuldades e Motivos · Heatmap · Humor e Energia*, mantendo o Heatmap atual intacto).
+
 - KR-019.1 posiciona Minha rotina acima da Visão geral como tela inicial após login (mantendo o calendário na Visão geral), reproduz o design aprovado com cartões compactos de Progresso do dia e Hidratação, lista cronológica em painel único com quadrados rápidos de conclusão e não realização reversíveis, cadastro unificado reutilizando tarefas e hábitos (horário fixo ou intervalo), menu contextual com observação, edição e exclusão (individual ou desta e das próximas em recorrentes, preservando histórico), estado vazio "Crie sua rotina" e migração aditiva V12 com categorias em tarefas integradas ao Progresso por categoria.
+- KR-017.3 acrescenta a Insights até três sugestões por período, geradas por regras locais com base em motivos recorrentes, dificuldades, pontualidade e dia da semana. Sem dados suficientes, não há sugestões. Sem migração, dependência ou API externa.
+- KR-017.2 acrescenta a Insights o gráfico de motivos de não realização, o indicador de atividades sem motivo, o ranking de tarefas e hábitos com maior dificuldade e o desempenho por dia da semana, com consulta às atividades de cada indicador e aviso de amostra pequena. Não há migração.
+- KR-017.1 adiciona Insights ao menu lateral com filtros de 7, 30 e 90 dias, taxa de conclusão, atividades não realizadas, tarefas antecipadas e melhor sequência, com consulta às atividades de cada indicador.
 - KR-016.6 exige confirmação para concluir tarefas de datas futuras. A V11 registra o instante da conclusão e permite exibir a pontualidade quando a programação está completa. A reabertura limpa a conclusão atual e mantém o histórico.
 
 ### KR-018 — Estabilização e acesso pessoal

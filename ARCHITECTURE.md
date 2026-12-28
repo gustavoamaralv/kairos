@@ -11,7 +11,9 @@ O MVP é um monólito modular em Java 21. Um processo Spring Boot serve a API e 
 | `br.com.kairos.habit` | Hábitos recorrentes, linha do tempo de recorrência, rotina diária, ocorrências e histórico |
 | `br.com.kairos.goal` | Metas quantitativas, histórico de alvos e registros de progresso |
 | `br.com.kairos.hydration` | Metas diárias de hidratação e registros de consumo por data |
-| `br.com.kairos.exercise` | Exercícios físicos e sincronização do progresso de metas vinculadas |
+| `br.com.kairos.exercise` | Exercícios físicos, treinos programados integrados à Minha Rotina (`V14` `workout_plan`) e sincronização do progresso de metas vinculadas |
+| `br.com.kairos.journal` | Diário rápido (check-in de humor/energia 1–5, notas, destaques e ajustes) e revisão semanal (`V13` `daily_checkin` e `weekly_review`) |
+| `br.com.kairos.progress` | Indicadores de Progresso, Insights (categorias, recordes, motivos, dificuldades, dias da semana, sugestões locais, correlações com humor/energia) e Heatmap mensal/anual |
 | `br.com.kairos.web` | Respostas de erro comuns à API e relógio da aplicação (`America/Sao_Paulo`) |
 | `src/main/resources/static` | Interface em HTML, CSS e JavaScript |
 | `src/main/resources/db/migration` | Evolução versionada do esquema via Flyway |
@@ -35,6 +37,8 @@ O Flyway controla o histórico do esquema (`V1` a `V3`) e o Hibernate valida os 
 | `POST /api/auth/register` | Cadastro pendente por e-mail único e senha, com envio de código de 6 dígitos, HTTP 201 |
 | `POST /api/auth/verify-email` | Confirmação de propriedade do e-mail por código válido e de uso único, HTTP 204 |
 | `POST /api/auth/resend-verification` | Reenvio de código de confirmação respeitando cooldown de 60s, HTTP 202 |
+| `POST /api/auth/forgot-password` | Solicita envio de código de 6 dígitos para redefinição de senha no e-mail verificado, HTTP 202 |
+| `POST /api/auth/reset-password` | Valida código de uso único (10 min, até 5 tentativas) e redefine a senha (BCrypt), HTTP 204 |
 | `POST /api/auth/login` | Login por formulário codificado (e-mail verificado ou usuário legado), HTTP 204 |
 | `GET /api/auth/session` | Usuário autenticado |
 | `POST /api/auth/logout` | Encerramento da sessão, HTTP 204 |
@@ -66,10 +70,26 @@ O Flyway controla o histórico do esquema (`V1` a `V3`) e o Hibernate valida os 
 | `/api/goals` | Cadastro, edição, arquivamento, histórico e registros manuais de metas |
 | `/api/hydration` | Consulta diária, atualização de meta, registros de consumo e histórico |
 | `/api/exercises` | Cadastro, consulta, edição e exclusão de exercícios e seus vínculos com metas |
+| `/api/workouts` | Dashboard semanal e CRUD de treinos programados (`POST /{id}/complete` registra exercício, atualiza metas e conclui na rotina) |
+| `/api/journal/checkins` | Check-in diário de humor (1–5), energia (1–5), nota, destaques e ajustes (`GET`/`PUT`/`DELETE`) |
+| `/api/journal/reviews` | Revisão semanal de vitórias, obstáculos e ajustes de metas (`GET`/`PUT`) |
+| `GET /api/insights/heatmap` | Heatmap de consistência mensal ou anual (`mode=month|year`, `year`, `month`) com dias ativos, perfeitos, maior sequência e check-ins |
 
 Registros inexistentes ou de outra conta retornam 404. Autenticação ausente retorna 401 na consulta protegida. Uma escrita com token CSRF ausente ou inválido retorna 403. O limite de login retorna 429 e `Retry-After`. Na frequência `DAILY`, a API padroniza `weekdays` como lista vazia (`[]`) na saída e aceita lista vazia ou nula na entrada.
 
 O Progresso carrega ocorrências, registros e metas em lotes limitados por intervalo e pela conta da sessão. Os períodos de meta acumulam desde o início do período até a data final solicitada. O histórico por data de conclusão das tarefas permanece indisponível, pois o modelo de tarefas registra apenas o estado atual.
+
+### Insights
+
+`GET /api/insights?days=7|30|90` usa a conta autenticada e o fuso da aplicação. Os recortes terminam hoje e incluem 7, 30 ou 90 dias corridos. A consulta reaproveita a recorrência usada pelo Progresso e a classificação de pontualidade da V11. A KR-017.1 usa o esquema existente.
+
+A KR-017.2 acrescenta à mesma resposta `reasons`, `withoutReason`, `difficulties` e `weekdays`. O motivo de cada atividade não realizada é o do registro mais recente de `activity_state_change` com novo estado `MISSED`. A leitura usa os identificadores da própria conta, obtidos da recorrência e das tarefas dela. O ranking agrupa por tarefa ou hábito, ordena por quantidade e percentual de não realização e mostra até 10 itens. Considera-se amostra pequena abaixo de 3 avaliações por item e de 5 por dia da semana. O dia da semana segue a data programada. Sem avaliações, o percentual fica indisponível (`null`). As observações livres dos usuários não são expostas. Nenhuma migração foi criada.
+
+A KR-017.3 inclui em `GET /api/insights` os campos `suggestions` e `enoughDataForSuggestions`. `InsightSuggestions` aplica regras locais e determinísticas sobre os indicadores já calculados, na ordem motivo recorrente, atividade com mais dificuldade, tarefas concluídas após o horário e dia da semana com menor conclusão, e devolve no máximo três itens. Exige ao menos 5 resultados avaliados. Os textos são gerados em Java, sem chamadas externas, sem IA e sem alterar tarefas ou hábitos.
+
+- Taxa de conclusão considera tarefas datadas e ocorrências de hábitos com resultado registrado no período. O denominador inclui realizações e marcações de não realização de atividades que já chegaram à data e ao horário programados. Sem resultados elegíveis, a taxa fica indisponível. Pendências e cancelamentos ficam fora.
+- Tarefas antecipadas entram pela data real de conclusão e exigem pontualidade classificada como `EARLY`. Tarefas legadas sem instante de conclusão podem contribuir para a taxa pela data agendada e estado conhecido. Antecipação e sequência exigem uma data de conclusão registrada para tarefas.
+- A melhor sequência conta dias consecutivos com pelo menos um hábito realizado naquela data ou uma tarefa com conclusão registrada naquele dia. Cada dia conta uma vez. Em caso de empate, prevalece a primeira sequência. As métricas refletem o estado atual dos registros, incluindo reaberturas e correções.
 
 O histórico de metas aceita até 60 períodos por contagem ou até 366 datas inclusivas por intervalo explícito. Por intervalo, devolve os períodos de calendário que o interceptam e acumula somente os registros dentro das datas pedidas. Os limites canônicos do período preservam a referência das anotações. A conclusão usa valores exatos, com minutos inteiros nos registros de exercícios associados a metas em horas. A API arredonda os valores de exibição após determinar o atingimento.
 

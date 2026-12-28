@@ -25,7 +25,7 @@ import java.util.stream.Stream;
  * reescrevem o passado.
  */
 @Service
-class HabitService {
+public class HabitService {
     private static final int START_DATE_WINDOW_DAYS = 730;
 
     private final HabitRepository habits;
@@ -64,7 +64,7 @@ class HabitService {
     }
 
     @Transactional
-    HabitView create(long ownerId, HabitInput input) {
+    public HabitView create(long ownerId, HabitInput input) {
         validateStartDate(input.startDate());
         Habit habit = habits.save(new Habit(ownerId, input));
         HabitSchedule first = schedules.save(
@@ -136,7 +136,7 @@ class HabitService {
     }
 
     @Transactional
-    HabitView archive(long ownerId, long id) {
+    public HabitView archive(long ownerId, long id) {
         Habit habit = lockedHabit(ownerId, id);
         requireNotArchived(habit);
         return transition(habit, HabitStatus.ARCHIVED);

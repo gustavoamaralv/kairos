@@ -6,11 +6,11 @@
 |---|---|
 | Projeto | KAIROS (nome provisório; anteriormente denominado TIKADO) |
 | Desenvolvedor | Gustavo Amaral |
-| Última atualização | 23/12/2026 |
-| Fase atual | Estabilização e evolução UX do MVP web para uso diário exclusivamente local |
-| Atividade atual | KR-019.1 — Minha Rotina (aprovada por Gustavo; consolidada em commit local) |
-| Etapa atual | Aprovada funcional e visualmente por Gustavo. Entrega isolada consolidada em commit local exclusivo (JAR `V12` SHA-256 `BB8C4A5A1523B210D0B2E19BD4E5F9A9928E8298E8D9EA661606B3C2B1385762`), com roteiros privados `V11 -> V12` validados em ambiente fictício descartável. Pendente: atualização da instância pessoal, a cargo de Gustavo. |
-| Situação | Sem push, merge ou instalação pessoal realizados por agentes. Próxima prioridade registrada, ainda não implementada: conclusão antecipada na Minha Rotina. [Evidências](HANDOFF.md#kr-0191--minha-rotina) |
+| Última atualização | 28/12/2026 |
+| Fase atual | Evolução funcional e UX do MVP web para uso diário exclusivamente local (`V14`) |
+| Atividade atual | KR-020 — Consolidação pós-teste (`V13` e `V14`): correções em Insights, Diário/Revisão, Heatmap, Recuperação de senha, Treinos integrados à Rotina, Conclusão antecipada de hábitos e redesign de Metas/Progresso/Exercícios/Insights |
+| Etapa atual | Implementação concluída, `70` testes Maven (`69` aprovados, `0` falhas, `1` ignorado exclusivo de PostgreSQL), migrações `V13` e `V14` aplicadas no PostgreSQL 17.9 local (`127.0.0.1:54329`) e aplicação ativa em `http://127.0.0.1:8080`. |
+| Situação | Publicado na branch `feat/kr0171-insights` (aguardando ajustes finos apontados por Gustavo após uso real antes de eventual merge na `main`). [Evidências](HANDOFF.md#kr-020--diário-heatmaps-recuperação-de-senha-treinos-integrados-e-redesign-ux-v13v14) |
 
 ## 2. Ambiente de desenvolvimento
 
@@ -31,6 +31,15 @@
 
 ## 3. Histórico de atividades
 
+### KR-020 — Diário, Heatmaps, Recuperação de senha, Treinos integrados e Redesign UX (`V13` e `V14`)
+
+- **Data:** 28/12/2026 (branch `feat/kr0171-insights`, sobre `4d592b5` / `V12`).
+- **Correções em Insights e Histórico:** atividades marcadas como `MISSED` hoje antes do horário programado passam a aparecer imediatamente em Insights; tarefas sem `scheduledDate` (`DONE`/`MISSED`) entram pela data real; corrigida mensagem contraditória em *Motivos de não realização*; proteção defensiva em `ActivityHistory`.
+- **Migração `V13__daily_journal_and_reviews.sql`:** novo módulo `br.com.kairos.journal` (**Diário** rápido com humor 1–5, energia 1–5, notas, destaques e ajustes + **Revisão semanal**), endpoints `GET /api/insights/heatmap` (Mensal/Anual), insights por categoria, recordes do período e correlação com humor e energia.
+- **Migração `V14__password_reset_and_workout_plans.sql`:** fluxo **Esqueci minha senha** com código de 6 dígitos no e-mail (`/api/auth/forgot-password` e `/api/auth/reset-password`); **Treinos programados** integrados à Minha Rotina (`WorkoutPlan*`, `/api/workouts`); conclusão antecipada para **hábitos** (`confirmedScheduledDate` + selo verde `Concluída antecipadamente`); botões `+50 ml`, `+100 ml`, `+250 ml` e `+500 ml` na hidratação da Minha Rotina; recorrência e janela de tempo em **Tarefas**.
+- **Redesign visual aprovado por Gustavo em prévia:** **Metas** (questionário em 4 passos + resumo ao vivo), **Progresso** (4 KPIs, gráfico vertical diário, barras por categoria e cards de metas), **Exercícios** (dashboard vivo com treinos programados) e **Insights** (Opção B em 4 abas: *Resumo · Dificuldades e Motivos · Heatmap · Humor e Energia*, **preservando o Heatmap atual intacto**).
+- **Validação:** `.\mvnw.cmd -o test` com `70` executados, `69` aprovados, `0` falhas, `0` erros e `1` ignorado exclusivo de PostgreSQL; `V13` e `V14` aplicadas no PostgreSQL 17.9 local; rotas `/`, `/api/workouts`, `/api/insights`, `/api/insights/heatmap`, `/api/journal/checkins` verificadas na porta `8080`.
+
 ### KR-019.1 — Minha Rotina
 
 - Definida por Gustavo como nova prioridade imediata para uso pessoal local, preservando integralmente as alterações locais não publicadas da `KR-017.1/2/3` na branch `feat/kr0171-insights` (baseada em `198d0bc` / `V11`).
@@ -38,6 +47,15 @@
 - Migração aditiva `V12__routine_categories_observations_and_exclusions.sql` adicionando `category` e `observation` opcionais em `task`, `observation` e `deleted` (`DEFAULT FALSE`) em `habit_occurrence`, preservando `V1`–`V11` e todos os registros anteriores.
 - Cadastro unificado reutilizando tarefas para atividades únicas e hábitos para recorrentes (horário fixo sem duração obrigatória ou intervalo com cálculo de duração, categorias variadas e acessibilidade preservada para atividades sem horário), cartões compactos de **Progresso do dia** e **Hidratação** (`+100 ml` e `+250 ml`), estados rápidos reversíveis (`✓` e `✕` com motivo/observação opcionais), menu contextual de três pontos (observação, edição com escopos existentes e exclusão individual ou desta e das próximas sem reaparecer após recarregar/reiniciar e preservando histórico) e integração de conclusões ao módulo **Progresso por categoria** sem duplicidade.
 - Validação concluída com `14/14` testes JavaScript, `67` aprovados em H2 (`1` exclusivo de PostgreSQL), `68/68` aprovados em PostgreSQL 17.9 descartável, verificação de persistência após reinício completo do PostgreSQL e validação E2E no Chrome Headless em `1440`, `390` e `320 px` com prévia ativa em `127.0.0.1:18191`. [Evidências](HANDOFF.md#kr-0191--minha-rotina)
+
+### KR-017.3 — Sugestões personalizadas em Insights
+
+- Gustavo aprovou a KR-017.2. Até três sugestões por período, geradas por regras Java locais a partir dos indicadores. Sem sugestões quando os dados são insuficientes e sem diagnósticos, alterações automáticas ou APIs externas. Revisão ampla de UX/UI registrada como próxima prioridade após a KR-017. [Evidências](HANDOFF.md#kr-0173--sugestões-personalizadas-em-insights)
+
+### KR-017.2 — Análise de dificuldades e padrões em Insights
+
+- Gustavo aprovou a KR-017.1 funcional e visualmente, confirmou a exclusividade de escrita e autorizou a KR-017.2 na mesma branch, preservando as alterações locais.
+- `GET /api/insights` passou a devolver motivos de não realização, atividades sem motivo, ranking de dificuldades e desempenho por dia da semana, para os filtros de 7, 30 e 90 dias. Os motivos vêm do histórico de estados existente (sem migração). Pendentes, cancelados e futuros ficam fora das taxas. Amostras pequenas são sinalizadas sem conclusão comportamental. [Evidências](HANDOFF.md#kr-0172--análise-de-dificuldades-e-padrões-em-insights)
 
 ### KR-016.6 — Conclusão antecipada e pontualidade de tarefas
 
@@ -451,14 +469,13 @@ Não foi necessário modificar a codificação desse arquivo.
 
 ## 11. Próxima atividade
 
-1. Atualização privada da instância pessoal `V11 -> V12` por Gustavo (backup frio, ensaio e atualização com os roteiros privados da `KR-019.1`; comandos em `target\kr0191\private\RECUPERACAO.md`).
-2. Próxima prioridade (não implementada): conclusão antecipada na Minha Rotina, levando à tela a confirmação e o registro de pontualidade já existentes para tarefas de datas futuras (`KR-016.6`). Requer autorização e plano antes da implementação.
-3. Ficam registradas no [roadmap](ROADMAP.md) como funcionalidades futuras:
-   - Acompanhamento e gerenciamento de tarefas e hábitos.
-   - Heatmaps mensais e anuais de consistência.
-   - Insights por categoria, recordes, dificuldades e correlações com humor e energia.
-   - Diário rápido e revisão diária/semanal com ajustes de metas.
-   - `KR-017` (Insights). A `KR-015` (hospedagem) segue suspensa.
+1. **Ajustes finos pós-teste de Gustavo (KR-020.x):** corrigir os pontos que Gustavo listar após testar as novas telas (`V14`) no dia a dia em `http://127.0.0.1:8080`.
+2. **Revisão antes de merge na `main`:** validar suíte completa em PostgreSQL descartável (incluindo o teste `vinculoAguardaEdicaoEmTransacaoPostgres`), revisar `SmtpVerificationMailSender` com SMTP real para recuperação de senha e testar responsividade mobile (390/320 px) nas novas telas de **Metas**, **Progresso**, **Exercícios**, **Diário** e **Insights**.
+3. **Melhorias opcionais identificadas para próxima rodada:**
+   - Editar treinos programados (`PUT /api/workouts/{id}`) em vez de apenas criar/remover.
+   - Persistir recorrência nativa em tarefas (atualmente tarefas recorrentes reutilizam hábitos para aparecerem na Minha Rotina).
+   - Remover aviso de deprecation em `InsightSuggestions.java` (`new Locale("pt", "BR")` -> `Locale.of("pt", "BR")`).
+   - A `KR-015` (hospedagem) segue suspensa.
 
 ## 12. Manutenção deste documento
 

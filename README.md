@@ -27,8 +27,9 @@ O projeto também possui caráter educacional, acompanhando a evolução do dese
 
 ## MVP web
 
-- Tela inicial com login, criação de conta por e-mail único com confirmação por código de 6 dígitos e suporte preservado às contas provisionadas pelo terminal.
-- Navegação responsiva com Visão geral, Minha rotina, Tarefas, Hábitos, Metas, Hidratação, Exercícios e Progresso.
+- Tela inicial com login, criação de conta por e-mail único com confirmação por código de 6 dígitos, **recuperação de senha** por código no e-mail (`/api/auth/forgot-password` e `/api/auth/reset-password`) e suporte preservado às contas provisionadas pelo terminal.
+- Navegação responsiva com **Minha rotina** (hidratação rápida `+50/+100/+250/+500 ml`), Visão geral, Tarefas (com recorrência e janela de tempo), Hábitos, Metas (questionário guiado em 4 passos com resumo ao vivo), Progresso (dashboard com KPIs, evolução diária, categorias e metas), Hidratação, Exercícios (treinos programados sincronizados à Minha Rotina), **Diário** (check-in de humor/energia e revisão semanal) e **Insights** (4 abas: *Resumo · Dificuldades e Motivos · Heatmap · Humor e Energia*, filtros de 7, 30 e 90 dias, recordes, categorias e sugestões locais).
+- Conclusão antecipada com confirmação e selo **`Concluída antecipadamente`** para **tarefas e hábitos**, mantendo a atividade visível na data programada.
 - Criação, edição, exclusão, conclusão, reabertura e reagendamento (inclusive por arraste no calendário, com histórico) de tarefas com data opcional, horário, duração, anotações e filtros.
 - Gerenciamento de hábitos recorrentes (diários ou em dias específicos da semana), com três escopos de edição de programação, categoria personalizável, data de início, pausa, retomada e arquivamento.
 - Rotina diária e tarefas com estados pendente, realizado, não realizado (com motivo e observação opcionais) e cancelado, consulta a datas anteriores, histórico individual de transições e de reagendamentos e isolamento integral por conta.
@@ -41,7 +42,9 @@ O projeto também possui caráter educacional, acompanhando a evolução do dese
 - [x] Dashboard, histórico consolidado, sequências e anotações de dificuldades (KR-012).
 - [x] Tema escuro, navegação responsiva e agenda diária (KR-013).
 - [x] Qualidade, auditoria e segurança para operação ampliada (KR-014).
-- [ ] Hospedagem, HTTPS e operação fora do ambiente local (KR-015).
+- [ ] Diário rápido, revisão semanal e evolução de Insights (`V13` implementado e em uso local; aguardando ajustes finos pós-teste).
+- [ ] Recuperação de senha, treinos programados (`V14`), conclusão antecipada de hábitos e redesign de Metas/Progresso/Exercícios/Insights (implementados e em uso local; aguardando ajustes finos pós-teste).
+- [ ] Hospedagem, HTTPS e operação fora do ambiente local (KR-015 — suspensa).
 - [ ] Notificações, lembretes e assistente inteligente (fases futuras).
 
 ## Tecnologias atuais

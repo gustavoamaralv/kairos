@@ -11,7 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
-record TaskInput(
+public record TaskInput(
         @NotBlank(message = "Informe o nome da tarefa.")
         @Pattern(regexp = "[^\\x00]*", message = "O nome contém um caractere inválido.")
         @Size(max = 120, message = "O nome deve ter até 120 caracteres.") String title,
