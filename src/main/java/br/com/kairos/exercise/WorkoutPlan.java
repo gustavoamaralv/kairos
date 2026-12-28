@@ -103,6 +103,23 @@ class WorkoutPlan {
         this.active = false;
     }
 
+    void update(String exerciseType, String category, int durationMinutes, LocalTime scheduledTime,
+                String frequency, List<Integer> weekdays, LocalDate startDate, boolean showInRoutine,
+                List<Long> linkedGoalIds, String notes) {
+        this.exerciseType = exerciseType.strip();
+        this.category = clean(category);
+        this.durationMinutes = durationMinutes;
+        this.scheduledTime = scheduledTime;
+        this.frequency = frequency;
+        this.weekdays = weekdays == null || weekdays.isEmpty() ? null
+                : weekdays.stream().distinct().sorted().map(String::valueOf).collect(Collectors.joining(","));
+        this.startDate = startDate;
+        this.showInRoutine = showInRoutine;
+        this.linkedGoalIds = linkedGoalIds == null || linkedGoalIds.isEmpty() ? null
+                : linkedGoalIds.stream().distinct().map(String::valueOf).collect(Collectors.joining(","));
+        this.notes = clean(notes);
+    }
+
     List<Integer> weekdayList() {
         if (weekdays == null || weekdays.isBlank()) return List.of();
         return Arrays.stream(weekdays.split(",")).map(String::trim).filter(s -> !s.isEmpty())

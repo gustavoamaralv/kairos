@@ -3341,8 +3341,11 @@ async function changeReflection(method, body) {
 
 /* ---------- Exercícios Físicos (KR-011) ---------- */
 
+let editingWorkoutPlanId = null;
+
 function resetExerciseEditor() {
     editingExerciseId = null;
+    editingWorkoutPlanId = null;
     editingExerciseLinkedIds = [];
     exerciseForm.reset();
     find('exercise-date').value = serverToday || '';
@@ -4082,6 +4085,9 @@ function renderWorkoutDashboard() {
             await Promise.all([loadExercisesData(), loadGoalsData(), loadTodayContext(selectedDate)]);
             notice(`Treino “${plan.exerciseType}” registrado hoje e sincronizado!`);
         }));
+        const editBtn = progressElement('button', 'Editar', 'quiet');
+        editBtn.type = 'button';
+        editBtn.addEventListener('click', () => editWorkoutPlan(plan));
         const delBtn = progressElement('button', 'Remover', 'delete');
         delBtn.type = 'button';
         delBtn.addEventListener('click', () => {
@@ -4092,10 +4098,38 @@ function renderWorkoutDashboard() {
                 notice('Treino removido da programação.');
             });
         });
-        actions.append(doneBtn, delBtn);
+        actions.append(doneBtn, editBtn, delBtn);
         li.append(head, meta, actions);
         return li;
     }));
+}
+
+function editWorkoutPlan(plan) {
+    editingExerciseId = null;
+    editingWorkoutPlanId = plan.id;
+    editingExerciseLinkedIds = [...(plan.linkedGoalIds ?? [])];
+    find('exercise-type').value = plan.exerciseType;
+    find('exercise-category').value = plan.category ?? '';
+    find('exercise-date').value = plan.startDate;
+    find('exercise-duration').value = plan.durationMinutes;
+    find('exercise-notes').value = plan.notes ?? '';
+    if (find('exercise-show-routine')) find('exercise-show-routine').checked = Boolean(plan.showInRoutine);
+    const freq = plan.frequency || 'ONCE';
+    if (find('exercise-frequency')) find('exercise-frequency').value = freq;
+    document.querySelectorAll('[data-ex-freq]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.exFreq === freq)));
+    if (find('exercise-weekdays-group')) find('exercise-weekdays-group').hidden = freq !== 'WEEKLY';
+    document.querySelectorAll('input[name="exercise-weekday"]').forEach((box) => {
+        box.checked = (plan.weekdays ?? []).includes(Number(box.value));
+    });
+    if (find('exercise-time-fixed')) find('exercise-time-fixed').value = plan.scheduledTime ? plan.scheduledTime.slice(0, 5) : '';
+    document.querySelectorAll('[data-ex-time-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.exTimeMode === 'fixed')));
+    if (find('exercise-fixed-fields')) find('exercise-fixed-fields').hidden = false;
+    if (find('exercise-window-fields')) find('exercise-window-fields').hidden = true;
+    find('exercise-form-title').textContent = 'Editar treino programado';
+    find('save-exercise').textContent = 'Salvar alterações';
+    find('cancel-exercise-edit').hidden = false;
+    renderExerciseGoalOptions(editingExerciseLinkedIds);
+    find('exercise-type').focus();
 }
 
 exerciseForm.addEventListener('submit', (event) => {
@@ -4143,6 +4177,29 @@ exerciseForm.addEventListener('submit', (event) => {
             : [];
         if (frequency === 'WEEKLY' && !weekdays.length) {
             notice('Selecione pelo menos um dia da semana para o treino.', true);
+            return;
+        }
+
+        if (editingWorkoutPlanId !== null) {
+            await request(`/api/workouts/${editingWorkoutPlanId}`, {
+                method: 'PUT',
+                body: {
+                    exerciseType: find('exercise-type').value.trim(),
+                    category: find('exercise-category').value.trim() || null,
+                    durationMinutes,
+                    scheduledTime,
+                    frequency,
+                    weekdays,
+                    startDate: find('exercise-date').value || serverToday,
+                    showInRoutine,
+                    linkedGoalIds,
+                    notes: find('exercise-notes').value || null,
+                },
+            });
+            resetExerciseEditor();
+            await Promise.all([loadExercisesData(), loadGoalsData(), loadTodayContext(selectedDate)]);
+            notice('Treino programado atualizado!');
+            find('exercise-type').focus();
             return;
         }
 

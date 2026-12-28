@@ -114,6 +114,6 @@ final class InsightSuggestions {
     }
 
     private static String percent(double value) {
-        return String.format(new Locale("pt", "BR"), "%.0f%%", value);
+        return String.format(Locale.of("pt", "BR"), "%.0f%%", value);
     }
 }

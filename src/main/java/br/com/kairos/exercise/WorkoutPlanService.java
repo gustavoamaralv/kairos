@@ -173,6 +173,26 @@ class WorkoutPlanService {
     }
 
     @Transactional
+    PlanView update(long ownerId, long planId, PlanInput input) {
+        WorkoutPlan plan = plans.findByIdAndOwnerIdAndActiveTrue(planId, ownerId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Treino não encontrado."));
+        String freq = input.frequency() == null ? "ONCE" : input.frequency().strip().toUpperCase();
+        if (!freq.equals("ONCE") && !freq.equals("DAILY") && !freq.equals("WEEKLY")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Frequência inválida. Use ONCE, DAILY ou WEEKLY.");
+        }
+        List<Integer> weekdays = input.weekdays() == null ? List.of() : input.weekdays().stream().distinct().sorted().toList();
+        if (freq.equals("WEEKLY") && (weekdays.isEmpty() || weekdays.stream().anyMatch(d -> d < 1 || d > 7))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecione ao menos um dia da semana (1 a 7).");
+        }
+        LocalDate start = input.startDate() == null ? plan.startDate() : input.startDate();
+        String category = input.category() == null || input.category().isBlank() ? "Exercício" : input.category().strip();
+        plan.update(input.exerciseType(), category, input.durationMinutes(), input.scheduledTime(),
+                freq, freq.equals("WEEKLY") ? weekdays : List.of(), start, input.showInRoutine(),
+                input.linkedGoalIds(), input.notes());
+        return PlanView.from(plan);
+    }
+
+    @Transactional
     void delete(long ownerId, long planId) {
         WorkoutPlan plan = plans.findByIdAndOwnerIdAndActiveTrue(planId, ownerId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Treino não encontrado."));

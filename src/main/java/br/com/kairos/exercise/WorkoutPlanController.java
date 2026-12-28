@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -43,6 +44,13 @@ class WorkoutPlanController {
                           @PathVariable long id,
                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return workouts.completeToday(user.accountId(), id, date);
+    }
+
+    @PutMapping("/{id}")
+    WorkoutPlanService.PlanView update(@AuthenticationPrincipal AccountPrincipal user,
+                                       @PathVariable long id,
+                                       @Valid @RequestBody WorkoutPlanService.PlanInput input) {
+        return workouts.update(user.accountId(), id, input);
     }
 
     @DeleteMapping("/{id}")
