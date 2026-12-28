@@ -130,14 +130,12 @@ O assistente terá caráter orientativo e não substituirá profissionais de sa�
 - Proteção de informações pessoais e configuração de envio de e-mails por mecanismo privado fora do Git.
 - Controle de acesso aos registros.
 
-### Evoluções futuras planejadas (pós-estabilização local)
+### Evoluções entregues na KR-020 (`V13` e `V14`)
 
-Com novas funcionalidades temporariamente suspensas durante a estabilização para uso diário local (`KR-018`), estão registradas para as próximas etapas do produto:
-
-1. Acompanhamento e gerenciamento contínuos de tarefas e hábitos.
-2. Heatmaps mensais e anuais de consistência.
-3. Insights por categoria, recordes, dificuldades e correlações com humor e energia.
-4. Diário rápido e revisão diária/semanal com ajustes de metas.
+1. Heatmaps mensais e anuais de consistência em **Insights**.
+2. Insights por categoria, recordes do período, dificuldades e correlações com humor e energia.
+3. Diário rápido (humor e energia) e revisão semanal com ajustes de metas.
+4. Recuperação de senha por código de 6 dígitos no e-mail, treinos programados integrados à **Minha Rotina** e conclusão antecipada para tarefas e hábitos.
 
 ## 7. Diferencial pretendido
 

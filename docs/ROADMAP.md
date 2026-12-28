@@ -31,16 +31,16 @@ Cada fase deverá acrescentar conhecimentos técnicos e funcionalidades ao siste
 
 19. **Revisão ampla de UX/UI (iniciada pela KR-019.1).** Simplificação das telas, redução de informações redundantes e melhoria da experiência de uso, a partir do relato de excesso de informações e dificuldade de interpretação.
 20. **KR-019.1 — Minha Rotina (concluída em `4d592b5` / `V12`).** Módulo **Minha rotina** posicionado acima da **Visão geral** e definido como tela inicial após login, cartões compactos de **Progresso do dia** e **Hidratação** (expandido na `KR-020` para `+50 / +100 / +250 / +500 ml`), lista cronológica, cadastro unificado, migração `V12` e integração ao módulo **Progresso por categoria**.
-21. **KR-020 — Diário, Heatmaps, Recuperação de senha, Treinos integrados e Redesign UX (implementada em uso local, `V13` e `V14`).** Consolida `KR-017.1/2/3` (Insights), correções de não realizações e tarefas sem data, **Heatmaps mensais e anuais**, **Diário rápido e Revisão semanal** (`V13`), **Correlação com humor e energia**, **Recuperação de senha por código no e-mail** (`V14`), **Treinos programados integrados à Minha Rotina** (`V14`), **Conclusão antecipada para hábitos e tarefas**, recorrência e janela de tempo em tarefas, e redesign visual de **Metas**, **Progresso**, **Exercícios** e **Insights** (4 abas, Heatmap atual preservado). Próxima etapa: aplicar ajustes finos pós-teste de Gustavo antes do merge na `main`.
+21. **KR-020 — Diário, Heatmaps, Recuperação de senha, Treinos integrados e Redesign UX (concluída e publicada na `main` em `e2780ef`, `V13` e `V14`).** Consolida `KR-017.1/2/3` (Insights), correções de não realizações e tarefas sem data, **Heatmaps mensais e anuais**, **Diário rápido e Revisão semanal** (`V13`), **Correlação com humor e energia**, **Recuperação de senha por código no e-mail** (`V14`), **Treinos programados integrados à Minha Rotina** (`V14`), **Conclusão antecipada para hábitos e tarefas**, recorrência e janela de tempo em tarefas, e redesign visual de **Metas**, **Progresso**, **Exercícios** e **Insights** (4 abas, Heatmap atual preservado). Próxima etapa: aplicar ajustes finos pós-teste de Gustavo.
 
-### Funcionalidades futuras registradas (suspensas até a consolidação da estabilização)
+### Funcionalidades futuras registradas
 
-Com o roadmap anterior integralmente preservado e novas implementações suspensas até a estabilização para uso diário local (`KR-018`), ficam registradas para evolução posterior:
+As evoluções de Heatmaps, Insights por categoria/recordes/correlações com humor e energia, Diário rápido e Revisão semanal foram **implementadas na `KR-020` (`V13`/`V14`)**. Permanecem no horizonte futuro:
 
-1. **Acompanhamento e gerenciamento de tarefas e hábitos** (evoluções contínuas de fluxo, conclusão real/pontualidade da `KR-016.6` e gestão integrada da rotina).
-2. **Heatmaps mensais e anuais de consistência** para visualização rápida da regularidade ao longo do tempo.
-3. **Insights por categoria, recordes, dificuldades e correlações com humor e energia** (articulados à evolução do módulo `KR-017`).
-4. **Diário rápido e revisão diária/semanal com ajustes de metas** para reflexão periódica e calibração da rotina.
+1. **Ajustes finos pós-teste (`KR-020.x`)**, edição de treinos programados (`PUT /api/workouts/{id}`) e recorrência nativa em tarefas.
+2. **Notificações e lembretes** de tarefas, hábitos e metas.
+3. **Assistente inteligente (IA)** — Fase 11, com proteção de dados e consentimento explícito.
+4. **Hospedagem e HTTPS (`KR-015`)** — suspensa; o KAIROS segue exclusivamente local.
 
 ## 3. Fases do planejamento original
 
@@ -337,12 +337,12 @@ Durante todas as fases:
 | KR-016.6 | Conclusão antecipada e registro de conclusão real de tarefas (pontualidade derivada sem novos estados e sem dupla contabilização) | Aprovada funcional e visualmente em 23/12/2026 |
 | KR-017.1 | Estrutura e indicadores de Insights | Aprovada por Gustavo |
 | KR-017.2 | Análise de dificuldades e padrões em Insights | Aprovada por Gustavo |
-| KR-017.3 | Sugestões personalizadas em Insights | Em validação isolada (alterações locais preservadas) |
-| UX/UI | Revisão ampla de simplificação das telas | Iniciada pela `KR-019.1` |
-| KR-019.1 | Minha Rotina (tela inicial após login acima da Visão geral, cadastro unificado tarefa/hábito, categorias em tarefas + Progresso por categoria, estados rápidos, observações e exclusão de ocorrências com `V12` aditiva) | Em validação funcional e visual na prévia isolada (`127.0.0.1:18191`) |
-| KR-017 | Evolução de Insights com análise de motivos, dificuldades, padrões e sugestões | Etapas posteriores planejadas |
-| KR-018 | Estabilização e acesso pessoal (tela inicial com login/cadastro/verificação por código, login por e-mail preservando contas legadas, isolamento, persistência em PostgreSQL, SMTP privado fora do Git e inicialização local) | Consolidada e publicada na `main` (`V10`); roteiros privados prontos para atualização da instância pessoal |
-| Backlog pós-KR-018 | 1. Acompanhamento e gerenciamento de tarefas e hábitos; 2. Heatmaps mensais e anuais de consistência; 3. Insights por categoria, recordes, dificuldades e correlações com humor e energia; 4. Diário rápido e revisão diária/semanal com ajustes de metas | Registradas como funcionalidades futuras (suspensas até a estabilização) |
+| KR-017.3 | Sugestões personalizadas em Insights | Concluída e publicada na `main` (`e2780ef`) |
+| UX/UI | Revisão ampla de simplificação das telas | Consolidada na `KR-019.1` e `KR-020` |
+| KR-019.1 | Minha Rotina (tela inicial após login acima da Visão geral, cadastro unificado tarefa/hábito, categorias em tarefas + Progresso por categoria, estados rápidos, observações e exclusão de ocorrências com `V12` aditiva) | Concluída e publicada na `main` (`4d592b5` / `V12`) |
+| KR-020 | Diário/Revisão semanal, Heatmaps mensal/anual, Recuperação de senha por e-mail, Treinos integrados à Rotina (`V13` e `V14`), Conclusão antecipada de hábitos, `+50/+100/+250/+500 ml` e redesign de Metas/Progresso/Exercícios/Insights (4 abas, Heatmap preservado) | Concluída e publicada na `main` (`e2780ef` / `V13`–`V14`) |
+| KR-018 | Estabilização e acesso pessoal (tela inicial com login/cadastro/verificação por código, login por e-mail preservando contas legadas, isolamento, persistência em PostgreSQL, SMTP privado fora do Git e inicialização local) | Consolidada e publicada na `main` (`0d7bb8d` / `V10`) |
+| Backlog pós-KR-020 | Ajustes finos pós-teste, `PUT /api/workouts/{id}`, notificações/lembretes e assistente IA (Fase 11) | Planejadas |
 
 Os identificadores históricos `TK-000` a `TK-008` são preservados para rastreabilidade do histórico do projeto. A partir da conclusão da `TK-008`, todas as novas atividades passam a utilizar o prefixo `KR` (ex.: `KR-009`, `KR-010`). A `TK-007` permanece com seu identificador original até sua conclusão formal, pois já se encontrava em andamento no momento da migração.
 

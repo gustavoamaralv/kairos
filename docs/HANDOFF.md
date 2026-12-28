@@ -2,7 +2,7 @@
 
 ## KR-020 — Diário, Heatmaps, Recuperação de senha, Treinos integrados e Redesign UX (`V13`/`V14`)
 
-- **Estado atual (28/12/2026):** branch `feat/kr0171-insights`, consolidando `KR-017.1/2/3`, `KR-019.1` (`4d592b5`), `V13` e `V14` em um único commit pronto para continuidade (ex.: Claude Code). Servidor local rodando em `http://127.0.0.1:8080` conectado ao PostgreSQL 17.9 local (`127.0.0.1:54329`, esquema na versão `V14`).
+- **Estado atual (28/12/2026):** consolidado e publicado na branch **`main`** (`e2780ef`, `origin/main`, fast-forward a partir de `feat/kr0171-insights`). Inclui `KR-017.1/2/3`, `KR-019.1` (`4d592b5`), `V13` e `V14`, pronto para continuidade (ex.: Claude Code). Servidor local rodando em `http://127.0.0.1:8080` conectado ao PostgreSQL 17.9 local (`127.0.0.1:54329`, esquema na versão `V14`).
 - **Correções entregues:**
   - `InsightsService.java`: removida trava `hasStarted(...)` que escondia atividades marcadas como `MISSED` hoje antes do horário programado; incluídas tarefas sem `scheduledDate` (`DONE`/`MISSED`) usando a data de conclusão ou de marcação `MISSED` em `activity_state_change`.
   - `TaskRepository.java` / `TaskService.java`: novo método `findUnscheduledMissed` / `unscheduledMissed`.

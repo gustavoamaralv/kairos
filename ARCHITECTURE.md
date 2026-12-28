@@ -27,7 +27,7 @@ Para hábitos recorrentes (migração `V2`), `habit_schedule` registra a linha d
 
 A migração aditiva `V3` cria `goal`, `goal_target`, `goal_entry`, `hydration_goal`, `hydration_entry` e `exercise_entry`. Alterações do alvo de metas entram em vigor no período seguinte. Após a primeira configuração da meta de hidratação, alterações entram em vigor no dia seguinte. O registro de exercício e o progresso vinculado são sincronizados na mesma transação, com unicidade por meta e exercício.
 
-O Flyway controla o histórico do esquema (`V1` a `V3`) e o Hibernate valida os mapeamentos. O navegador solicita um token CSRF antes da primeira escrita e o renova após mudanças de autenticação. Os valores retornados da API entram no DOM como texto.
+O Flyway controla o histórico do esquema (`V1` a `V14`) e o Hibernate valida os mapeamentos (`ddl-auto=validate`). O navegador solicita um token CSRF antes da primeira escrita e o renova após mudanças de autenticação. Os valores retornados da API entram no DOM como texto.
 
 ## API
 
@@ -77,7 +77,7 @@ O Flyway controla o histórico do esquema (`V1` a `V3`) e o Hibernate valida os 
 
 Registros inexistentes ou de outra conta retornam 404. Autenticação ausente retorna 401 na consulta protegida. Uma escrita com token CSRF ausente ou inválido retorna 403. O limite de login retorna 429 e `Retry-After`. Na frequência `DAILY`, a API padroniza `weekdays` como lista vazia (`[]`) na saída e aceita lista vazia ou nula na entrada.
 
-O Progresso carrega ocorrências, registros e metas em lotes limitados por intervalo e pela conta da sessão. Os períodos de meta acumulam desde o início do período até a data final solicitada. O histórico por data de conclusão das tarefas permanece indisponível, pois o modelo de tarefas registra apenas o estado atual.
+O Progresso carrega ocorrências, registros e metas em lotes limitados por intervalo e pela conta da sessão. Os períodos de meta acumulam desde o início do período até a data final solicitada. Desde a `V11`, tarefas também persistem `completed_at` em UTC para derivar pontualidade (`EARLY`, `ON_TIME`, `LATE`) e histórico de conclusão.
 
 ### Insights
 
@@ -185,3 +185,20 @@ A migração aditiva `V12__routine_categories_observations_and_exclusions.sql` a
 - **Cadastro unificado:** atividades únicas reutilizam `task` e atividades recorrentes reutilizam `habit` / `habit_schedule`, sem modelos paralelos nem duplicação de registros. Intervalos de início e fim são convertidos em `scheduledTime` e `durationMinutes`.
 - **Exclusão de ocorrências recorrentes:** em `ONLY_THIS`, a linha de `habit_occurrence` permanece persistida com `deleted = true`, impedindo o reaparecimento da ocorrência após recarregar ou reiniciar e preservando as chaves estrangeiras de `activity_state_change` e `activity_schedule_change`. Em `THIS_AND_FOLLOWING`, `habit_schedule` recebe fronteira inativa a partir da data selecionada e ocorrências materializadas daquela data em diante são marcadas com `deleted = true`, preservando integralmente os registros históricos das datas anteriores.
 - **Progresso por categoria:** `GET /api/progress` retorna `categories`, agrupando de forma case-insensitive as tarefas e ocorrências de hábitos categorizadas do período, sem duplicar após reaberturas e ignorando itens `CANCELLED` ou ocorrências excluídas. Atividades sem categoria permanecem contabilizadas normalmente no progresso diário.
+
+## Diário, Heatmaps, Categorias, Recordes e Correlações — KR-020 (`V13`)
+
+A migração aditiva `V13__daily_journal_and_reviews.sql` cria as tabelas `daily_checkin` (única por `(owner_id, entry_date)`) e `weekly_review` (única por `(owner_id, week_start)`), expostas pelo pacote `br.com.kairos.journal` (`GET`/`PUT`/`DELETE /api/journal/checkins` e `GET`/`PUT /api/journal/reviews`).
+
+No pacote `br.com.kairos.progress`:
+- `InsightsService` contabiliza imediatamente atividades de hoje marcadas como `MISSED` (independentemente do horário programado) e inclui tarefas sem `scheduledDate` (`DONE`/`MISSED`) usando a data real de conclusão ou de marcação `MISSED`.
+- `GET /api/insights?days=7|30|90` também retorna `categories`, `records` e `correlations` (comparativo de taxa de conclusão em dias de humor/energia altos 4–5 vs. baixos 1–2 a partir dos check-ins do Diário).
+- `GET /api/insights/heatmap?mode=month|year&year=AAAA&month=MM` calcula a grade diária de intensidade (níveis 0–4), dias ativos, dias 100%, maior sequência e vínculo opcional com humor/energia do dia.
+
+## Recuperação de senha, Treinos programados e Antecipação de hábitos — KR-020 (`V14`)
+
+A migração aditiva `V14__password_reset_and_workout_plans.sql`:
+- Adiciona em `kairos_user` as colunas `reset_code_hash`, `reset_expires_at`, `reset_attempts` e `reset_last_sent_at`. `POST /api/auth/forgot-password` e `POST /api/auth/reset-password` seguem as mesmas proteções da confirmação de cadastro (BCrypt, código de 6 dígitos, validade de 10 min, até 5 tentativas, cooldown de 60s e `LoginRateLimitFilter`).
+- Cria a tabela `workout_plan` (pacote `br.com.kairos.exercise`, `/api/workouts`). Quando `showInRoutine = true`, o serviço cria e vincula automaticamente um `task` (recorrência `ONCE`) ou `habit` (`DAILY`/`WEEKLY`) correspondente. `POST /api/workouts/{id}/complete` registra o exercício no histórico, sincroniza as metas vinculadas e conclui a ocorrência na rotina na mesma transação.
+
+Em `br.com.kairos.habit`, `PATCH /api/habits/{id}/occurrences/{date}` e `/state` passam a aceitar `confirmedScheduledDate` para conclusão antecipada de ocorrências futuras, expondo `completedAt` e `completedEarly` em `RoutineItem`. A ocorrência permanece visível na data programada com selo **`Concluída antecipadamente`** e contabilizada em **Insights -> Antecipadas**.

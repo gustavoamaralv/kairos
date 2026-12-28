@@ -42,8 +42,8 @@ O projeto também possui caráter educacional, acompanhando a evolução do dese
 - [x] Dashboard, histórico consolidado, sequências e anotações de dificuldades (KR-012).
 - [x] Tema escuro, navegação responsiva e agenda diária (KR-013).
 - [x] Qualidade, auditoria e segurança para operação ampliada (KR-014).
-- [ ] Diário rápido, revisão semanal e evolução de Insights (`V13` implementado e em uso local; aguardando ajustes finos pós-teste).
-- [ ] Recuperação de senha, treinos programados (`V14`), conclusão antecipada de hábitos e redesign de Metas/Progresso/Exercícios/Insights (implementados e em uso local; aguardando ajustes finos pós-teste).
+- [x] Diário rápido, revisão semanal e evolução de Insights (`V13` — `KR-020`).
+- [x] Recuperação de senha, treinos programados (`V14`), conclusão antecipada de hábitos e redesign de Metas/Progresso/Exercícios/Insights (`KR-020`).
 - [ ] Hospedagem, HTTPS e operação fora do ambiente local (KR-015 — suspensa).
 - [ ] Notificações, lembretes e assistente inteligente (fases futuras).
 

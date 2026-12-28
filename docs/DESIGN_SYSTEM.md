@@ -45,13 +45,15 @@ Diretrizes visuais aprovadas para o menu **Insights**, mantendo o tema escuro e 
 | Indicador positivo | `#86efac` | Taxa de conclusão favorável, tarefas antecipadas e sinais de evolução |
 | Indicador de atenção | `#fdba74` | Atividades não realizadas, concentração de motivos e pontos de dificuldade |
 
-### Estrutura e componentes aprovados
+### Estrutura e componentes aprovados (atualizado na `KR-020`)
 
-- **Filtros segmentados de período:** alternância entre **Semana**, **Mês** e **90 dias**, com estado ativo anunciado por atributos acessíveis (`aria-pressed`).
-- **Cartões de métricas em duas colunas:** taxa de conclusão, atividades não realizadas, tarefas antecipadas e melhor sequência. Em larguras compactas, os cartões ocupam uma coluna. Cada cartão permite expandir a lista de atividades quando há resultados.
-- **Gráficos de barras horizontais:** distribuição de frequência de todos os motivos de não realização, sempre acompanhada de rótulos e valores textuais legíveis.
-- **Ranking de dificuldades e cartões de sugestões:** lista ordenada das atividades com maior recorrência de dificuldade e cartões de recomendações práticas geradas localmente.
-- Gustavo confirmou a aprovação do protótipo visual da KR-017.1 e forneceu as diretrizes da implementação.
+- **Filtros segmentados de período:** alternância entre **`7 dias`**, **`30 dias`** e **`90 dias`**, com estado ativo anunciado por atributos acessíveis (`aria-pressed`).
+- **Organização em 4 abas (Opção B aprovada por Gustavo):** sub-navegação no topo entre **`Resumo`**, **`Dificuldades e Motivos`**, **`Heatmap`** e **`Humor e Energia`**.
+  - **Resumo:** 4 KPIs (*Taxa de conclusão*, *Não realizadas*, *Antecipadas*, *Melhor sequência*), **Sugestões** compactas, **Por categoria**, gráfico vertical **Por dia da semana** e **Recordes do período**.
+  - **Dificuldades e Motivos:** cards de *Não realizadas* e *Sem motivo informado*, gráfico *Por que não realizou?* e ranking *Maiores dificuldades*.
+  - **Heatmap:** mantido 100% intacto com alternância **Mensal / Anual**, estatísticas resumidas e legenda de intensidade.
+  - **Humor e Energia:** correlação automática com os check-ins do módulo **Diário** + recordes do período.
+- **Gráficos e acessibilidade:** barras horizontais e verticais acompanhadas de rótulos e valores textuais legíveis, expandíveis com *"Ver atividades"* quando aplicável.
 
 ## Módulo Minha Rotina (KR-019.1)
 
@@ -64,7 +66,7 @@ Referência visual aprovada diretamente por Gustavo para uso diário rápido, po
 | Cartões superiores (Progresso e Hidratação) | `#201F26` (borda `#2B2A33`) | Dois cartões compactos em grafite (`14 px` de raio) alinhados em duas colunas |
 | Barra de progresso do dia | `#9F7EF8` sobre trilho `#3D3C47` | Barra fina (`6 px`) exclusivamente roxa |
 | Barra e ícone de hidratação | `#4DA3FF` / ícone `#3898FF` sobre `#3D3C47` | Ícone azul de duas gotas à esquerda do título e barra fina (`6 px`) azul |
-| Botões rápidos de água (`+100 ml`, `+250 ml`) | `#2E2D37` (borda `#393844`) | Pílulas compactas abaixo da barra de hidratação |
+| Botões rápidos de água (`+50 ml`, `+100 ml`, `+250 ml`, `+500 ml`) | `#2E2D37` (borda `#393844`) | Pílulas compactas abaixo da barra de hidratação |
 | Botão primário (`+ Adicionar` / `Adicionar tarefa`) | `#784CE6` (hover `#8A60F2`, texto `#FFFFFF`) | Ação principal alinhada à direita do subtítulo `Atividades de hoje` |
 | Painel da lista de atividades | `#141418` (borda `#202028`, divisórias `#23232C`) | Painel único com divisórias horizontais discretas, sem cartões individuais por item |
 | Quadrado de conclusão (`✓`) | Apagado `#16261F` / `#4B8A68` · Ativo `#1E824C` / `#F0FDF4` | Destaca somente quando concluída (`DONE`); permite desmarcar voltando a pendente |
@@ -76,3 +78,11 @@ Referência visual aprovada diretamente por Gustavo para uso diário rápido, po
 - **Ausência de excessos:** apenas os dois cartões compactos no topo (**Progresso do dia** e **Hidratação**). Não adicionar gráficos, rankings, cartões extras, gradientes, sombras pesadas ou textos explicativos redundantes. Diferenciar ausência de atividades (`—` e `Sem atividades programadas`) de progresso parcial (`0%` a `99%`, `X de Y realizadas`).
 - **Linha de atividade:** dois quadrados de estado à esquerda (`32–34 px`, raio `7 px`), nome da atividade (riscado e em tom atenuado `#A6A6B0` quando concluída) com categoria discreta opcional ao lado, horário abaixo do nome (`HH:MM`, `HH:MM – HH:MM` ou `Sem horário`) e botão de menu contextual de três pontos (`⋮`) alinhado à direita.
 - **Estado vazio:** centralizado dentro do painel único com o texto `"Crie sua rotina"` e o botão `"Adicionar tarefa"`, abrindo o formulário de cadastro unificado.
+- **Selo de antecipação:** tarefas e hábitos concluídos antes da data/horário programados permanecem visíveis na data programada com o badge verde **`Concluída antecipadamente`** (`#103329` / `#86EFAC`).
+
+## Módulos redesenhados na KR-020
+
+- **Metas:** formulário guiado em 4 perguntas diretas com chips clicáveis (*Páginas, Horas, Minutos, Sessões, Km, Outro…*), frequência em pílulas segmentadas (*Por dia · Por semana · Por mês*), áreas opcionais e caixa de **Resumo ao vivo** antes de criar.
+- **Progresso:** dashboard com 4 KPIs (*Consistência geral*, *Sequência ativa*, *Hidratação média*, *Exercícios*), gráfico vertical de **Evolução diária**, barras horizontais **Por categoria** e cards compactos de **Metas em andamento**.
+- **Exercícios:** faixa de 3 KPIs semanais (*Treinos na semana*, *Tempo ativo*, *Sequência semanal*), lista de **Treinos programados** (badge **`Na Minha Rotina`** e botão **`Registrar hoje ✓`**) e formulário com chips rápidos de atividade, toggle *"Mostrar na Minha Rotina"*, recorrência (*Uma vez · Todos os dias · Dias específicos*) e horário fixo ou intervalo (*Início e fim*).
+- **Diário:** abas *Diário rápido* (escala de humor 1–5, energia 1–5, nota, destaques e ajustes) e *Revisão semanal* (vitórias, obstáculos e ajustes de metas).

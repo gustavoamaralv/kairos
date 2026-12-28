@@ -8,11 +8,15 @@ A segurança deve ser considerada durante todas as fases do projeto, desde sua c
 
 ## 2. Estado atual
 
-O MVP web local usa contas provisionadas no terminal, BCrypt com custo 12, sessões de 30 minutos de inatividade, rotação do identificador no login e invalidação no logout. O cookie de sessão usa `HttpOnly` e `SameSite=Strict`, além de `Secure` no perfil `hosting`. Os dados ficam em PostgreSQL dedicado. O perfil padrão atende HTTP no loopback, e o perfil `hosting` exige HTTPS.
+O MVP web local (`main`, esquema Flyway `V14`) oferece:
 
-O Spring Security valida CSRF em métodos de alteração. A API identifica a conta pela sessão, e consultas de tarefas filtram pelo identificador dessa conta. A limitação de login usa cotas por origem direta, por nome de login e pelo par dos dois, com armazenamento limitado no processo. O serviço ignora cabeçalhos de encaminhamento.
+- **Autenticação e contas:** contas provisionadas pelo terminal, cadastro por e-mail único com confirmação por código de 6 dígitos (`V10`) e **recuperação de senha** por código de uso único no e-mail (`V14`), ambos com BCrypt custo 12, validade de 10 minutos, limite de 5 tentativas, cooldown de 60 segundos para reenvio e envio via SMTP TLS 1.2/1.3 nativo do JDK 21 (configuração privada fora do Git em `private/mail.properties` e DPAPI).
+- **Sessão e cookies:** sessões de 30 minutos de inatividade, rotação do identificador no login e invalidação no logout. O cookie de sessão (`KAIROS_SESSION`) usa `HttpOnly` e `SameSite=Strict`, além de `Secure` no perfil `hosting`.
+- **Banco e transporte:** dados persistentes em PostgreSQL 17.9 dedicado (`V1`–`V14`). O perfil padrão atende HTTP no loopback (`127.0.0.1:8080`), e o perfil `hosting` exige HTTPS.
+- **Autorização e proteção:** o Spring Security valida CSRF em métodos de alteração. A API identifica a conta exclusivamente pela sessão e filtra todos os módulos (tarefas, hábitos, rotina, metas, hidratação, exercícios, treinos programados, diário, revisões semanais, progresso, insights e heatmap) pelo identificador do titular (`404` para registros de outra conta).
+- **Limitação de requisições:** `LoginRateLimitFilter` aplica cotas por origem direta e nome de login em `/api/auth/login`, `/api/auth/register`, `/api/auth/verify-email`, `/api/auth/resend-verification`, `/api/auth/forgot-password` e `/api/auth/reset-password`, com armazenamento limitado em memória. O serviço ignora cabeçalhos de encaminhamento.
 
-O uso autorizado nesta etapa é local. O perfil `hosting` foi validado em loopback com certificado fictício. Antes de produção, validar a infraestrutura, a operação do banco, backups e recuperação, dependências e monitoramento. [Operação segura](docs/SECURITY_OPERATIONS.md) · [Inventário do JAR](docs/KR-014.2A-DEPENDENCIES.md)
+O uso autorizado nesta etapa é exclusivamente local. O perfil `hosting` (`KR-015` suspensa) foi validado em loopback com certificado fictício. Antes de eventual produção, validar infraestrutura, TLS, backups/recuperação, dependências e monitoramento. [Operação segura](docs/SECURITY_OPERATIONS.md) · [Inventário do JAR](docs/KR-014.2A-DEPENDENCIES.md)
 
 ## 3. Princípios de segurança
 

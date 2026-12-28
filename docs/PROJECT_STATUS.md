@@ -10,7 +10,7 @@
 | Fase atual | Evolução funcional e UX do MVP web para uso diário exclusivamente local (`V14`) |
 | Atividade atual | KR-020 — Consolidação pós-teste (`V13` e `V14`): correções em Insights, Diário/Revisão, Heatmap, Recuperação de senha, Treinos integrados à Rotina, Conclusão antecipada de hábitos e redesign de Metas/Progresso/Exercícios/Insights |
 | Etapa atual | Implementação concluída, `70` testes Maven (`69` aprovados, `0` falhas, `1` ignorado exclusivo de PostgreSQL), migrações `V13` e `V14` aplicadas no PostgreSQL 17.9 local (`127.0.0.1:54329`) e aplicação ativa em `http://127.0.0.1:8080`. |
-| Situação | Publicado na branch `feat/kr0171-insights` (aguardando ajustes finos apontados por Gustavo após uso real antes de eventual merge na `main`). [Evidências](HANDOFF.md#kr-020--diário-heatmaps-recuperação-de-senha-treinos-integrados-e-redesign-ux-v13v14) |
+| Situação | Integrado e publicado na branch **`main`** (`e2780ef`, `origin/main`). Aguardando ajustes finos apontados por Gustavo após uso real. [Evidências](HANDOFF.md#kr-020--diário-heatmaps-recuperação-de-senha-treinos-integrados-e-redesign-ux-v13v14) |
 
 ## 2. Ambiente de desenvolvimento
 
@@ -416,6 +416,18 @@ Informações confirmadas pelo desenvolvedor:
 
 ## 9. Controle de versões
 
+### Estado atual (`main` — `e2780ef`)
+
+| Item | Situação |
+|---|---|
+| Repositório local / remoto | `https://github.com/gustavoamaralv/kairos.git` (público) |
+| Branch principal | `main` alinhada a `origin/main` no commit **`e2780ef`** |
+| Últimas entregas na `main` | `e2780ef` (`KR-017` + `KR-020`, `V13`–`V14`), `4d592b5` (`KR-019.1`, `V12`), `198d0bc` (`KR-016.6`, `V11`), `0d7bb8d` (`KR-016.5` + `KR-018`, `V8`–`V10`) |
+| Esquema Flyway | `V1` a `V14` aplicadas no PostgreSQL 17.9 local (`127.0.0.1:54329`) |
+| Testes automatizados | `70` executados (`69` aprovados, `0` falhas, `0` erros, `1` ignorado exclusivo de PostgreSQL) |
+
+### Registro histórico da TK-008 (preservado para rastreabilidade)
+
 | Item | Situação |
 |---|---|
 | Repositório local | Inicializado |
@@ -469,9 +481,9 @@ Não foi necessário modificar a codificação desse arquivo.
 
 ## 11. Próxima atividade
 
-1. **Ajustes finos pós-teste de Gustavo (KR-020.x):** corrigir os pontos que Gustavo listar após testar as novas telas (`V14`) no dia a dia em `http://127.0.0.1:8080`.
-2. **Revisão antes de merge na `main`:** validar suíte completa em PostgreSQL descartável (incluindo o teste `vinculoAguardaEdicaoEmTransacaoPostgres`), revisar `SmtpVerificationMailSender` com SMTP real para recuperação de senha e testar responsividade mobile (390/320 px) nas novas telas de **Metas**, **Progresso**, **Exercícios**, **Diário** e **Insights**.
-3. **Melhorias opcionais identificadas para próxima rodada:**
+1. **Ajustes finos pós-teste de Gustavo (`KR-020.x`):** corrigir os pontos que Gustavo listar após testar as novas telas (`V14`) no dia a dia em `http://127.0.0.1:8080`.
+2. **Validação complementar:** rodar a suíte completa em PostgreSQL 17.9 descartável (incluindo `vinculoAguardaEdicaoEmTransacaoPostgres`), testar `POST /api/auth/forgot-password` e `reset-password` com SMTP real e conferir responsividade mobile (`390` e `320 px`) nas telas redesenhadas.
+3. **Melhorias opcionais identificadas:**
    - Editar treinos programados (`PUT /api/workouts/{id}`) em vez de apenas criar/remover.
    - Persistir recorrência nativa em tarefas (atualmente tarefas recorrentes reutilizam hábitos para aparecerem na Minha Rotina).
    - Remover aviso de deprecation em `InsightSuggestions.java` (`new Locale("pt", "BR")` -> `Locale.of("pt", "BR")`).
