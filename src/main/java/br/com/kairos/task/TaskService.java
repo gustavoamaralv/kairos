@@ -35,7 +35,7 @@ public class TaskService {
         this.clock = clock;
     }
 
-    List<TaskView> list(long ownerId) {
+    public List<TaskView> list(long ownerId) {
         return tasks.findAllByOwnerIdOrderByIdDesc(ownerId).stream().map(this::view).toList();
     }
 
@@ -48,7 +48,7 @@ public class TaskService {
         return tasks.findUnscheduledMissed(ownerId).stream().map(this::view).toList();
     }
 
-    TaskView find(long ownerId, long id) {
+    public TaskView find(long ownerId, long id) {
         return view(ownedTask(ownerId, id));
     }
 

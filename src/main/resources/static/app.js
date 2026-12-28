@@ -324,8 +324,9 @@ function showLogin() {
     find('exercises-summary').textContent = '';
     header.hidden = true;
     find('account').hidden = true;
-    ['routine-view', 'today-view', 'progress-view', 'insights-view', 'journal-view', 'tasks-view', 'habits-view', 'goals-view', 'hydration-view', 'exercises-view']
+    ['routine-view', 'today-view', 'progress-view', 'insights-view', 'reminders-view', 'journal-view', 'tasks-view', 'habits-view', 'goals-view', 'hydration-view', 'exercises-view']
         .forEach((id) => { if (find(id)) find(id).hidden = true; });
+    if (typeof stopReminderMonitor === 'function') stopReminderMonitor();
     registerForm?.reset();
     verifyForm?.reset();
     forgotForm?.reset();
@@ -370,6 +371,7 @@ function setActiveView(view, { focusHeading = false } = {}) {
         today: ['today-view', 'today-title'],
         progress: ['progress-view', 'progress-title'],
         insights: ['insights-view', 'insights-title'],
+        reminders: ['reminders-view', 'reminders-title'],
         journal: ['journal-view', 'journal-title'],
         tasks: ['tasks-view', 'tasks-title'],
         habits: ['habits-view', 'habits-title'],
@@ -475,6 +477,8 @@ async function openView(view) {
         await loadProgress();
     } else if (view === 'insights') {
         await Promise.all([loadInsights(), loadHeatmap()]);
+    } else if (view === 'reminders') {
+        await loadRemindersView();
     } else if (view === 'journal') {
         await loadJournalView();
     } else if (view === 'routine') {
@@ -600,6 +604,7 @@ async function showApp(session) {
     renderRoutine();
     renderTasks();
     await loadPlannerHydration();
+    if (typeof startReminderMonitor === 'function') startReminderMonitor();
 }
 
 async function run(control, action, { login = false } = {}) {
@@ -5724,6 +5729,326 @@ document.querySelectorAll('[data-ex-time-mode]').forEach((btn) => {
         find('exercise-window-badge').textContent = calc.valid ? `(${calc.durationMinutes} min)` : '';
     });
 });
+
+/* ---------- Módulo de Lembretes e Notificações (inclusive fora da aba) ---------- */
+
+let remindersData = null;
+let reminderPreferences = { browserNotifications: true, soundEnabled: true };
+let reminderIntervalId = null;
+const firedReminderKeys = new Set(JSON.parse(sessionStorage.getItem('kairos_fired_reminders') || '[]'));
+
+function rememberFiredKey(key) {
+    firedReminderKeys.add(key);
+    try {
+        sessionStorage.setItem('kairos_fired_reminders', JSON.stringify([...firedReminderKeys].slice(-100)));
+    } catch { /* ignore storage errors */ }
+}
+
+function playReminderChime() {
+    if (!reminderPreferences.soundEnabled) return;
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [587.33, 880].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.09, now + idx * 0.14 + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.25);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.14);
+            osc.stop(now + idx * 0.14 + 0.26);
+        });
+    } catch { /* audio blocked until user interaction */ }
+}
+
+function showReminderToast({ title, body, tag }) {
+    const stack = find('reminder-toast-stack');
+    if (!stack) return;
+    const toast = progressElement('div', null, 'reminder-toast');
+    if (tag) toast.dataset.tag = tag;
+    const head = progressElement('div', null, 'reminder-toast-head');
+    head.append(progressElement('strong', `🔔 ${title}`));
+    const closeBtn = progressElement('button', '×', 'quiet');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Fechar lembrete');
+    closeBtn.style.minHeight = '28px';
+    closeBtn.style.padding = '2px 8px';
+    closeBtn.addEventListener('click', () => toast.remove());
+    head.append(closeBtn);
+
+    const actions = progressElement('div', null, 'inline-actions');
+    const goBtn = progressElement('button', 'Ver na Minha Rotina', 'toggle');
+    goBtn.type = 'button';
+    goBtn.style.minHeight = '32px';
+    goBtn.addEventListener('click', () => {
+        toast.remove();
+        run(null, () => openView('routine'));
+    });
+    actions.append(goBtn);
+
+    toast.append(head, progressElement('p', body), actions);
+    stack.append(toast);
+}
+
+function dispatchReminderAlert({ title, body, tag }) {
+    playReminderChime();
+    showReminderToast({ title, body, tag });
+    if (reminderPreferences.browserNotifications && 'Notification' in window && Notification.permission === 'granted') {
+        try {
+            const notif = new Notification(`KAIROS · ${title}`, {
+                body,
+                tag: tag || undefined,
+                requireInteraction: true,
+            });
+            notif.onclick = () => {
+                window.focus();
+                notif.close();
+                if (!busy) run(null, () => openView('routine'));
+            };
+        } catch { /* fallback already shown via toast */ }
+    }
+}
+
+function updateNotificationPermissionUi() {
+    const badge = find('reminder-perm-badge');
+    const desc = find('reminder-perm-desc');
+    const btn = find('reminder-enable-browser');
+    if (!badge || !btn) return;
+    if (!('Notification' in window)) {
+        badge.textContent = 'Não suportado';
+        badge.className = 'badge badge-archived';
+        desc.textContent = 'Este navegador não suporta notificações fora da aba. Os alertas continuarão aparecendo dentro do KAIROS.';
+        btn.hidden = true;
+        return;
+    }
+    const perm = Notification.permission;
+    if (perm === 'granted') {
+        badge.textContent = 'Ativadas ✓';
+        badge.className = 'badge badge-done';
+        desc.textContent = 'Tudo pronto! Os lembretes aparecerão na tela do Windows mesmo se você estiver no YouTube ou em outra aba (basta manter o KAIROS aberto em uma aba).';
+        btn.hidden = true;
+    } else if (perm === 'denied') {
+        badge.textContent = 'Bloqueadas no navegador';
+        badge.className = 'badge badge-missed';
+        desc.textContent = 'As notificações foram bloqueadas nas configurações do navegador. Clique no ícone ao lado do endereço (127.0.0.1:8080) e permita "Notificações".';
+        btn.hidden = true;
+    } else {
+        badge.textContent = 'Aguardando permissão';
+        badge.className = 'badge badge-pending';
+        desc.textContent = 'Clique no botão ao lado para permitir que o KAIROS envie alertas na tela mesmo quando você estiver em outra aba.';
+        btn.hidden = false;
+    }
+}
+
+async function pollDueReminders() {
+    if (find('login-view') && !find('login-view').hidden) return;
+    try {
+        const due = await request('/api/reminders/due');
+        for (const item of due) {
+            if (firedReminderKeys.has(item.triggerKey)) continue;
+            rememberFiredKey(item.triggerKey);
+            const timeStr = item.scheduledTime ? item.scheduledTime.slice(0, 5) : '';
+            const kindLabel = item.kind === 'TASK' ? 'Tarefa' : 'Hábito';
+            const remText = item.minutesRemaining <= 0
+                ? 'começa agora'
+                : item.minutesRemaining === 60
+                    ? 'começa em 1 hora'
+                    : `começa em ${item.minutesRemaining} min`;
+            dispatchReminderAlert({
+                title: item.title,
+                body: `${kindLabel} às ${timeStr} (${remText}).`,
+                tag: item.triggerKey,
+            });
+        }
+    } catch { /* silent background poll */ }
+}
+
+function startReminderMonitor() {
+    stopReminderMonitor();
+    void request('/api/reminders').then((data) => {
+        if (data?.preferences) reminderPreferences = data.preferences;
+    }).catch(() => {});
+    void pollDueReminders();
+    reminderIntervalId = window.setInterval(() => {
+        void pollDueReminders();
+    }, 20_000);
+}
+
+function stopReminderMonitor() {
+    if (reminderIntervalId !== null) {
+        window.clearInterval(reminderIntervalId);
+        reminderIntervalId = null;
+    }
+}
+
+const REMINDER_MINUTES_OPTIONS = [
+    [5, '5 min antes'],
+    [10, '10 min antes'],
+    [60, '1 hora antes'],
+];
+
+async function loadRemindersView() {
+    updateNotificationPermissionUi();
+    remindersData = await request('/api/reminders');
+    reminderPreferences = remindersData.preferences;
+    if (find('reminder-pref-browser')) find('reminder-pref-browser').checked = Boolean(reminderPreferences.browserNotifications);
+    if (find('reminder-pref-sound')) find('reminder-pref-sound').checked = Boolean(reminderPreferences.soundEnabled);
+    renderRemindersView();
+}
+
+function renderRemindersView() {
+    if (!remindersData) return;
+    const activeList = find('reminders-active-list');
+    const activeEmpty = find('reminders-active-empty');
+    const { reminders, eligibleHabits, eligibleTasks } = remindersData;
+
+    if (!reminders.length) {
+        activeList.replaceChildren();
+        activeEmpty.hidden = false;
+    } else {
+        activeEmpty.hidden = true;
+        activeList.replaceChildren(...reminders.map((r) => {
+            const li = progressElement('li', null, 'task');
+            const head = progressElement('div', null, 'item-title-row');
+            const left = progressElement('div', null, 'badge-group');
+            left.append(
+                progressElement('h3', r.title),
+                progressElement('span', r.kind === 'TASK' ? 'Tarefa' : 'Hábito', 'badge badge-archived')
+            );
+            const status = progressElement('span', r.enabled ? 'Ativo' : 'Pausado',
+                r.enabled ? 'badge badge-done' : 'badge badge-paused');
+            head.append(left, status);
+
+            const timeStr = r.scheduledTime ? r.scheduledTime.slice(0, 5) : 'Sem horário';
+            const dateStr = r.kind === 'TASK' && r.scheduledDate ? `${formatCompactDate(r.scheduledDate)} · ` : '';
+            const meta = progressElement('p', `${dateStr}Horário: ${timeStr}`, 'task-meta');
+
+            const pills = progressElement('div', null, 'reminder-timing-pills');
+            for (const [mins, label] of REMINDER_MINUTES_OPTIONS) {
+                const btn = progressElement('button', label, 'chip-btn');
+                btn.type = 'button';
+                btn.setAttribute('aria-pressed', String(r.minutesBefore === mins));
+                btn.addEventListener('click', () => run(btn, async () => {
+                    await request('/api/reminders', {
+                        method: 'PUT',
+                        body: { kind: r.kind, targetId: r.targetId, minutesBefore: mins, enabled: r.enabled },
+                    });
+                    await loadRemindersView();
+                    notice(`Lembrete de “${r.title}” ajustado para ${label}.`);
+                }));
+                pills.append(btn);
+            }
+
+            const actions = progressElement('div', null, 'task-actions');
+            const toggleBtn = progressElement('button', r.enabled ? 'Pausar' : 'Ativar', 'toggle');
+            toggleBtn.type = 'button';
+            toggleBtn.addEventListener('click', () => run(toggleBtn, async () => {
+                await request('/api/reminders', {
+                    method: 'PUT',
+                    body: { kind: r.kind, targetId: r.targetId, minutesBefore: r.minutesBefore, enabled: !r.enabled },
+                });
+                await loadRemindersView();
+            }));
+            const delBtn = progressElement('button', 'Remover', 'delete');
+            delBtn.type = 'button';
+            delBtn.addEventListener('click', () => run(delBtn, async () => {
+                await request(`/api/reminders/${r.id}`, { method: 'DELETE' });
+                await loadRemindersView();
+                notice('Lembrete removido.');
+            }));
+            actions.append(toggleBtn, delBtn);
+
+            li.append(head, meta, pills, actions);
+            return li;
+        }));
+    }
+
+    const renderEligible = (listId, emptyId, items) => {
+        const list = find(listId);
+        const empty = find(emptyId);
+        const unconfigured = items.filter((item) => item.reminderId == null);
+        if (!unconfigured.length) {
+            list.replaceChildren();
+            empty.hidden = false;
+            return;
+        }
+        empty.hidden = true;
+        list.replaceChildren(...unconfigured.map((item) => {
+            const li = progressElement('li', null, 'compact-item');
+            const content = progressElement('div', null, 'compact-content');
+            const timeStr = item.scheduledTime ? item.scheduledTime.slice(0, 5) : '';
+            const dateStr = item.kind === 'TASK' && item.scheduledDate ? `${formatCompactDate(item.scheduledDate)} · ` : '';
+            content.append(
+                progressElement('strong', item.title, 'compact-title'),
+                progressElement('span', `${dateStr}${timeStr}${item.category ? ` · ${item.category}` : ''}`, 'compact-meta')
+            );
+            const controls = progressElement('div', null, 'inline-actions');
+            const select = document.createElement('select');
+            select.style.width = 'auto';
+            select.style.marginBottom = '0';
+            select.setAttribute('aria-label', `Antecedência para ${item.title}`);
+            for (const [mins, label] of REMINDER_MINUTES_OPTIONS) {
+                const opt = new Option(label, String(mins));
+                if (mins === 10) opt.selected = true;
+                select.add(opt);
+            }
+            const addBtn = progressElement('button', '+ Ativar', 'toggle');
+            addBtn.type = 'button';
+            addBtn.addEventListener('click', () => run(addBtn, async () => {
+                await request('/api/reminders', {
+                    method: 'PUT',
+                    body: { kind: item.kind, targetId: item.targetId, minutesBefore: Number(select.value), enabled: true },
+                });
+                await loadRemindersView();
+                notice(`Lembrete ativado para “${item.title}”!`);
+            }));
+            controls.append(select, addBtn);
+            li.append(content, controls);
+            return li;
+        }));
+    };
+
+    renderEligible('reminders-habits-list', 'reminders-habits-empty', eligibleHabits);
+    renderEligible('reminders-tasks-list', 'reminders-tasks-empty', eligibleTasks);
+}
+
+find('reminder-enable-browser')?.addEventListener('click', async () => {
+    if (!('Notification' in window)) return;
+    await Notification.requestPermission();
+    updateNotificationPermissionUi();
+    if (Notification.permission === 'granted') {
+        notice('Notificações do navegador ativadas! Agora os lembretes aparecerão mesmo fora da aba.');
+    }
+});
+
+find('reminder-test-btn')?.addEventListener('click', async () => {
+    if ('Notification' in window && Notification.permission === 'default') {
+        await Notification.requestPermission();
+        updateNotificationPermissionUi();
+    }
+    dispatchReminderAlert({
+        title: 'Teste de lembrete do KAIROS',
+        body: 'Funcionando! Assim aparecerá o aviso antes das suas tarefas e hábitos (inclusive no YouTube).',
+        tag: `kairos-test-${Date.now()}`,
+    });
+});
+
+async function saveReminderPreferences() {
+    const body = {
+        browserNotifications: Boolean(find('reminder-pref-browser')?.checked),
+        soundEnabled: Boolean(find('reminder-pref-sound')?.checked),
+    };
+    reminderPreferences = await request('/api/reminders/preferences', { method: 'PUT', body });
+    notice('Preferências de lembretes salvas.');
+}
+find('reminder-pref-browser')?.addEventListener('change', () => run(null, saveReminderPreferences));
+find('reminder-pref-sound')?.addEventListener('change', () => run(null, saveReminderPreferences));
 
 try {
     await showApp(await request('/api/auth/session'));

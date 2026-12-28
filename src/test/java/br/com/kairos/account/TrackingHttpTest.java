@@ -1061,6 +1061,71 @@ class TrackingHttpTest {
                 guestToken, Browser.JSON).statusCode()).isEqualTo(400);
     }
 
+    @Test
+    void lembretesConfiguraveisEDisparoAntesDoHorario() throws Exception {
+        assertThat(new Browser().get("/api/reminders").statusCode()).isEqualTo(401);
+        assertThat(new Browser().get("/api/reminders/due").statusCode()).isEqualTo(401);
+
+        Browser owner = signedIn("journal.owner");
+        Token token = owner.token();
+
+        // Relógio está em 2026-12-21 12:00 (America/Sao_Paulo).
+        // Cria tarefa para 12:08 (dentro da janela de 10 min antes!) e hábito para 12:55 (dentro da janela de 60 min antes!).
+        var taskResp = owner.send("POST", "/api/tasks", """
+                {"title":"Reunião rápida","scheduledDate":"2026-12-21","scheduledTime":"12:08","durationMinutes":15}
+                """, token, Browser.JSON);
+        assertThat(taskResp.statusCode()).isEqualTo(201);
+        long taskId = read(taskResp).path("id").asLong();
+
+        var habitResp = owner.send("POST", "/api/habits", """
+                {"name":"Beber chá","frequency":"DAILY","startDate":"2026-12-21","scheduledTime":"12:55"}
+                """, token, Browser.JSON);
+        assertThat(habitResp.statusCode()).isEqualTo(201);
+        long habitId = read(habitResp).path("id").asLong();
+
+        // Antecedência inválida (ex.: 15 min) retorna 400.
+        assertThat(owner.send("PUT", "/api/reminders", """
+                {"kind":"TASK","targetId":%d,"minutesBefore":15,"enabled":true}
+                """.formatted(taskId), token, Browser.JSON).statusCode()).isEqualTo(400);
+
+        // Configura 10 min antes para tarefa e 60 min antes para hábito.
+        var remTask = owner.send("PUT", "/api/reminders", """
+                {"kind":"TASK","targetId":%d,"minutesBefore":10,"enabled":true}
+                """.formatted(taskId), token, Browser.JSON);
+        assertThat(remTask.statusCode()).isEqualTo(200);
+        long remTaskId = read(remTask).path("id").asLong();
+
+        var remHabit = owner.send("PUT", "/api/reminders", """
+                {"kind":"HABIT","targetId":%d,"minutesBefore":60,"enabled":true}
+                """.formatted(habitId), token, Browser.JSON);
+        assertThat(remHabit.statusCode()).isEqualTo(200);
+
+        // Ambos devem aparecer em /api/reminders/due às 12:00.
+        JsonNode due = read(owner.get("/api/reminders/due"));
+        assertThat(due).hasSize(2);
+        assertThat(due.get(0).path("title").asString()).isEqualTo("Reunião rápida");
+        assertThat(due.get(1).path("title").asString()).isEqualTo("Beber chá");
+
+        // Se mudar tarefa para 5 min antes (dispararia só às 12:03), ela sai de /due às 12:00.
+        assertThat(owner.send("PUT", "/api/reminders", """
+                {"kind":"TASK","targetId":%d,"minutesBefore":5,"enabled":true}
+                """.formatted(taskId), token, Browser.JSON).statusCode()).isEqualTo(200);
+        assertThat(read(owner.get("/api/reminders/due"))).hasSize(1);
+
+        // Preferências e isolamento de conta.
+        var pref = owner.send("PUT", "/api/reminders/preferences",
+                "{\"browserNotifications\":true,\"soundEnabled\":false}", token, Browser.JSON);
+        assertThat(pref.statusCode()).isEqualTo(200);
+        assertThat(read(pref).path("soundEnabled").asBoolean()).isFalse();
+
+        Browser other = signedIn("journal.other");
+        Token otherToken = other.token();
+        assertThat(other.send("DELETE", "/api/reminders/" + remTaskId, "", otherToken, Browser.JSON).statusCode())
+                .isEqualTo(404);
+        assertThat(owner.send("DELETE", "/api/reminders/" + remTaskId, "", token, Browser.JSON).statusCode())
+                .isEqualTo(204);
+    }
+
     private String insightsTask(Browser owner, Token token, String title, String date, String time) throws Exception {
         var response = owner.send("POST", "/api/tasks", """
                 {"title":"%s","scheduledDate":"%s","scheduledTime":"%s","durationMinutes":30}

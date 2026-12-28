@@ -13,6 +13,7 @@ O MVP é um monólito modular em Java 21. Um processo Spring Boot serve a API e 
 | `br.com.kairos.hydration` | Metas diárias de hidratação e registros de consumo por data |
 | `br.com.kairos.exercise` | Exercícios físicos, treinos programados integrados à Minha Rotina (`V14` `workout_plan`) e sincronização do progresso de metas vinculadas |
 | `br.com.kairos.journal` | Diário rápido (check-in de humor/energia 1–5, notas, destaques e ajustes) e revisão semanal (`V13` `daily_checkin` e `weekly_review`) |
+| `br.com.kairos.reminder` | Lembretes configuráveis (`5`, `10` ou `60` min antes) para tarefas e hábitos, preferências de notificação e detecção de disparos pendentes (`V15`) |
 | `br.com.kairos.progress` | Indicadores de Progresso, Insights (categorias, recordes, motivos, dificuldades, dias da semana, sugestões locais, correlações com humor/energia) e Heatmap mensal/anual |
 | `br.com.kairos.web` | Respostas de erro comuns à API e relógio da aplicação (`America/Sao_Paulo`) |
 | `src/main/resources/static` | Interface em HTML, CSS e JavaScript |
@@ -27,7 +28,7 @@ Para hábitos recorrentes (migração `V2`), `habit_schedule` registra a linha d
 
 A migração aditiva `V3` cria `goal`, `goal_target`, `goal_entry`, `hydration_goal`, `hydration_entry` e `exercise_entry`. Alterações do alvo de metas entram em vigor no período seguinte. Após a primeira configuração da meta de hidratação, alterações entram em vigor no dia seguinte. O registro de exercício e o progresso vinculado são sincronizados na mesma transação, com unicidade por meta e exercício.
 
-O Flyway controla o histórico do esquema (`V1` a `V14`) e o Hibernate valida os mapeamentos (`ddl-auto=validate`). O navegador solicita um token CSRF antes da primeira escrita e o renova após mudanças de autenticação. Os valores retornados da API entram no DOM como texto.
+O Flyway controla o histórico do esquema (`V1` a `V15`) e o Hibernate valida os mapeamentos (`ddl-auto=validate`). O navegador solicita um token CSRF antes da primeira escrita e o renova após mudanças de autenticação. Os valores retornados da API entram no DOM como texto.
 
 ## API
 
@@ -74,6 +75,7 @@ O Flyway controla o histórico do esquema (`V1` a `V14`) e o Hibernate valida os
 | `/api/journal/checkins` | Check-in diário de humor (1–5), energia (1–5), nota, destaques e ajustes (`GET`/`PUT`/`DELETE`) |
 | `/api/journal/reviews` | Revisão semanal de vitórias, obstáculos e ajustes de metas (`GET`/`PUT`) |
 | `GET /api/insights/heatmap` | Heatmap de consistência mensal ou anual (`mode=month|year`, `year`, `month`) com dias ativos, perfeitos, maior sequência e check-ins |
+| `/api/reminders` | Dashboard, cadastro/edição (`5`/`10`/`60` min), remoção, preferências e `/api/reminders/due` para disparo em tempo real |
 
 Registros inexistentes ou de outra conta retornam 404. Autenticação ausente retorna 401 na consulta protegida. Uma escrita com token CSRF ausente ou inválido retorna 403. O limite de login retorna 429 e `Retry-After`. Na frequência `DAILY`, a API padroniza `weekdays` como lista vazia (`[]`) na saída e aceita lista vazia ou nula na entrada.
 

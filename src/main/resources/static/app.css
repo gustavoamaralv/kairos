@@ -1724,3 +1724,85 @@ body:has(#insights-view:not([hidden])) { background: #151418; min-height: 100vh;
         grid-template-columns: 1fr;
     }
 }
+
+/* ---------- Módulo de Lembretes e Toasts ---------- */
+.reminder-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: linear-gradient(90deg, #1d1630, #18181f);
+    border-color: #3f2c66;
+    margin-bottom: 16px;
+}
+
+.reminder-banner h2 {
+    margin-bottom: 0;
+    font-size: 1.15rem;
+}
+
+.reminder-banner-info {
+    display: grid;
+    gap: 6px;
+    flex: 1 1 300px;
+}
+
+.reminder-banner-info .panel-meta {
+    margin-bottom: 0;
+}
+
+.reminder-prefs-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px;
+}
+
+.reminder-timing-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.reminder-toast-stack {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 9999;
+    display: grid;
+    gap: 10px;
+    width: min(360px, calc(100vw - 32px));
+    pointer-events: none;
+}
+
+.reminder-toast {
+    pointer-events: auto;
+    background: #1c172b;
+    border: 1px solid #8b5cf6;
+    border-left: 4px solid #a78bfa;
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: 0 12px 32px rgb(0 0 0 / .6);
+    display: grid;
+    gap: 8px;
+}
+
+.reminder-toast-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.reminder-toast-head strong {
+    color: #e9d5ff;
+    font-size: .92rem;
+}
+
+.reminder-toast p {
+    margin: 0;
+    font-size: .88rem;
+    color: #fafafa;
+}

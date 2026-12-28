@@ -4,6 +4,12 @@ Este documento registra as alterações relevantes do projeto KAIROS (anteriorme
 
 ## [Unreleased]
 
+### KR-021 — Módulo de Lembretes configuráveis e Notificações fora da aba (`V15`)
+
+- **Migração aditiva `V15__reminders.sql` (`br.com.kairos.reminder`):** tabelas `activity_reminder` (antecedência configurável de `5`, `10` ou `60` minutos antes do horário programado para tarefas e hábitos, com chave única por titular e atividade) e `reminder_preferences` (`browser_notifications` e `sound_enabled`).
+- **API `/api/reminders`:** dashboard com tarefas/hábitos elegíveis, `PUT /api/reminders`, `DELETE /api/reminders/{id}`, `PUT /api/reminders/preferences` e `GET /api/reminders/due` para disparo em tempo real apenas de atividades ainda `PENDING`.
+- **Interface e notificações fora da aba:** novo item **Lembretes** no menu lateral, controle de permissão nativa do navegador (`Notification API` — exibe alertas do Windows mesmo com o usuário em outra aba como o YouTube), botão **"Testar lembrete agora"**, toast interativo no canto da tela e toque discreto sintetizado via Web Audio API.
+
 ### KR-020 — Evoluções de uso diário, Diário, Heatmaps, Recuperação de senha e Redesign UX (`V13` e `V14`)
 
 - **Correções em Insights e Histórico:** atividades de hoje marcadas como `MISSED` antes do horário programado passam a constar imediatamente em **Insights**; tarefas sem data agendada marcadas como `DONE` ou `MISSED` entram nos indicadores pela data real; corrigida mensagem contraditória em *Motivos de não realização* quando não há motivo informado; proteção defensiva em `ActivityHistory` contra `NoSuchElementException`.

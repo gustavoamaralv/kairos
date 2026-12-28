@@ -1,6 +1,6 @@
 package br.com.kairos.habit;
 
-enum HabitStatus {
+public enum HabitStatus {
     ACTIVE,
     PAUSED,
     ARCHIVED

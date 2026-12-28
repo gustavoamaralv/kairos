@@ -44,7 +44,7 @@ public class HabitService {
     }
 
     @Transactional(readOnly = true)
-    List<HabitView> list(long ownerId) {
+    public List<HabitView> list(long ownerId) {
         List<Habit> owned = habits.findAllByOwnerIdOrderByIdAsc(ownerId);
         if (owned.isEmpty()) {
             return List.of();
@@ -58,7 +58,7 @@ public class HabitService {
     }
 
     @Transactional(readOnly = true)
-    HabitView find(long ownerId, long id) {
+    public HabitView find(long ownerId, long id) {
         Habit habit = ownedHabit(ownerId, id);
         return viewOf(habit, schedules.findAllByHabitId(id));
     }
